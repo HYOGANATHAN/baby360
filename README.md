@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Baby 360
 
-## Getting Started
+Application web gratuite, en français, qui réunit le suivi quotidien de bébé, les achats (comparateur, promotions, stocks, budget) et l'organisation du foyer (calendrier, tâches, second parent).
 
-First, run the development server:
+> **Démonstration.** Baby 360 n'est pas un dispositif médical et n'a pas fait l'objet d'un audit de conformité (RGPD, sécurité). N'y saisissez aucune donnée médicale réelle.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## État d'avancement
+
+**Phase 1 terminée** : socle technique, base de données sécurisée, authentification. Les modules métier arrivent dans les phases 2 à 6 : voir [docs/TASKS.md](docs/TASKS.md).
+
+| Ce qui fonctionne | Ce qui n'est pas encore là |
+| --- | --- |
+| Inscription, connexion, mot de passe oublié, déconnexion | Suivi bébé, statistiques (phase 2) |
+| Création automatique du profil et du foyer | Comparateur, promotions (phase 3) |
+| Paramètres : prénom, nom du foyer, liste des parents | Stocks, budget (phase 4) |
+| Espace admin protégé côté serveur | Santé, calendrier, invitation par l'interface (phase 5) |
+| Schéma complet (28 tables) avec RLS testée | Jeu de démonstration (seed), export RGPD (phases 2 à 6) |
+
+La maquette HTML de l'application complète est dans [docs/maquette/baby360-maquette.html](docs/maquette/baby360-maquette.html) (s'ouvre directement dans un navigateur).
+
+## Pile technique
+
+Next.js 16 (App Router, Turbopack, Cache Components) · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui (Base UI) · Lucide · Recharts · Supabase (PostgreSQL, Auth, Storage, Realtime) · Zod · Vitest · Playwright.
+
+## Démarrer
+
+Prérequis : Node.js 20+ et, pour la base locale, Docker Desktop.
+
+```powershell
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 1. Base de données Supabase
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Au choix :
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- **En local (gratuit)** : `npx supabase init` (une seule fois), puis `npx supabase start` et `npx supabase db reset` pour appliquer `supabase/migrations`. Le CLI affiche l'URL et la clé publiable.
+- **En ligne** : créez un projet sur l'offre gratuite de [Supabase](https://supabase.com), puis appliquez les migrations (`npx supabase link` puis `npx supabase db push`, ou collez les fichiers dans l'éditeur SQL, dans l'ordre).
 
-## Learn More
+Dans Supabase › Authentication › URL Configuration, ajoutez `http://localhost:3000/auth/confirm` aux URL de redirection.
 
-To learn more about Next.js, take a look at the following resources:
+### 2. Variables d'environnement
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```powershell
+Copy-Item .env.example .env.local
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Renseignez `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (la clé **publiable**, jamais la clé secrète). Sans ces variables, l'application affiche une page « Configuration requise » au lieu de simuler une connexion.
 
-## Deploy on Vercel
+### 3. Lancer
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```powershell
+npm run dev
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Pour donner le rôle administrateur à un compte (catalogue), dans l'éditeur SQL de Supabase : `update public.profiles set is_admin = true where id = '<uuid du compte>';`
+
+## Tests
+
+| Commande | Contenu | Prérequis |
+| --- | --- | --- |
+| `npm test` | Tests unitaires (Vitest) : redirections, validation, navigation | aucun |
+| `npm run test:db` | Applique les migrations dans un PostgreSQL Supabase jetable et lance 52 tests de sécurité (RLS, isolation des foyers, invitations, stocks…) | Docker |
+| `npm run test:e2e` | Parcours navigateur (Playwright) sur ordinateur et mobile | `npm run build` avec des variables Supabase définies, Microsoft Edge |
+| `npm run lint` / `npm run typecheck` | ESLint, TypeScript | aucun |
+
+Les tests e2e tournent sans base Supabase (URL locale factice) : ils couvrent la protection des routes et les formulaires, pas encore un parcours connecté complet.
+
+## Documentation
+
+- [docs/PRD.md](docs/PRD.md) — besoin produit
+- [docs/MVP.md](docs/MVP.md) — périmètre du MVP
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — organisation du code
+- [docs/DATABASE.md](docs/DATABASE.md) — schéma et règles métier en base
+- [docs/SECURITY.md](docs/SECURITY.md) — sécurité, RGPD, limites
+- [docs/TASKS.md](docs/TASKS.md) — avancement et backlog par phase

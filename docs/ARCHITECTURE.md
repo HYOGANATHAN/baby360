@@ -1,0 +1,47 @@
+# Baby 360 — architecture
+
+## Vue d'ensemble
+
+```
+Navigateur ──► proxy.ts (rafraîchit la session, redirige les visiteurs)
+            ──► Server Components / Server Actions (Next.js 16)
+                   └─ lib/auth/dal.ts  ← vérifie la session à chaque requête
+                   └─ lib/supabase/server.ts (session de l'utilisateur)
+                          └─► Supabase : PostgreSQL + RLS, Auth, Storage, Realtime
+```
+
+Toutes les requêtes à la base partent **avec la session de l'utilisateur** et la clé publiable : c'est PostgreSQL (RLS, contraintes, triggers) qui décide de ce qui est permis. Aucune clé secrète (`service_role`) n'est utilisée par l'application.
+
+## Trois niveaux de contrôle
+
+1. **proxy.ts** — vérification optimiste : un visiteur non connecté est renvoyé vers `/connexion?next=…` ; un connecté qui ouvre `/connexion` va au tableau de bord. Sans variables Supabase, tout renvoie vers `/configuration`.
+2. **lib/auth/dal.ts** — chaque page et chaque Server Action privée appelle `requireUser()`, `getAppContext()` ou `requireAdmin()`. Le jeton est vérifié (`getClaims`) et le rôle admin est relu en base.
+3. **Base de données** — RLS sur les 28 tables, privilèges par colonne, contraintes et triggers (voir [DATABASE.md](DATABASE.md)).
+
+## Arborescence
+
+| Dossier | Rôle |
+| --- | --- |
+| `app/(auth)/` | Connexion, inscription, mot de passe oublié ; `actions.ts` contient les Server Actions d'authentification |
+| `app/(app)/` | Application privée : coquille (menu, barre mobile), tableau de bord, paramètres, admin |
+| `app/auth/confirm/` | Route des liens reçus par e-mail (PKCE ou `token_hash`) |
+| `app/configuration/` | Page affichée tant que Supabase n'est pas configuré |
+| `components/ui/` | Composants shadcn/ui (Base UI), adaptés : hauteur 44 px, coins arrondis |
+| `components/forms/`, `layout/`, `brand/` | Composants propres à Baby 360 |
+| `lib/auth/` | Routes publiques, redirections sûres, couche d'accès aux données |
+| `lib/supabase/` | Clients navigateur et serveur, lecture des variables publiques |
+| `lib/validation/` | Schémas Zod (messages en français) |
+| `lib/navigation.ts` | Menu : 11 entrées sur ordinateur, 5 espaces sur mobile, phase de disponibilité |
+| `supabase/migrations/` | Schéma SQL versionné |
+| `supabase/tests/` | Tests SQL de sécurité |
+| `tests/unit`, `tests/e2e` | Vitest, Playwright |
+| `types/database.ts` | Types de la base (écrits à la main en phase 1, à régénérer avec le CLI) |
+
+## Choix techniques
+
+- **Cache Components (Next 16)** activé : la coquille de l'application est statique ; tout ce qui lit la session est rendu derrière un `<Suspense>` (voir `app/(app)/layout.tsx` et `loading.tsx`).
+- **Formulaires** : Server Actions + `useActionState` + Zod ; ils fonctionnent sans JavaScript et réaffichent les erreurs par champ.
+- **Redirections** : `safeRedirectPath` n'accepte que des chemins internes (pas de redirection ouverte).
+- **Design system** : jetons dans `app/globals.css`. Le sauge #87B5A2 sert aux fonds ; les boutons utilisent #487D69 pour un contraste AA avec le blanc. États de stock : `ok`, `warn`, `low`.
+- **Menu progressif** : les écrans d'une phase future sont visibles mais sans lien, marqués « Bientôt » (pas de bouton décoratif).
+- **Temps réel** : les tables de suivi sont publiées dans `supabase_realtime` ; l'abonnement côté interface arrive en phase 2.

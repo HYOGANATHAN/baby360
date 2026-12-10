@@ -1,26 +1,152 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+ * Baby 360 — design system
+ * Palette du cahier des charges. Le vert sauge #87B5A2 sert aux fonds et
+ * accents ; les boutons utilisent une nuance plus soutenue (#487D69) pour
+ * garder un contraste AA (≥ 4,5:1) avec le texte blanc.
+ */
+
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-heading: var(--font-sans);
+
+  /* Palette de marque */
+  --color-sage: var(--sage);
+  --color-sage-strong: var(--sage-strong);
+  --color-sage-soft: var(--sage-soft);
+  --color-cream: var(--cream);
+  --color-sky: var(--sky);
+  --color-blush: var(--blush);
+  --color-lavender: var(--lavender);
+  --color-sand: var(--sand);
+  --color-ink: var(--ink);
+
+  /* États logistiques (stocks) */
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-low: var(--low);
+  --color-low-soft: var(--low-soft);
+
+  /* Jetons shadcn/ui */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  --sage: #87b5a2;
+  --sage-strong: #487d69;
+  --sage-soft: #e4f0ea;
+  --cream: #faf9f6;
+  --sky: #dceaf7;
+  --blush: #f5dce5;
+  --lavender: #e7dff5;
+  --sand: #f3e9d7;
+  --ink: #263238;
+
+  --ok: #3f7a62;
+  --ok-soft: #e2f1e9;
+  --warn: #9a6512;
+  --warn-soft: #fbefd6;
+  --low: #b23f38;
+  --low-soft: #f8e0de;
+
+  --background: var(--cream);
+  --foreground: var(--ink);
+  --card: #ffffff;
+  --card-foreground: var(--ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--ink);
+  --primary: var(--sage-strong);
+  --primary-foreground: #ffffff;
+  --secondary: var(--sage-soft);
+  --secondary-foreground: var(--ink);
+  --muted: #f3f1ec;
+  --muted-foreground: #5c6b71;
+  --accent: var(--lavender);
+  --accent-foreground: var(--ink);
+  --destructive: #b23f38;
+  --border: #ece7de;
+  --input: #e2ddd3;
+  --ring: var(--sage);
+  --chart-1: #87b5a2;
+  --chart-2: #7fa7d1;
+  --chart-3: #d58fa9;
+  --chart-4: #a48fd1;
+  --chart-5: #c9a46a;
+  --radius: 0.75rem;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #4a5a60;
+  --sidebar-primary: var(--sage-strong);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--sage-soft);
+  --sidebar-accent-foreground: var(--sage-strong);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--sage);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

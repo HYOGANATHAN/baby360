@@ -1,0 +1,45 @@
+# Baby 360 — sécurité et confidentialité
+
+> Baby 360 n'a fait l'objet d'**aucun audit** de sécurité ni de conformité RGPD. Ce document décrit les mesures en place, pas une certification.
+
+## Mesures en place (phase 1)
+
+**Secrets**
+- Aucune clé ni mot de passe dans le code ; `.env*` est ignoré par Git (sauf `.env.example`, qui ne contient que des noms de variables).
+- L'application n'utilise que la clé publiable Supabase. La clé `service_role` n'est jamais nécessaire.
+
+**Authentification**
+- Supabase Auth (e-mail + mot de passe). Mot de passe : 8 à 72 caractères, au moins une lettre et un chiffre.
+- Session vérifiée côté serveur à chaque requête (`getClaims`), pas seulement dans le proxy.
+- Messages d'erreur neutres (« e-mail ou mot de passe incorrect ») ; la demande de réinitialisation répond de la même façon que le compte existe ou non.
+- Redirections après connexion limitées aux chemins internes.
+
+**Autorisations**
+- RLS sur toutes les tables ; rôle `anon` sans aucun droit ; privilèges par colonne (un utilisateur ne peut pas se donner `is_admin`, ni modifier son appartenance à un foyer).
+- Isolation des foyers renforcée par des clés étrangères composites.
+- Espace admin : rôle relu en base côté serveur (404 sinon) et écriture du catalogue refusée par RLS.
+- Fonctions `SECURITY DEFINER` avec `search_path` vide ; droits d'exécution retirés par défaut puis accordés un à un.
+
+**Fichiers**
+- Espaces de stockage privés ; chaque fichier est rangé sous l'identifiant du foyer et n'est accessible qu'à ses membres. Types et tailles limités.
+
+**Traçabilité**
+- Journal d'audit des modifications et suppressions (ancienne valeur conservée), visible uniquement par le foyer concerné.
+
+**Vérification** : `npm run test:db` (52 tests), `npm test`, `npm run test:e2e`.
+
+## Données de santé
+
+Les informations de santé d'un enfant sont des données sensibles au sens du RGPD (article 9). Un usage réel imposerait notamment : hébergement certifié HDS en France, analyse d'impact (AIPD), consentement explicite, chiffrement et politique de conservation. **Ces conditions ne sont pas réunies** : l'application l'indique à l'inscription (case « données fictives » obligatoire) et sur chaque page d'authentification.
+
+## Reste à faire
+
+| Sujet | Phase |
+| --- | --- |
+| Export des données du foyer (droit d'accès / portabilité) | 6 |
+| Suppression du compte et des données (droit à l'effacement) | 6 |
+| Durées de conservation, purge du journal d'audit | 6 |
+| Politique de confidentialité et mentions légales | 6 |
+| En-têtes de sécurité (CSP, etc.) | 6 |
+| Limitation de débit applicative au-delà de celle de Supabase Auth | 6 |
+| Vérification des politiques Storage sur un vrai projet Supabase | 5 |

@@ -1,0 +1,288 @@
+-- =============================================================================
+-- Baby 360 — tests de sécurité et de règles métier (PostgreSQL + RLS)
+-- Lancement : npm run test:db  (voir scripts/test-db.ps1)
+-- Tout se déroule dans une transaction annulée à la fin.
+-- Utilisateurs fictifs uniquement (domaine exemple.test).
+-- =============================================================================
+\set ON_ERROR_STOP on
+\set QUIET on
+begin;
+
+create schema if not exists tests;
+grant usage on schema tests to authenticated, anon;
+
+-- Exécute une requête et exige qu'elle échoue avec l'un des codes attendus.
+create or replace function tests.expect_error(p_label text, p_sql text, p_codes text[])
+returns void language plpgsql as $$
+begin
+  begin
+    execute p_sql;
+  exception when others then
+    if sqlstate = any (p_codes) then
+      raise notice 'OK  %', p_label;
+      return;
+    end if;
+    raise exception 'ÉCHEC % : code % inattendu (%)', p_label, sqlstate, sqlerrm;
+  end;
+  raise exception 'ÉCHEC % : aucune erreur levée', p_label;
+end $$;
+
+create or replace function tests.expect(p_label text, p_condition boolean)
+returns void language plpgsql as $$
+begin
+  if p_condition is distinct from true then
+    raise exception 'ÉCHEC %', p_label;
+  end if;
+  raise notice 'OK  %', p_label;
+end $$;
+grant execute on all functions in schema tests to authenticated, anon;
+
+create or replace function tests.login(p_uid uuid) returns void language sql as $$
+  select set_config('request.jwt.claim.sub', p_uid::text, true),
+         set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
+$$;
+grant execute on function tests.login(uuid) to authenticated, anon;
+
+-- -----------------------------------------------------------------------------
+-- Comptes fictifs : A (Camille) et B (Alex) partageront un foyer, C est un
+-- autre foyer, D est administrateur du catalogue.
+-- -----------------------------------------------------------------------------
+insert into auth.users (id, email, raw_user_meta_data, aud, role) values
+  ('aaaaaaaa-0000-4000-8000-000000000001', 'camille@exemple.test', '{"display_name":"Camille"}', 'authenticated', 'authenticated'),
+  ('bbbbbbbb-0000-4000-8000-000000000002', 'alex@exemple.test',    '{"display_name":"Alex"}',    'authenticated', 'authenticated'),
+  ('cccccccc-0000-4000-8000-000000000003', 'autre@exemple.test',   '{}',                         'authenticated', 'authenticated'),
+  ('dddddddd-0000-4000-8000-000000000004', 'admin@exemple.test',   '{}',                         'authenticated', 'authenticated');
+update public.profiles set is_admin = true where id = 'dddddddd-0000-4000-8000-000000000004';
+
+select tests.expect('inscription : un profil, un foyer et un rôle propriétaire par compte',
+  (select count(*) from public.profiles) = 4
+  and (select count(*) from public.households) = 4
+  and (select count(*) from public.household_members where role = 'owner') = 4);
+
+create temp table ctx as
+select (select household_id from public.household_members where user_id = 'aaaaaaaa-0000-4000-8000-000000000001') as ha,
+       (select household_id from public.household_members where user_id = 'cccccccc-0000-4000-8000-000000000003') as hc;
+grant select on ctx to authenticated, anon;
+
+-- -----------------------------------------------------------------------------
+-- Parent A : profil bébé et activités
+-- -----------------------------------------------------------------------------
+set role authenticated;
+select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
+
+insert into public.babies (id, household_id, first_name, birth_date, birth_weight_kg, birth_length_cm)
+select 'b0000000-0000-4000-8000-0000000000b1', ha, 'Lou', current_date - 74, 3.42, 50 from ctx;
+select tests.expect('profil bébé créé et lisible par son foyer', (select count(*) from public.babies) = 1);
+select tests.expect('created_by imposé par le serveur',
+  (select created_by from public.babies) = 'aaaaaaaa-0000-4000-8000-000000000001');
+
+select tests.expect_error('bébé rattaché à un autre foyer refusé',
+  format($q$insert into public.babies (household_id, first_name, birth_date) values (%L, 'Intrus', current_date)$q$,
+         (select hc from ctx)), array['42501']);
+select tests.expect_error('date de naissance future refusée',
+  format($q$insert into public.babies (household_id, first_name, birth_date) values (%L, 'Futur', current_date + 10)$q$,
+         (select ha from ctx)), array['23514']);
+
+insert into public.baby_events (id, household_id, baby_id, type, started_at, data, client_id)
+select 'e0000000-0000-4000-8000-000000000001', ha, 'b0000000-0000-4000-8000-0000000000b1', 'bottle', now() - interval '1 hour',
+       '{"volume_ml":150,"milk_type":"formula"}', 'c1000000-0000-4000-8000-000000000001' from ctx;
+insert into public.baby_events (household_id, baby_id, type, started_at, ended_at, data)
+select ha, 'b0000000-0000-4000-8000-0000000000b1', 'sleep', now() - interval '3 hours', now() - interval '2 hours', '{"kind":"nap"}' from ctx;
+select tests.expect('activités enregistrées', (select count(*) from public.baby_events) = 2);
+
+select tests.expect_error('biberon de 900 ml refusé',
+  format($q$insert into public.baby_events (household_id, baby_id, type, started_at, data)
+            values (%L, 'b0000000-0000-4000-8000-0000000000b1', 'bottle', now(), '{"volume_ml":900}')$q$, (select ha from ctx)),
+  array['23514']);
+select tests.expect_error('sommeil de 20 h refusé',
+  format($q$insert into public.baby_events (household_id, baby_id, type, started_at, ended_at, data)
+            values (%L, 'b0000000-0000-4000-8000-0000000000b1', 'sleep', now() - interval '20 hours', now(), '{}')$q$, (select ha from ctx)),
+  array['23514']);
+select tests.expect_error('type de couche inconnu refusé',
+  format($q$insert into public.baby_events (household_id, baby_id, type, started_at, data)
+            values (%L, 'b0000000-0000-4000-8000-0000000000b1', 'diaper', now(), '{"kind":"x"}')$q$, (select ha from ctx)),
+  array['23514']);
+select tests.expect_error('saisie rejouée (même client_id) non dupliquée',
+  format($q$insert into public.baby_events (household_id, baby_id, type, started_at, data, client_id)
+            values (%L, 'b0000000-0000-4000-8000-0000000000b1', 'bottle', now(), '{"volume_ml":90}', 'c1000000-0000-4000-8000-000000000001')$q$,
+         (select ha from ctx)), array['23505']);
+select tests.expect_error('deux chronomètres de sommeil simultanés refusés',
+  format($q$insert into public.baby_events (household_id, baby_id, type, started_at, data) values
+            (%1$L, 'b0000000-0000-4000-8000-0000000000b1', 'sleep', now(), '{"kind":"nap"}'),
+            (%1$L, 'b0000000-0000-4000-8000-0000000000b1', 'sleep', now(), '{"kind":"nap"}')$q$, (select ha from ctx)),
+  array['23505']);
+
+-- -----------------------------------------------------------------------------
+-- Isolation : le foyer C ne voit ni ne modifie rien du foyer A
+-- -----------------------------------------------------------------------------
+select tests.login('cccccccc-0000-4000-8000-000000000003');
+select tests.expect('foyer C : aucun bébé ni activité du foyer A visible',
+  (select count(*) from public.babies) = 0 and (select count(*) from public.baby_events) = 0
+  and (select count(*) from public.households) = 1 and (select count(*) from public.profiles) = 1);
+update public.babies set first_name = 'Piraté';
+delete from public.baby_events;
+select tests.expect_error('foyer C : insertion dans le foyer A refusée',
+  format($q$insert into public.baby_events (household_id, baby_id, type, started_at, data)
+            values (%L, 'b0000000-0000-4000-8000-0000000000b1', 'bath', now(), '{}')$q$, (select ha from ctx)),
+  array['42501']);
+select tests.expect_error('foyer C : rattacher une activité au bébé du foyer A via son propre foyer refusé',
+  format($q$insert into public.baby_events (household_id, baby_id, type, started_at, data)
+            values (%L, 'b0000000-0000-4000-8000-0000000000b1', 'bath', now(), '{}')$q$, (select hc from ctx)),
+  array['23503']);
+select tests.expect('foyer C : aucun journal du foyer A visible',
+  (select count(*) from public.audit_logs where household_id = (select ha from ctx)) = 0);
+
+select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
+select tests.expect('foyer A intact après les tentatives du foyer C',
+  (select first_name from public.babies) = 'Lou' and (select count(*) from public.baby_events) = 2);
+
+-- -----------------------------------------------------------------------------
+-- Invitation du deuxième parent
+-- -----------------------------------------------------------------------------
+create temp table invit as select public.create_household_invitation('ALEX@exemple.test') as token;
+select tests.expect('invitation créée (jeton en clair renvoyé une seule fois)', (select length(token) from invit) = 64);
+select tests.expect_error('le hash du jeton n''est pas lisible',
+  'select token_hash from public.household_invitations', array['42501']);
+select tests.expect_error('seconde invitation refusée (limite de deux parents)',
+  $q$select public.create_household_invitation('autre@exemple.test')$q$, array['P0001']);
+
+select tests.login('cccccccc-0000-4000-8000-000000000003');
+select tests.expect_error('invitation utilisée par une autre adresse refusée',
+  format('select public.accept_household_invitation(%L)', (select token from invit)), array['42501']);
+select tests.expect_error('jeton inventé refusé',
+  $q$select public.accept_household_invitation('0000')$q$, array['P0001']);
+
+select tests.login('bbbbbbbb-0000-4000-8000-000000000002');
+select public.accept_household_invitation((select token from invit));
+select tests.expect('parent B : rejoint le foyer A et partage les mêmes données',
+  (select count(*) from public.babies) = 1 and (select count(*) from public.baby_events) = 2
+  and (select count(*) from public.household_members) = 2 and (select count(*) from public.profiles) = 2);
+select tests.expect_error('invitation déjà utilisée refusée',
+  format('select public.accept_household_invitation(%L)', (select token from invit)), array['P0001']);
+
+update public.profiles set display_name = 'Alex B.' where id = 'bbbbbbbb-0000-4000-8000-000000000002';
+select tests.expect_error('un parent ne peut pas se donner le rôle administrateur',
+  $q$update public.profiles set is_admin = true where id = 'bbbbbbbb-0000-4000-8000-000000000002'$q$, array['42501']);
+select tests.expect_error('un parent ne peut pas s''ajouter directement à un foyer',
+  format($q$insert into public.household_members (household_id, user_id) values (%L, 'bbbbbbbb-0000-4000-8000-000000000002')$q$,
+         (select hc from ctx)), array['42501']);
+select tests.expect_error('un parent (non propriétaire) ne peut pas retirer le propriétaire',
+  $q$select public.remove_household_member('aaaaaaaa-0000-4000-8000-000000000001')$q$, array['42501']);
+
+-- -----------------------------------------------------------------------------
+-- Stocks : déduction unique par change, correction à la modification / suppression
+-- -----------------------------------------------------------------------------
+insert into public.inventories (id, household_id, name, category, unit, size_label)
+select 'f0000000-0000-4000-8000-000000000001', ha, 'Couches taille 3', 'diapers', 'couches', 'T3' from ctx;
+insert into public.inventory_movements (household_id, inventory_id, kind, quantity)
+select ha, 'f0000000-0000-4000-8000-000000000001', 'initial', 10 from ctx;
+insert into public.baby_events (id, household_id, baby_id, type, started_at, data)
+select 'e0000000-0000-4000-8000-0000000000d1', ha, 'b0000000-0000-4000-8000-0000000000b1', 'diaper', now() - interval '10 minutes', '{"kind":"mixed"}' from ctx;
+insert into public.inventory_movements (household_id, inventory_id, kind, quantity, baby_event_id, occurred_at)
+select ha, 'f0000000-0000-4000-8000-000000000001', 'consumption', -1, 'e0000000-0000-4000-8000-0000000000d1', now() - interval '10 minutes' from ctx;
+select tests.expect('stock après un change : 9',
+  (select remaining from public.inventory_levels where inventory_id = 'f0000000-0000-4000-8000-000000000001') = 9);
+select tests.expect_error('même change déduit deux fois refusé',
+  format($q$insert into public.inventory_movements (household_id, inventory_id, kind, quantity, baby_event_id)
+            values (%L, 'f0000000-0000-4000-8000-000000000001', 'consumption', -1, 'e0000000-0000-4000-8000-0000000000d1')$q$,
+         (select ha from ctx)), array['23505']);
+select tests.expect_error('consommation positive refusée',
+  format($q$insert into public.inventory_movements (household_id, inventory_id, kind, quantity)
+            values (%L, 'f0000000-0000-4000-8000-000000000001', 'consumption', 5)$q$, (select ha from ctx)), array['23514']);
+
+update public.baby_events set started_at = now() - interval '5 minutes' where id = 'e0000000-0000-4000-8000-0000000000d1';
+select tests.expect('modification du change : la date du mouvement suit',
+  (select abs(extract(epoch from (m.occurred_at - e.started_at))) < 1
+     from public.inventory_movements m join public.baby_events e on e.id = m.baby_event_id));
+delete from public.baby_events where id = 'e0000000-0000-4000-8000-0000000000d1';
+select tests.expect('suppression du change : stock corrigé à 10',
+  (select remaining from public.inventory_levels where inventory_id = 'f0000000-0000-4000-8000-000000000001') = 10);
+select tests.expect('suppression journalisée avec l''ancienne valeur (historique)',
+  exists (select 1 from public.audit_logs where entity = 'baby_events' and action = 'delete'
+          and entity_id = 'e0000000-0000-4000-8000-0000000000d1' and details ? 'old'));
+
+-- Lait maternel : impossible d'utiliser plus que le contenu
+insert into public.breast_milk_stocks (id, household_id, volume_ml, pumped_at, storage)
+select 'a1000000-0000-4000-8000-000000000001', ha, 100, now() - interval '1 day', 'fridge' from ctx;
+insert into public.breast_milk_movements (household_id, stock_id, kind, delta_ml)
+select ha, 'a1000000-0000-4000-8000-000000000001', 'use', -60 from ctx;
+select tests.expect('lait restant : 40 ml',
+  (select remaining_ml from public.breast_milk_stock_levels) = 40);
+select tests.expect_error('utilisation supérieure au restant refusée',
+  format($q$insert into public.breast_milk_movements (household_id, stock_id, kind, delta_ml)
+            values (%L, 'a1000000-0000-4000-8000-000000000001', 'use', -50)$q$, (select ha from ctx)), array['23514']);
+
+-- Tâche assignée à une personne d'un autre foyer refusée
+select tests.expect_error('tâche assignée hors du foyer refusée',
+  format($q$insert into public.family_tasks (household_id, title, assigned_to)
+            values (%L, 'Test', 'cccccccc-0000-4000-8000-000000000003')$q$, (select ha from ctx)), array['23514']);
+
+-- Document : chemin de stockage hors du dossier du foyer refusé
+select tests.expect_error('document stocké hors du dossier du foyer refusé',
+  format($q$insert into public.medical_documents (household_id, title, doc_type, storage_path, mime_type, size_bytes)
+            values (%L, 'Doc', 'other', %L, 'application/pdf', 1000)$q$,
+         (select ha from ctx), (select hc from ctx)::text || '/doc.pdf'), array['23514']);
+select tests.expect_error('document de plus de 10 Mo refusé',
+  format($q$insert into public.medical_documents (household_id, title, doc_type, storage_path, mime_type, size_bytes)
+            values (%1$L, 'Doc', 'other', %1$L || '/doc.pdf', 'application/pdf', 20000000)$q$, (select ha from ctx)), array['23514']);
+select tests.expect_error('format de document non autorisé refusé',
+  format($q$insert into public.medical_documents (household_id, title, doc_type, storage_path, mime_type, size_bytes)
+            values (%1$L, 'Doc', 'other', %1$L || '/doc.exe', 'application/x-msdownload', 1000)$q$, (select ha from ctx)), array['23514']);
+
+-- -----------------------------------------------------------------------------
+-- Catalogue : écriture réservée à l'administrateur, promotions expirées masquées
+-- -----------------------------------------------------------------------------
+select tests.expect_error('un parent ne peut pas modifier le catalogue',
+  $q$insert into public.brands (name) values ('Marque pirate')$q$, array['42501']);
+
+select tests.login('dddddddd-0000-4000-8000-000000000004');
+insert into public.brands (id, name) values ('a2000000-0000-4000-8000-000000000001', 'Marque démo');
+insert into public.retailers (id, name) values ('a3000000-0000-4000-8000-000000000001', 'Enseigne démo');
+insert into public.product_categories (id, slug, name, kind) values ('a4000000-0000-4000-8000-000000000001', 'couches', 'Couches', 'diapers');
+insert into public.products (id, category_id, brand_id, name, size_label, units_per_pack)
+values ('a5000000-0000-4000-8000-000000000001', 'a4000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-000000000001', 'Couches démo', 'T3', 52);
+insert into public.product_offers (product_id, retailer_id, price_eur, promo_price_eur, shipping_eur)
+values ('a5000000-0000-4000-8000-000000000001', 'a3000000-0000-4000-8000-000000000001', 15.60, 13.00, 2.60);
+select tests.expect_error('doublon de produit refusé',
+  $q$insert into public.products (category_id, brand_id, name, size_label, units_per_pack)
+     values ('a4000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-000000000001', 'COUCHES DÉMO', 'T3', 52)$q$,
+  array['23505']);
+insert into public.promotions (retailer_id, title, category, original_price_eur, promo_price_eur, starts_on, ends_on) values
+  ('a3000000-0000-4000-8000-000000000001', 'Promo en cours', 'diapers', 20, 15, current_date - 2, current_date + 5),
+  ('a3000000-0000-4000-8000-000000000001', 'Promo expirée',  'diapers', 20, 15, current_date - 20, current_date - 1);
+select tests.expect('administrateur : voit toutes les promotions', (select count(*) from public.promotions) = 2);
+
+select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
+select tests.expect('parent : promotion expirée masquée automatiquement',
+  (select count(*) from public.promotions) = 1 and (select title from public.promotions) = 'Promo en cours');
+select tests.expect('prix par couche = 13,00 / 52 = 0,25 € ; livré = 15,60 / 52 = 0,30 €',
+  (select unit_price_eur = 0.25 and delivered_unit_price_eur = 0.30 from public.offer_prices));
+select tests.expect('réduction calculée : 25 %', (select discount_pct from public.promotions) = 25);
+insert into public.favorites (product_id) values ('a5000000-0000-4000-8000-000000000001');
+select tests.login('bbbbbbbb-0000-4000-8000-000000000002');
+select tests.expect('favoris personnels : B ne voit pas ceux de A', (select count(*) from public.favorites) = 0);
+
+-- -----------------------------------------------------------------------------
+-- Retrait du second parent : il perd l'accès et peut recréer un foyer vide
+-- -----------------------------------------------------------------------------
+select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
+select public.remove_household_member('bbbbbbbb-0000-4000-8000-000000000002');
+select tests.login('bbbbbbbb-0000-4000-8000-000000000002');
+select tests.expect('accès révoqué : B ne voit plus le foyer A',
+  (select count(*) from public.babies) = 0 and (select count(*) from public.baby_events) = 0);
+select public.ensure_household('Nouveau foyer');
+select tests.expect('B dispose d''un nouveau foyer vide', (select count(*) from public.households) = 1);
+
+-- -----------------------------------------------------------------------------
+-- Visiteur non connecté : aucun accès
+-- -----------------------------------------------------------------------------
+reset role;
+set role anon;
+select set_config('request.jwt.claim.sub', '', true);
+select tests.expect_error('anonyme : lecture des bébés refusée', 'select * from public.babies', array['42501']);
+select tests.expect_error('anonyme : lecture du catalogue refusée', 'select * from public.products', array['42501']);
+select tests.expect_error('anonyme : appel RPC refusé', $q$select public.ensure_household('x')$q$, array['42501']);
+
+reset role;
+\echo 'TOUS LES TESTS DE SÉCURITÉ SONT PASSÉS'
+rollback;

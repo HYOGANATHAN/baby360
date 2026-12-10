@@ -1,0 +1,111 @@
+"use server";
+
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { HOME_ROUTE, LOGIN_ROUTE, safeRedirectPath } from "@/lib/auth/routes";
+import { getSiteUrl } from "@/lib/supabase/env";
+import { createClient } from "@/lib/supabase/server";
+import {
+  type FormState,
+  newPasswordSchema,
+  resetRequestSchema,
+  signInSchema,
+  signUpSchema,
+  toFieldErrors,
+} from "@/lib/validation/auth";
+
+async function siteUrl() {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? "http";
+  return getSiteUrl(host ? `${proto}://${host}` : undefined);
+}
+
+export async function signIn(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = signInSchema.safeParse(Object.fromEntries(formData));
+  const values = { email: String(formData.get("email") ?? "") };
+  if (!parsed.success) return { status: "error", fieldErrors: toFieldErrors(parsed.error), values };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  if (error) {
+    const message =
+      error.code === "email_not_confirmed"
+        ? "Confirmez d'abord votre adresse e-mail grâce au lien reçu."
+        : "E-mail ou mot de passe incorrect.";
+    return { status: "error", message, values };
+  }
+  redirect(safeRedirectPath(formData.get("next")));
+}
+
+export async function signUp(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = signUpSchema.safeParse(Object.fromEntries(formData));
+  const values = { email: String(formData.get("email") ?? ""), displayName: String(formData.get("displayName") ?? "") };
+  if (!parsed.success) return { status: "error", fieldErrors: toFieldErrors(parsed.error), values };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signUp({
+    email: parsed.data.email,
+    password: parsed.data.password,
+    options: {
+      data: { display_name: parsed.data.displayName },
+      emailRedirectTo: `${await siteUrl()}/auth/confirm?next=${encodeURIComponent(HOME_ROUTE)}`,
+    },
+  });
+  if (error) {
+    const message =
+      error.code === "weak_password"
+        ? "Mot de passe trop faible."
+        : error.code === "over_email_send_rate_limit"
+          ? "Trop de demandes : réessayez dans quelques minutes."
+          : "L'inscription n'a pas abouti. Réessayez.";
+    return { status: "error", message, values };
+  }
+  // Confirmation par e-mail activée : pas encore de session.
+  if (!data.session) {
+    return {
+      status: "success",
+      message: "Compte créé. Ouvrez le lien reçu par e-mail pour confirmer votre adresse, puis connectez-vous.",
+    };
+  }
+  redirect(HOME_ROUTE);
+}
+
+export async function requestPasswordReset(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = resetRequestSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { status: "error", fieldErrors: toFieldErrors(parsed.error) };
+
+  const supabase = await createClient();
+  await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+    redirectTo: `${await siteUrl()}/auth/confirm?next=${encodeURIComponent("/reinitialiser-mot-de-passe")}`,
+  });
+  // Même réponse que le compte existe ou non (pas d'énumération des comptes).
+  return {
+    status: "success",
+    message: "Si un compte existe pour cette adresse, un lien de réinitialisation vient d'être envoyé.",
+  };
+}
+
+export async function updatePassword(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = newPasswordSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { status: "error", fieldErrors: toFieldErrors(parsed.error) };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+  if (error) {
+    return {
+      status: "error",
+      message:
+        error.code === "same_password"
+          ? "Choisissez un mot de passe différent de l'ancien."
+          : "Le lien a expiré ou le mot de passe n'a pas pu être changé. Recommencez la procédure.",
+    };
+  }
+  redirect(`${HOME_ROUTE}?motdepasse=modifie`);
+}
+
+export async function signOut() {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect(LOGIN_ROUTE);
+}
