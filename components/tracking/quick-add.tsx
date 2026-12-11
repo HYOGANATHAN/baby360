@@ -49,7 +49,7 @@ export function QuickAdd({
             key={type}
             type="button"
             onClick={() => setOpen({ type, start: toParisInputValue(new Date()) })}
-            className="flex min-h-22 flex-col items-center justify-center gap-1.5 rounded-2xl border bg-card p-2 text-center text-xs font-semibold shadow-xs transition hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="flex min-h-22 flex-col items-center justify-center gap-1.5 rounded-[28px] glass ring-1 ring-white/70 p-2 text-center text-xs font-semibold shadow-xs transition hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
             <EventIcon type={type} />
             {EVENT_META[type].label}

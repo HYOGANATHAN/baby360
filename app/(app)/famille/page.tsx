@@ -41,7 +41,7 @@ export default async function FamilyPage({ searchParams }: PageProps<"/famille">
       )}
 
       <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
-        <section aria-labelledby="foyer" className="grid gap-4 rounded-2xl border bg-card p-4">
+        <section aria-labelledby="foyer" className="grid gap-4 rounded-[28px] glass ring-1 ring-white/70 p-4">
           <h2 id="foyer" className="text-lg font-bold">
             Foyer
           </h2>
@@ -97,7 +97,7 @@ export default async function FamilyPage({ searchParams }: PageProps<"/famille">
           </div>
         </section>
 
-        <section aria-labelledby="taches" className="grid gap-4 rounded-2xl border bg-card p-4">
+        <section aria-labelledby="taches" className="grid gap-4 rounded-[28px] glass ring-1 ring-white/70 p-4">
           <h2 id="taches" className="text-lg font-bold">
             Tâches partagées
           </h2>

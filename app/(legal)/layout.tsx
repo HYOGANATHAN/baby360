@@ -4,7 +4,7 @@ import { Logo } from "@/components/brand/logo";
 export default function LegalLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="min-h-dvh bg-background">
-      <header className="border-b bg-card">
+      <header className="bg-white/50 backdrop-blur-xl">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-3">
           <Logo />
           <Link href="/" className="text-sm font-semibold text-sage-strong hover:underline">

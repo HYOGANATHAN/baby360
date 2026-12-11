@@ -14,7 +14,7 @@ export function BabySelect({ babies, currentId }: { babies: { id: string; name: 
         name="baby_id"
         defaultValue={currentId}
         onChange={(e) => e.currentTarget.form?.requestSubmit()}
-        className="h-11 rounded-xl border bg-card px-3 text-sm font-semibold"
+        className="h-11 rounded-full border bg-white/80 px-3 text-sm font-semibold"
       >
         {babies.map((b) => (
           <option key={b.id} value={b.id}>

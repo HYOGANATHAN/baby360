@@ -180,7 +180,7 @@ export function EventForm({
             maxLength={1000}
             defaultValue={str(d.text)}
             aria-invalid={e.text ? true : undefined}
-            className="rounded-xl border bg-card px-3 py-2 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
+            className="rounded-full border bg-white/80 px-3 py-2 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
           />
           {e.text && <p className="text-xs font-medium text-destructive">{e.text[0]}</p>}
         </div>

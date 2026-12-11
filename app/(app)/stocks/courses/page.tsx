@@ -31,7 +31,7 @@ export default async function ShoppingListPage() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem] lg:items-start">
         <div className="grid gap-6">
-          <div className="rounded-2xl border bg-card p-4">
+          <div className="rounded-[28px] glass ring-1 ring-white/70 p-4">
             <AddItemForm />
           </div>
           <ShoppingList items={items} />

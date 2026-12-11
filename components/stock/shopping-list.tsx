@@ -74,9 +74,9 @@ export function ShoppingList({ items }: { items: Item[] }) {
           À acheter <span className="text-base font-semibold text-muted-foreground">({toBuy.length})</span>
         </h2>
         {toBuy.length === 0 ? (
-          <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">Rien à acheter pour l&apos;instant.</p>
+          <p className="rounded-[28px] glass ring-1 ring-white/70 p-4 text-sm text-muted-foreground">Rien à acheter pour l&apos;instant.</p>
         ) : (
-          <ul aria-label="À acheter" className="divide-y rounded-2xl border bg-card">
+          <ul aria-label="À acheter" className="divide-y rounded-[28px] glass ring-1 ring-white/70">
             {toBuy.map(row)}
           </ul>
         )}
@@ -91,7 +91,7 @@ export function ShoppingList({ items }: { items: Item[] }) {
               <Trash2Icon aria-hidden /> Vider les articles achetés
             </Button>
           </div>
-          <ul aria-label="Achetés" className="divide-y rounded-2xl border bg-card">
+          <ul aria-label="Achetés" className="divide-y rounded-[28px] glass ring-1 ring-white/70">
             {bought.map(row)}
           </ul>
         </section>

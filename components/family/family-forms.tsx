@@ -43,7 +43,7 @@ export function InviteForm({ blockedReason }: { blockedReason: string | null }) 
           Lien d&apos;invitation
         </label>
         <div className="flex flex-wrap gap-2">
-          <input id="lien-invitation" readOnly value={link} onFocus={(e) => e.currentTarget.select()} className="min-h-11 min-w-0 flex-1 rounded-xl border bg-card px-3 text-sm" />
+          <input id="lien-invitation" readOnly value={link} onFocus={(e) => e.currentTarget.select()} className="min-h-11 min-w-0 flex-1 rounded-full border bg-white/80 px-3 text-sm" />
           <Button
             type="button"
             variant="outline"

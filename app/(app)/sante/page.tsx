@@ -58,7 +58,7 @@ export default async function HealthPage() {
         {(Object.keys(MEDICAL_KINDS) as MedicalKind[]).map((kind) => {
           const rows = records.filter((r) => r.kind === kind);
           return (
-            <section key={kind} aria-labelledby={`rubrique-${kind}`} className="grid content-start gap-3 rounded-2xl border bg-card p-4">
+            <section key={kind} aria-labelledby={`rubrique-${kind}`} className="grid content-start gap-3 rounded-[28px] glass ring-1 ring-white/70 p-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 id={`rubrique-${kind}`} className="text-lg font-bold">
                   {MEDICAL_KINDS[kind].label} <span className="text-base font-semibold text-muted-foreground">({rows.length})</span>

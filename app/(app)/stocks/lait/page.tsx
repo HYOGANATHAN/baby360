@@ -58,7 +58,7 @@ export default async function MilkPage() {
       </section>
 
       {stocks.length === 0 ? (
-        <p className="rounded-2xl border bg-card p-6 text-center text-sm text-muted-foreground">
+        <p className="rounded-[28px] glass ring-1 ring-white/70 p-6 text-center text-sm text-muted-foreground">
           Aucun lait en stock. Ajoutez un contenant après chaque tirage pour savoir quoi utiliser en premier.
         </p>
       ) : (
@@ -70,7 +70,7 @@ export default async function MilkPage() {
             const label = `${formatMl(s.remaining_ml)}, tiré ${formatDayRelative(parisDayKey(pumped), todayKey).toLowerCase()} à ${formatTime(pumped)}`;
             return (
               <li key={s.id}>
-                <article aria-label={label} className="grid gap-3 rounded-2xl border bg-card p-4">
+                <article aria-label={label} className="grid gap-3 rounded-[28px] glass ring-1 ring-white/70 p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <p className="text-lg font-bold">

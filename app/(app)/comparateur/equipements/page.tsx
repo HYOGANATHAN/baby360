@@ -79,16 +79,16 @@ export default async function EquipmentComparatorPage({ searchParams }: PageProp
       </h2>
 
       {list.length === 0 ? (
-        <p className="rounded-2xl border bg-card p-6 text-sm text-muted-foreground">
+        <p className="rounded-[28px] glass ring-1 ring-white/70 p-6 text-sm text-muted-foreground">
           {favOnly ? "Aucun favori dans cette catégorie." : "Aucun produit dans cette catégorie pour le moment."}
         </p>
       ) : (
-        <div className="relative overflow-x-auto rounded-2xl border bg-card">
+        <div className="relative overflow-x-auto rounded-[28px] glass ring-1 ring-white/70">
           <table className="w-full min-w-[560px] text-left text-sm">
             <caption className="sr-only">Comparaison : {category?.name}</caption>
             <thead>
               <tr className="border-b align-top">
-                <th scope="col" className="sticky left-0 w-36 bg-card p-3 text-xs font-medium text-muted-foreground">
+                <th scope="col" className="sticky left-0 w-36 bg-white p-3 text-xs font-medium text-muted-foreground">
                   Produit
                 </th>
                 {list.map((p) => (
@@ -112,7 +112,7 @@ export default async function EquipmentComparatorPage({ searchParams }: PageProp
             <tbody>
               {keys.map((key) => (
                 <tr key={key} className="border-b">
-                  <th scope="row" className="sticky left-0 bg-card p-3 text-xs font-medium text-muted-foreground">
+                  <th scope="row" className="sticky left-0 bg-white p-3 text-xs font-medium text-muted-foreground">
                     {key}
                   </th>
                   {list.map((p) => {
@@ -126,7 +126,7 @@ export default async function EquipmentComparatorPage({ searchParams }: PageProp
                 </tr>
               ))}
               <tr className="align-top">
-                <th scope="row" className="sticky left-0 bg-card p-3 text-xs font-medium text-muted-foreground">
+                <th scope="row" className="sticky left-0 bg-white p-3 text-xs font-medium text-muted-foreground">
                   Meilleur prix
                 </th>
                 {list.map((p) => {

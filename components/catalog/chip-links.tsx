@@ -19,7 +19,7 @@ export function ChipLinks({
           scroll={false}
           aria-current={i.active ? "page" : undefined}
           className={cn(
-            "inline-flex min-h-11 items-center gap-1.5 rounded-xl border bg-card px-3 text-sm font-medium",
+            "inline-flex min-h-11 items-center gap-1.5 rounded-full border bg-white/80 px-3 text-sm font-medium",
             i.active ? "border-sage-strong bg-sage-soft text-foreground" : "text-muted-foreground hover:bg-muted",
           )}
         >
@@ -48,15 +48,15 @@ export function ComparatorTabs({ current }: { current: "couches" | "equipements"
     { key: "equipements", href: "/comparateur/equipements", label: "Équipements" },
   ] as const;
   return (
-    <nav aria-label="Comparateur" className="mb-5 inline-flex rounded-2xl bg-muted p-1">
+    <nav aria-label="Comparateur" className="mb-5 inline-flex rounded-full glass ring-1 ring-white/70 p-1">
       {tabs.map((t) => (
         <Link
           key={t.key}
           href={t.href}
           aria-current={t.key === current ? "page" : undefined}
           className={cn(
-            "rounded-xl px-4 py-2.5 text-sm font-semibold text-muted-foreground",
-            t.key === current && "bg-card text-foreground shadow-sm",
+            "rounded-full px-4 py-2.5 text-sm font-semibold text-muted-foreground",
+            t.key === current && "bg-primary text-primary-foreground shadow-sm",
           )}
         >
           {t.label}

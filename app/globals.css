@@ -3,10 +3,12 @@
 @import "shadcn/tailwind.css";
 
 /*
- * Baby 360 — design system
- * Palette du cahier des charges. Le vert sauge #87B5A2 sert aux fonds et
- * accents ; les boutons utilisent une nuance plus soutenue (#487D69) pour
- * garder un contraste AA (≥ 4,5:1) avec le texte blanc.
+ * Baby 360 — design system « verre et turquoise »
+ * Fond pastel en dégradé, cartes en verre dépoli, boutons en pilule, menu
+ * mobile flottant. Le turquoise vif (#3CC8C5) sert aux décors ; boutons et
+ * liens utilisent des nuances soutenues (#0B7A78, #0D6F6D) pour garder un
+ * contraste AA (≥ 4,5:1). Les noms « sage-* » sont conservés (classes
+ * utilisées partout) mais désignent désormais le turquoise.
  */
 
 @custom-variant dark (&:is(.dark *));
@@ -77,15 +79,15 @@
 }
 
 :root {
-  --sage: #87b5a2;
-  --sage-strong: #3b6b58;
-  --sage-soft: #e4f0ea;
-  --cream: #faf9f6;
-  --sky: #dceaf7;
-  --blush: #f5dce5;
-  --lavender: #e7dff5;
-  --sand: #f3e9d7;
-  --ink: #263238;
+  --sage: #3cc8c5;
+  --sage-strong: #0d6f6d;
+  --sage-soft: #ddf4f2;
+  --cream: #f3f8f8;
+  --sky: #ddeffa;
+  --blush: #f8dce6;
+  --lavender: #e9e3f7;
+  --sand: #f6eedc;
+  --ink: #1e2a2e;
 
   --ok: #356a55;
   --ok-soft: #e2f1e9;
@@ -96,35 +98,36 @@
 
   --background: var(--cream);
   --foreground: var(--ink);
-  --card: #ffffff;
+  --card: rgb(255 255 255 / 0.78);
   --card-foreground: var(--ink);
   --popover: #ffffff;
+  --glass-shadow: 0 1px 2px rgb(13 111 109 / 0.04), 0 12px 40px rgb(13 111 109 / 0.09);
   --popover-foreground: var(--ink);
-  --primary: var(--sage-strong);
+  --primary: #0b7a78;
   --primary-foreground: #ffffff;
   --secondary: var(--sage-soft);
   --secondary-foreground: var(--ink);
-  --muted: #f3f1ec;
+  --muted: rgb(226 238 238 / 0.7);
   --muted-foreground: #4f5d63;
   --accent: var(--lavender);
   --accent-foreground: var(--ink);
   --destructive: #b23f38;
-  --border: #ece7de;
-  --input: #e2ddd3;
+  --border: rgb(205 226 226 / 0.8);
+  --input: #cfe3e2;
   --ring: var(--sage);
-  --chart-1: #87b5a2;
+  --chart-1: #22a8a5;
   --chart-2: #7fa7d1;
   --chart-3: #d58fa9;
   --chart-4: #a48fd1;
   --chart-5: #c9a46a;
-  --radius: 0.75rem;
+  --radius: 1rem;
 
-  --sidebar: #ffffff;
+  --sidebar: rgb(255 255 255 / 0.7);
   --sidebar-foreground: #4a5a60;
-  --sidebar-primary: var(--sage-strong);
+  --sidebar-primary: var(--ink);
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: var(--sage-soft);
-  --sidebar-accent-foreground: var(--sage-strong);
+  --sidebar-accent: var(--ink);
+  --sidebar-accent-foreground: #ffffff;
   --sidebar-border: var(--border);
   --sidebar-ring: var(--sage);
 }
@@ -138,7 +141,23 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply text-foreground antialiased;
+    background:
+      radial-gradient(900px 520px at -10% -10%, #c9f0ec 0%, transparent 60%),
+      radial-gradient(700px 480px at 110% 15%, #e6f3fb 0%, transparent 60%),
+      radial-gradient(800px 600px at 100% 110%, #fbe1ea 0%, transparent 55%),
+      var(--background);
+    background-attachment: fixed;
+  }
+}
+
+@layer utilities {
+  /* Verre dépoli : cartes, menus, panneaux. */
+  .glass {
+    background-color: var(--card);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    backdrop-filter: blur(18px) saturate(1.2);
+    box-shadow: var(--glass-shadow);
   }
 }
 

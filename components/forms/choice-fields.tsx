@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 type Common = { name: string; label: string; hint?: string; errors?: string[] };
 
 const fieldClass =
-  "w-full min-w-0 rounded-xl border border-input bg-card px-3 text-base outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm";
+  "w-full min-w-0 rounded-2xl border border-input bg-white/85 px-4 text-base outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm";
 
 function Help({ id, hint, errors }: { id: string; hint?: string; errors?: string[] }) {
   return (

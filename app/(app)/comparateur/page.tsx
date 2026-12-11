@@ -94,7 +94,7 @@ export default async function DiaperComparatorPage({ searchParams }: PageProps<"
         {!size && list.length > 1 ? " — choisissez une taille pour comparer à égalité" : ""}
       </h2>
       {list.length === 0 ? (
-        <p className="rounded-2xl border bg-card p-6 text-sm text-muted-foreground">
+        <p className="rounded-[28px] glass ring-1 ring-white/70 p-6 text-sm text-muted-foreground">
           {favOnly ? "Aucun favori pour ces critères. Touchez le cœur d'un produit pour le retrouver ici." : "Aucun produit pour ces critères."}
         </p>
       ) : (

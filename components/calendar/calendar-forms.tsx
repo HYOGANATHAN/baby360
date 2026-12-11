@@ -123,7 +123,7 @@ export function AppointmentChip({ appointment, babies, compact = false }: { appo
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          "w-full rounded-lg text-left text-xs leading-tight hover:ring-2 hover:ring-sage-strong/40",
+          "relative w-full rounded-full text-left text-xs leading-tight hover:ring-2 hover:ring-sage-strong/40",
           kind.tone,
           compact ? "min-h-6 truncate px-1.5 py-1" : "flex min-h-11 items-center gap-2 px-3 py-2 text-sm",
         )}

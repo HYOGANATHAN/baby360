@@ -100,7 +100,7 @@ export default async function PromotionsPage({ searchParams }: PageProps<"/promo
         {list.length} promotion{list.length > 1 ? "s" : ""} en cours
       </h2>
       {list.length === 0 ? (
-        <p className="rounded-2xl border bg-card p-6 text-sm text-muted-foreground">
+        <p className="rounded-[28px] glass ring-1 ring-white/70 p-6 text-sm text-muted-foreground">
           {favOnly ? "Aucune promotion en favori pour ces critères." : "Aucune promotion en cours pour ces critères."}
         </p>
       ) : (
@@ -109,7 +109,7 @@ export default async function PromotionsPage({ searchParams }: PageProps<"/promo
             const soon = daysLeft(p.ends_on, todayKey) <= 2;
             return (
               <li key={p.id}>
-                <article aria-label={p.title} className="flex h-full flex-col rounded-2xl border bg-card p-4 shadow-xs">
+                <article aria-label={p.title} className="flex h-full flex-col rounded-[28px] glass ring-1 ring-white/70 p-4 shadow-xs">
                   <div className="flex items-start gap-2">
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-semibold text-muted-foreground">

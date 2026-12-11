@@ -31,7 +31,7 @@ type TooltipProps = {
 function ChartTooltip({ active, payload, label, series }: TooltipProps) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-xl border bg-card px-3 py-2 text-xs shadow-lg">
+    <div className="rounded-full border bg-white/80 px-3 py-2 text-xs shadow-lg">
       <p className="mb-1 font-semibold">{String(label ?? "")}</p>
       {series.map((s) => {
         const item = payload.find((p) => p.dataKey === s.key);

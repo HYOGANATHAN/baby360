@@ -42,9 +42,9 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
         />
       </div>
       {!products?.length ? (
-        <p className="rounded-2xl border bg-card p-6 text-sm text-muted-foreground">Aucun produit dans cette catégorie.</p>
+        <p className="rounded-[28px] glass ring-1 ring-white/70 p-6 text-sm text-muted-foreground">Aucun produit dans cette catégorie.</p>
       ) : (
-        <div className="relative overflow-x-auto rounded-2xl border bg-card">
+        <div className="relative overflow-x-auto rounded-[28px] glass ring-1 ring-white/70">
           <table className="w-full min-w-[640px] text-left text-sm">
             <caption className="sr-only">Produits du catalogue</caption>
             <thead>

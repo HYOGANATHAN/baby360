@@ -96,7 +96,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calendr
       <nav aria-label="Mois" className="mb-4 flex items-center gap-2">
         <Link
           href={`/calendrier?mois=${addMonths(month, -1)}`}
-          className="grid size-11 place-items-center rounded-xl border bg-card hover:bg-muted"
+          className="grid size-11 place-items-center rounded-full border bg-white/80 hover:bg-muted"
           aria-label={`Mois précédent : ${formatMonth(addMonths(month, -1))}`}
         >
           <ChevronLeftIcon className="size-5" aria-hidden />
@@ -106,13 +106,13 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calendr
         </h2>
         <Link
           href={`/calendrier?mois=${addMonths(month, 1)}`}
-          className="grid size-11 place-items-center rounded-xl border bg-card hover:bg-muted"
+          className="grid size-11 place-items-center rounded-full border bg-white/80 hover:bg-muted"
           aria-label={`Mois suivant : ${formatMonth(addMonths(month, 1))}`}
         >
           <ChevronRightIcon className="size-5" aria-hidden />
         </Link>
         {month !== monthOf(today) && (
-          <Link href="/calendrier" className="ml-2 inline-flex min-h-11 items-center rounded-xl border bg-card px-3 text-sm font-semibold hover:bg-muted">
+          <Link href="/calendrier" className="ml-2 inline-flex min-h-11 items-center rounded-full border bg-white/80 px-3 text-sm font-semibold hover:bg-muted">
             Aujourd&apos;hui
           </Link>
         )}
@@ -141,10 +141,10 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calendr
                 return (
                   <td
                     key={day}
-                    className={cn("h-24 rounded-xl border p-1 align-top", outside ? "bg-muted/40" : "bg-card", day === today && "border-sage-strong ring-1 ring-sage-strong")}
+                    className={cn("relative h-24 overflow-hidden rounded-2xl border p-1 align-top", outside ? "bg-muted/40" : "bg-card", day === today && "border-sage-strong ring-1 ring-sage-strong")}
                     aria-current={day === today ? "date" : undefined}
                   >
-                    <span className={cn("block px-1 text-xs font-semibold", outside && "text-muted-foreground", day === today && "text-sage-strong")}>
+                    <span className={cn("relative block px-1 text-xs font-semibold", outside && "text-muted-foreground", day === today && "text-sage-strong")}>
                       {Number(day.slice(8))}
                       <span className="sr-only"> {formatDayLong(day)}</span>
                     </span>
@@ -165,7 +165,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calendr
       {/* Liste du mois (mobile) */}
       <div className="md:hidden">
         {monthDays.length === 0 ? (
-          <p className="rounded-2xl border bg-card p-6 text-sm text-muted-foreground">Aucun rendez-vous en {label}.</p>
+          <p className="rounded-[28px] glass ring-1 ring-white/70 p-6 text-sm text-muted-foreground">Aucun rendez-vous en {label}.</p>
         ) : (
           <ol aria-label={`Rendez-vous de ${label}`} className="grid gap-4">
             {monthDays.map((day) => (

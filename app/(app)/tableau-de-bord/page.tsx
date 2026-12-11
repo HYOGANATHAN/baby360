@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { DropletsIcon, MilkIcon, MoonIcon } from "lucide-react";
+import { ArrowUpRightIcon, BellIcon, DropletsIcon, MilkIcon, MoonIcon } from "lucide-react";
 import { BabyAvatar } from "@/components/baby/baby-avatar";
 import { BabySwitcher } from "@/components/baby/baby-switcher";
 import { NoBabyCard } from "@/components/baby/no-baby-card";
@@ -26,18 +26,43 @@ import { dailyStats, lastFeed } from "@/lib/tracking/stats";
 
 export const metadata: Metadata = { title: "Tableau de bord" };
 
-function Kpi({ icon: Icon, tone, label, value, detail }: { icon: typeof MilkIcon; tone: string; label: string; value: string; detail?: React.ReactNode }) {
+const KPI_STYLE = {
+  sky: { card: "bg-[linear-gradient(160deg,#d3eafb,#f5fbff)]", icon: "text-[#2f5d86]" },
+  blush: { card: "bg-[linear-gradient(160deg,#fbd6e3,#fff5f8)]", icon: "text-[#8a3a58]" },
+  lavender: { card: "bg-[linear-gradient(160deg,#e4d9f8,#faf7ff)]", icon: "text-[#5b4791]" },
+  sand: { card: "bg-[linear-gradient(160deg,#f6e6c8,#fffaf1)]", icon: "text-[#7a5a22]" },
+} as const;
+
+/** Tuile chiffrée en dégradé pastel ; toute la tuile mène aux statistiques. */
+function Kpi({
+  icon: Icon,
+  tone,
+  label,
+  value,
+  detail,
+}: {
+  icon: typeof MilkIcon;
+  tone: keyof typeof KPI_STYLE;
+  label: string;
+  value: string;
+  detail?: React.ReactNode;
+}) {
+  const style = KPI_STYLE[tone];
   return (
-    <Card size="sm">
-      <CardContent className="grid gap-2">
-        <span className={`grid size-9 place-items-center rounded-xl ${tone}`} aria-hidden>
-          <Icon className="size-[18px]" />
-        </span>
-        <p className="text-xs font-medium text-muted-foreground">{label}</p>
-        <p className="text-xl font-bold tracking-tight">{value}</p>
-        {detail && <p className="text-xs text-muted-foreground">{detail}</p>}
-      </CardContent>
-    </Card>
+    <Link
+      href="/statistiques"
+      className={`group relative grid content-start gap-1.5 rounded-[28px] p-4 pb-12 ring-1 ring-white/80 shadow-[var(--glass-shadow)] transition hover:-translate-y-0.5 ${style.card}`}
+    >
+      <span className={`grid size-10 place-items-center rounded-2xl bg-white/75 ${style.icon}`} aria-hidden>
+        <Icon className="size-5" />
+      </span>
+      <span className="mt-1 text-xs font-semibold text-muted-foreground">{label}</span>
+      <span className="text-2xl font-extrabold tracking-tight">{value}</span>
+      {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
+      <span className="absolute right-3 bottom-3 grid size-9 place-items-center rounded-full bg-white/85 text-ink shadow-sm transition group-hover:bg-ink group-hover:text-white" aria-hidden>
+        <ArrowUpRightIcon className="size-4" />
+      </span>
+    </Link>
   );
 }
 
@@ -54,7 +79,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
   if (!baby) {
     return (
       <>
-        <h1 className="mb-6 text-2xl font-bold tracking-tight sm:text-[28px]">Bonjour {profile.display_name}</h1>
+        <h1 className="mb-6 text-[26px] font-extrabold tracking-tight sm:text-[30px]">Bonjour {profile.display_name} 👋</h1>
         <NoBabyCard />
       </>
     );
@@ -88,7 +113,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
         <div className="flex items-center gap-3">
           <BabyAvatar baby={baby} />
           <div>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">{baby.first_name}</h1>
+            <p className="text-xs font-medium text-muted-foreground">Bonjour {profile.display_name.split(" ")[0]} 👋</p>
+            <h1 className="text-[26px] leading-tight font-extrabold tracking-tight sm:text-[30px]">{baby.first_name}</h1>
             <p className="text-sm text-muted-foreground">
               {formatAge(baby.birth_date, todayKey)} ·{" "}
               <Link href="/bebe" className="font-medium text-sage-strong hover:underline">
@@ -97,7 +123,21 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
             </p>
           </div>
         </div>
-        <BabySwitcher babies={babies} currentId={baby.id} />
+        <div className="flex items-center gap-2">
+          <BabySwitcher babies={babies} currentId={baby.id} />
+          <Link
+            href="/calendrier"
+            className="glass relative grid size-11 place-items-center rounded-full ring-1 ring-white/80 hover:bg-white"
+            aria-label={dueReminders.length ? `Rappels du jour : ${dueReminders.length}` : "Calendrier et rappels"}
+          >
+            <BellIcon className="size-5" aria-hidden />
+            {dueReminders.length > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 grid min-w-5 place-items-center rounded-full bg-[#c2185b] px-1 text-[11px] font-bold text-white" aria-hidden>
+                {dueReminders.length}
+              </span>
+            )}
+          </Link>
+        </div>
       </div>
 
       {notice && (
@@ -112,7 +152,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
         />
 
         {stockAlerts.length > 0 && (
-          <section aria-labelledby="alertes-stock" className="grid gap-3 rounded-2xl border border-warn/30 bg-warn-soft/60 p-4">
+          <section aria-labelledby="alertes-stock" className="grid gap-3 rounded-[28px] bg-[linear-gradient(160deg,#fbe9c6,#fff8ea)] p-4 ring-1 ring-white/80 shadow-[var(--glass-shadow)]">
             <div className="flex items-center justify-between gap-2">
               <h2 id="alertes-stock" className="font-bold">
                 Stocks à surveiller
@@ -123,7 +163,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
             </div>
             <ul className="grid gap-3 sm:grid-cols-2">
               {stockAlerts.map((st) => (
-                <li key={st.inventory_id} className="grid gap-2 rounded-xl bg-card p-3">
+                <li key={st.inventory_id} className="grid gap-2 rounded-3xl bg-white/80 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold">{st.name}</span>
                     <StockStatusBadge status={st.status} />
@@ -141,7 +181,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
         )}
 
         {(dueReminders.length > 0 || upcoming.length > 0) && (
-          <section aria-labelledby="a-venir" className="grid gap-3 rounded-2xl border bg-card p-4">
+          <section aria-labelledby="a-venir" className="grid gap-3 rounded-[28px] glass ring-1 ring-white/70 p-4">
             <div className="flex items-center justify-between gap-2">
               <h2 id="a-venir" className="font-bold">
                 À venir
@@ -153,7 +193,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
             {dueReminders.length > 0 && (
               <ul aria-label="Rappels du jour" className="grid gap-2">
                 {dueReminders.map((r) => (
-                  <li key={r.id} className="flex flex-wrap items-center gap-3 rounded-xl bg-sand/60 px-3 py-2">
+                  <li key={r.id} className="flex flex-wrap items-center gap-3 rounded-3xl bg-[linear-gradient(160deg,#fbd6e3,#fff5f8)] px-4 py-2.5">
                     <span className="min-w-0 flex-1 text-sm">
                       <span className="font-semibold">{r.title}</span>
                       <span className="block text-xs text-muted-foreground">
@@ -188,20 +228,20 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
         <section aria-label="Aujourd'hui en chiffres" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Kpi
             icon={MilkIcon}
-            tone="bg-sky text-[#2f5d86]"
+            tone="sky"
             label="Dernier repas"
             value={feed ? summarizeEvent(feed, now).split(" · ")[0] : "—"}
             detail={feed ? <Elapsed from={feed.started_at} serverNow={now.toISOString()} /> : "Aucun repas aujourd'hui"}
           />
           <Kpi
             icon={MilkIcon}
-            tone="bg-blush text-[#8a3a58]"
+            tone="blush"
             label="Repas aujourd'hui"
             value={`${today.feeds}`}
             detail={today.bottleMl > 0 ? `${today.bottleMl} ml au biberon` : undefined}
           />
-          <Kpi icon={MoonIcon} tone="bg-lavender text-[#5b4791]" label="Sommeil aujourd'hui" value={formatDuration(today.sleepMin)} />
-          <Kpi icon={DropletsIcon} tone="bg-sand text-[#7a5a22]" label="Couches aujourd'hui" value={`${today.diapers}`} detail={diaperDetail || undefined} />
+          <Kpi icon={MoonIcon} tone="lavender" label="Sommeil aujourd'hui" value={formatDuration(today.sleepMin)} />
+          <Kpi icon={DropletsIcon} tone="sand" label="Couches aujourd'hui" value={`${today.diapers}`} detail={diaperDetail || undefined} />
         </section>
 
         <Card>

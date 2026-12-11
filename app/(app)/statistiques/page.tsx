@@ -76,15 +76,15 @@ export default async function StatsPage({ searchParams }: PageProps<"/statistiqu
         <BabySwitcher babies={babies} currentId={baby.id} />
       </PageHeader>
 
-      <nav aria-label="Période" className="mb-5 inline-flex rounded-2xl bg-muted p-1">
+      <nav aria-label="Période" className="mb-5 inline-flex rounded-full glass ring-1 ring-white/70 p-1">
         {(Object.keys(PERIOD_LABELS) as Period[]).map((p) => (
           <Link
             key={p}
             href={`/statistiques?periode=${p}`}
             aria-current={p === period ? "page" : undefined}
             className={cn(
-              "rounded-xl px-4 py-2.5 text-sm font-semibold text-muted-foreground",
-              p === period && "bg-card text-foreground shadow-sm",
+              "rounded-full px-4 py-2.5 text-sm font-semibold text-muted-foreground",
+              p === period && "bg-primary text-primary-foreground shadow-sm",
             )}
           >
             {PERIOD_LABELS[p]}

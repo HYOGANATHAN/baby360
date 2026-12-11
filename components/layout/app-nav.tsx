@@ -22,7 +22,7 @@ export function SideNav({ availablePhase, isAdmin }: { availablePhase: number; i
           return (
             <span
               key={item.href}
-              className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted-foreground/70"
+              className="flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm text-muted-foreground/70"
               title={`Disponible en phase ${item.phase}`}
             >
               <Icon className="size-[18px]" aria-hidden />
@@ -37,8 +37,8 @@ export function SideNav({ availablePhase, isAdmin }: { availablePhase: number; i
             href={item.href}
             aria-current={active === item.href ? "page" : undefined}
             className={cn(
-              "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-muted",
-              active === item.href && "bg-sidebar-accent font-semibold text-sidebar-accent-foreground hover:bg-sidebar-accent",
+              "flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-white/80",
+              active === item.href && "bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-[0_6px_16px_rgb(30_42_46/0.22)] hover:bg-sidebar-accent",
             )}
           >
             <Icon className="size-[18px]" aria-hidden />
@@ -51,7 +51,7 @@ export function SideNav({ availablePhase, isAdmin }: { availablePhase: number; i
           href="/admin"
           aria-current={pathname.startsWith("/admin") ? "page" : undefined}
           className={cn(
-            "mt-2 flex items-center gap-3 rounded-xl border border-dashed px-3 py-2.5 text-sm font-medium hover:bg-muted",
+            "mt-2 flex items-center gap-3 rounded-2xl border border-dashed px-3 py-2.5 text-sm font-medium hover:bg-white/80",
             pathname.startsWith("/admin") && "bg-lavender",
           )}
         >
@@ -62,44 +62,56 @@ export function SideNav({ availablePhase, isAdmin }: { availablePhase: number; i
   );
 }
 
+/**
+ * Menu mobile flottant (pilule en verre) : la rubrique active devient une
+ * pastille sombre avec son nom ; les autres n'affichent que l'icône (leur nom
+ * reste lu par les lecteurs d'écran).
+ */
 export function BottomNav({ availablePhase }: { availablePhase: number }) {
   const pathname = usePathname();
   const current = findMobileSection(pathname)?.label;
   return (
     <nav
       aria-label="Navigation principale"
-      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[calc(env(safe-area-inset-bottom)+12px)] lg:hidden"
     >
-      {MOBILE_SECTIONS.map((section) => {
-        const Icon = section.icon;
-        const target = section.routes
-          .map((route) => NAV_ITEMS.find((item) => item.href === route))
-          .find((item) => item && isAvailable(item.phase, availablePhase));
-        const content = (
-          <>
-            <Icon className="size-[22px]" aria-hidden />
-            <span>{section.label}</span>
-          </>
-        );
-        const base = "flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold";
-        if (!target) {
-          return (
-            <span key={section.label} className={cn(base, "text-muted-foreground/50")} aria-disabled="true" title="Bientôt">
-              {content}
-            </span>
+      <div className="glass pointer-events-auto flex items-center gap-1 rounded-full p-1.5 ring-1 ring-white/80">
+        {MOBILE_SECTIONS.map((section) => {
+          const Icon = section.icon;
+          const target = section.routes
+            .map((route) => NAV_ITEMS.find((item) => item.href === route))
+            .find((item) => item && isAvailable(item.phase, availablePhase));
+          const active = current === section.label;
+          const base = "flex h-12 items-center justify-center gap-2 rounded-full text-sm font-semibold transition-all";
+          const content = (
+            <>
+              <Icon className="size-[22px] shrink-0" aria-hidden />
+              <span className={active ? "pr-1" : "sr-only"}>{section.label}</span>
+            </>
           );
-        }
-        return (
-          <Link
-            key={section.label}
-            href={target.href}
-            aria-current={current === section.label ? "page" : undefined}
-            className={cn(base, current === section.label ? "text-sage-strong" : "text-muted-foreground")}
-          >
-            {content}
-          </Link>
-        );
-      })}
+          if (!target) {
+            return (
+              <span key={section.label} className={cn(base, "w-12 text-muted-foreground/50")} aria-disabled="true" title="Bientôt">
+                {content}
+              </span>
+            );
+          }
+          return (
+            <Link
+              key={section.label}
+              href={target.href}
+              title={section.label}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                base,
+                active ? "bg-ink px-4 text-white shadow-[0_6px_16px_rgb(30_42_46/0.3)]" : "w-12 text-muted-foreground hover:bg-white/80 hover:text-ink",
+              )}
+            >
+              {content}
+            </Link>
+          );
+        })}
+      </div>
     </nav>
   );
 }

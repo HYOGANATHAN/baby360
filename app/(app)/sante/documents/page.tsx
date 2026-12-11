@@ -48,7 +48,7 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/sante/
       )}
 
       {docs.length === 0 ? (
-        <p className="rounded-2xl border bg-card p-6 text-sm text-muted-foreground">
+        <p className="rounded-[28px] glass ring-1 ring-white/70 p-6 text-sm text-muted-foreground">
           {all.length === 0 ? "Aucun document pour l'instant." : "Aucun document de ce type."}
         </p>
       ) : (
@@ -58,7 +58,7 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/sante/
             const Icon = d.mime_type === "application/pdf" ? FileTextIcon : ImageIcon;
             return (
               <li key={d.id}>
-                <article aria-label={d.title} className="flex h-full items-start gap-3 rounded-2xl border bg-card p-4">
+                <article aria-label={d.title} className="flex h-full items-start gap-3 rounded-[28px] glass ring-1 ring-white/70 p-4">
                   <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-lavender text-[#5b4791]" aria-hidden>
                     <Icon className="size-5" />
                   </span>

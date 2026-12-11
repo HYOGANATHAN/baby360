@@ -46,7 +46,7 @@ export default async function StocksPage() {
       )}
 
       {rows.length === 0 ? (
-        <div className="grid justify-items-start gap-3 rounded-2xl border bg-card p-6">
+        <div className="grid justify-items-start gap-3 rounded-[28px] glass ring-1 ring-white/70 p-6">
           <span className="grid size-12 place-items-center rounded-2xl bg-sand text-[#7a5a22]" aria-hidden>
             <PackageIcon className="size-6" />
           </span>
@@ -61,7 +61,7 @@ export default async function StocksPage() {
         <ul aria-label="Stocks" className="grid gap-3 md:grid-cols-2">
           {rows.map((s) => (
             <li key={s.inventory_id}>
-              <article aria-label={s.name} className="grid h-full gap-3 rounded-2xl border bg-card p-4">
+              <article aria-label={s.name} className="grid h-full gap-3 rounded-[28px] glass ring-1 ring-white/70 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h2 className="font-bold">{s.name}</h2>
@@ -107,7 +107,7 @@ export default async function StocksPage() {
           <h2 id="mouvements" className="mb-3 text-lg font-bold">
             Derniers mouvements
           </h2>
-          <div className="relative overflow-x-auto rounded-2xl border bg-card" tabIndex={0} role="region" aria-label="Tableau des stocks (défilement horizontal)">
+          <div className="relative overflow-x-auto rounded-[28px] glass ring-1 ring-white/70" tabIndex={0} role="region" aria-label="Tableau des stocks (défilement horizontal)">
             <table className="w-full min-w-[520px] text-left text-sm">
               <caption className="sr-only">Derniers mouvements de stock</caption>
               <thead>

@@ -124,7 +124,7 @@ function UploadForm({ babies, onDone }: { babies: { id: string; first_name: stri
           accept="application/pdf,image/jpeg,image/png,image/webp"
           aria-describedby="doc-fichier-aide"
           aria-invalid={f.e.file?.length ? true : undefined}
-          className="rounded-xl border bg-card p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-sage-soft file:px-3 file:py-2 file:font-semibold"
+          className="rounded-full border bg-white/80 p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-sage-soft file:px-3 file:py-2 file:font-semibold"
         />
         <p id="doc-fichier-aide" className={f.e.file?.length ? "text-xs text-low" : "text-xs text-muted-foreground"}>
           {f.e.file?.[0] ?? "PDF, JPEG, PNG ou WebP, 10 Mo maximum."}

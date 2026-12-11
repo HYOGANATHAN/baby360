@@ -10,15 +10,15 @@ const SECTIONS = [
 
 export function AdminNav({ current }: { current: (typeof SECTIONS)[number]["key"] }) {
   return (
-    <nav aria-label="Administration" className="mb-5 flex flex-wrap gap-1 rounded-2xl bg-muted p-1">
+    <nav aria-label="Administration" className="mb-5 flex flex-wrap gap-1 rounded-full glass ring-1 ring-white/70 p-1">
       {SECTIONS.map((s) => (
         <Link
           key={s.key}
           href={s.href}
           aria-current={s.key === current ? "page" : undefined}
           className={cn(
-            "rounded-xl px-3 py-2.5 text-sm font-semibold text-muted-foreground",
-            s.key === current && "bg-card text-foreground shadow-sm",
+            "rounded-full px-3 py-2.5 text-sm font-semibold text-muted-foreground",
+            s.key === current && "bg-primary text-primary-foreground shadow-sm",
           )}
         >
           {s.label}

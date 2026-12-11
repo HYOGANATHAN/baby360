@@ -39,7 +39,7 @@ export function Timeline({ events, babyId, emptyLabel }: { events: TimelineItem[
     <>
       <ol className="grid gap-2" aria-label="Activités">
         {events.map((event) => (
-          <li key={event.id} className="flex items-center gap-3 rounded-2xl border bg-card p-3">
+          <li key={event.id} className="flex items-center gap-3 rounded-[28px] glass ring-1 ring-white/70 p-3">
             <EventIcon type={event.type} />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">

@@ -20,7 +20,7 @@ const STATUS = {
 
 function Tile({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
-    <div className="grid gap-1 rounded-2xl border bg-card p-4">
+    <div className="grid gap-1 rounded-[28px] glass ring-1 ring-white/70 p-4">
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <p className="text-xl font-bold tracking-tight tabular-nums">{value}</p>
       {detail && <p className="text-xs text-muted-foreground">{detail}</p>}
@@ -53,7 +53,7 @@ export default async function BudgetPage({ searchParams }: PageProps<"/budget">)
       <nav aria-label="Mois" className="mb-5 flex items-center gap-2">
         <Link
           href={`/budget?mois=${addMonths(month, -1)}`}
-          className="grid size-11 place-items-center rounded-xl border bg-card hover:bg-muted"
+          className="grid size-11 place-items-center rounded-full border bg-white/80 hover:bg-muted"
           aria-label={`Mois précédent : ${formatMonth(addMonths(month, -1))}`}
         >
           <ChevronLeftIcon className="size-5" aria-hidden />
@@ -64,7 +64,7 @@ export default async function BudgetPage({ searchParams }: PageProps<"/budget">)
         {month < currentMonth ? (
           <Link
             href={`/budget?mois=${addMonths(month, 1)}`}
-            className="grid size-11 place-items-center rounded-xl border bg-card hover:bg-muted"
+            className="grid size-11 place-items-center rounded-full border bg-white/80 hover:bg-muted"
             aria-label={`Mois suivant : ${formatMonth(addMonths(month, 1))}`}
           >
             <ChevronRightIcon className="size-5" aria-hidden />
@@ -84,7 +84,7 @@ export default async function BudgetPage({ searchParams }: PageProps<"/budget">)
         <Tile label="Économies réalisées" value={formatEuro(sum.saving)} detail="Remises réellement obtenues" />
       </section>
 
-      <div className="mb-6 grid gap-3 rounded-2xl border bg-card p-4">
+      <div className="mb-6 grid gap-3 rounded-[28px] glass ring-1 ring-white/70 p-4">
         {sum.pct !== null && (
           <div
             role="progressbar"
@@ -106,7 +106,7 @@ export default async function BudgetPage({ searchParams }: PageProps<"/budget">)
       </div>
 
       {expenses.length === 0 ? (
-        <p className="rounded-2xl border bg-card p-6 text-sm text-muted-foreground">
+        <p className="rounded-[28px] glass ring-1 ring-white/70 p-6 text-sm text-muted-foreground">
           Aucune dépense en {label}. Ajoutez-en une, ou enregistrez un achat avec son montant depuis les{" "}
           <Link href="/stocks" className="font-semibold text-sage-strong hover:underline">
             stocks
@@ -115,7 +115,7 @@ export default async function BudgetPage({ searchParams }: PageProps<"/budget">)
         </p>
       ) : (
         <div className="grid gap-6 lg:grid-cols-[18rem_1fr] lg:items-start">
-          <section aria-labelledby="par-categorie" className="rounded-2xl border bg-card p-4">
+          <section aria-labelledby="par-categorie" className="rounded-[28px] glass ring-1 ring-white/70 p-4">
             <h2 id="par-categorie" className="mb-3 font-bold">
               Par catégorie
             </h2>
@@ -138,7 +138,7 @@ export default async function BudgetPage({ searchParams }: PageProps<"/budget">)
             <h2 id="depenses" className="mb-3 font-bold">
               Dépenses
             </h2>
-            <ul aria-label={`Dépenses de ${label}`} className="divide-y rounded-2xl border bg-card">
+            <ul aria-label={`Dépenses de ${label}`} className="divide-y rounded-[28px] glass ring-1 ring-white/70">
               {expenses.map((e) => (
                 <li key={e.id} className="flex items-start gap-3 py-3 pr-1 pl-4">
                   <div className="min-w-0 flex-1">

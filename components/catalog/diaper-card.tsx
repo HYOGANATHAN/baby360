@@ -35,7 +35,7 @@ export function DiaperCard({
   const weight = formatWeightRange(p.weight_min_kg, p.weight_max_kg);
 
   return (
-    <article className="rounded-2xl border bg-card p-4 shadow-xs" aria-label={fullName}>
+    <article className="rounded-[28px] glass ring-1 ring-white/70 p-4 shadow-xs" aria-label={fullName}>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold text-muted-foreground">{p.brand?.name}</p>
