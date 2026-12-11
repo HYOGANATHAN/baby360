@@ -1,0 +1,236 @@
+"use client";
+
+import { ListPlusIcon, PackagePlusIcon, PencilIcon, RulerIcon, Trash2Icon } from "lucide-react";
+import { useEffect, useState, useTransition } from "react";
+import { toast } from "sonner";
+import { CheckboxField, SelectField } from "@/components/forms/choice-fields";
+import { FormField, FormMessage } from "@/components/forms/form-field";
+import { errorMessage, useActionForm } from "@/components/forms/use-action-form";
+import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
+import { DIAPER_SIZES } from "@/lib/catalog/pricing";
+import { STOCK_CATEGORIES, formatQuantity } from "@/lib/stock";
+import type { FormState } from "@/lib/validation/auth";
+import {
+  addStockToShoppingList,
+  archiveInventory,
+  recordPurchase,
+  recountInventory,
+  saveInventory,
+} from "@/app/(app)/stocks/actions";
+
+type Stock = {
+  inventory_id: string;
+  name: string;
+  category: string;
+  unit: string;
+  size_label: string | null;
+  remaining: number;
+  deduct_on_diaper_change: boolean;
+};
+
+const CATEGORY_OPTIONS = Object.entries(STOCK_CATEGORIES).map(([value, c]) => ({ value, label: c.label }));
+const SIZE_OPTIONS = DIAPER_SIZES.map((s) => ({ value: s, label: s }));
+
+/** Ferme la fenêtre après un enregistrement réussi. */
+function useCloseOnSuccess(state: FormState, onDone?: () => void) {
+  useEffect(() => {
+    if (state.status === "success") onDone?.();
+  }, [state, onDone]);
+}
+
+function Footer({ pending, label, state }: { pending: boolean; label: string; state: FormState }) {
+  return (
+    <div className="grid gap-2">
+      <FormMessage status={state.status === "error" ? "error" : "idle"} message={errorMessage(state)} />
+      <Button type="submit" disabled={pending} className="w-full sm:w-auto sm:justify-self-start">
+        {pending ? "Enregistrement…" : label}
+      </Button>
+    </div>
+  );
+}
+
+export function InventoryForm({ stock, onDone, idPrefix = "stock" }: { stock?: Stock; onDone?: () => void; idPrefix?: string }) {
+  const f = useActionForm(saveInventory);
+  useCloseOnSuccess(f.state, onDone);
+  const id = (k: string) => `${idPrefix}-${k}`;
+  return (
+    <form key={f.key} action={f.formAction} className="grid gap-4" noValidate>
+      {stock && <input type="hidden" name="id" value={stock.inventory_id} />}
+      <FormField id={id("nom")} name="name" label="Nom" placeholder="Couches taille 3" defaultValue={f.pick("name", stock?.name)} errors={f.e.name} required />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <SelectField id={id("categorie")} name="category" label="Catégorie" options={CATEGORY_OPTIONS} defaultValue={f.pick("category", stock?.category ?? "diapers")} errors={f.e.category} />
+        <SelectField
+          id={id("taille")}
+          name="size_label"
+          label="Taille (couches)"
+          placeholder="—"
+          options={SIZE_OPTIONS}
+          defaultValue={f.pick("size_label", stock?.size_label)}
+          errors={f.e.size_label}
+        />
+        <FormField
+          id={id("unite")}
+          name="unit"
+          label="Unité"
+          hint="Vide : celle de la catégorie (couches, lingettes…)."
+          defaultValue={f.pick("unit", stock?.unit)}
+          errors={f.e.unit}
+        />
+        {!stock && (
+          <FormField
+            id={id("quantite")}
+            name="initial_quantity"
+            label="Quantité actuelle"
+            inputMode="decimal"
+            hint="Ce que vous avez aujourd'hui."
+            defaultValue={f.pick("initial_quantity", null)}
+            errors={f.e.initial_quantity}
+          />
+        )}
+      </div>
+      <div>
+        <CheckboxField
+          name="deduct_on_diaper_change"
+          label="Déduire une couche à chaque change enregistré"
+          defaultChecked={f.checked("deduct_on_diaper_change", stock?.deduct_on_diaper_change ?? false)}
+        />
+        <p className={f.e.deduct_on_diaper_change ? "text-xs text-low" : "text-xs text-muted-foreground"}>
+          {f.e.deduct_on_diaper_change?.[0] ?? "Un seul stock de couches à la fois : cocher ici décoche l'autre."}
+        </p>
+      </div>
+      <Footer pending={f.pending} label={stock ? "Enregistrer" : "Créer le stock"} state={f.state} />
+    </form>
+  );
+}
+
+function PurchaseForm({ stock, today, onDone }: { stock: Stock; today: string; onDone: () => void }) {
+  const f = useActionForm(recordPurchase);
+  useCloseOnSuccess(f.state, onDone);
+  const id = (k: string) => `achat-${stock.inventory_id}-${k}`;
+  return (
+    <form key={f.key} action={f.formAction} className="grid gap-4" noValidate>
+      <input type="hidden" name="inventory_id" value={stock.inventory_id} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormField id={id("quantite")} name="quantity" label={`Quantité achetée (${stock.unit})`} inputMode="decimal" defaultValue={f.pick("quantity", null)} errors={f.e.quantity} required />
+        <FormField id={id("date")} name="spent_on" type="date" label="Date" max={today} defaultValue={f.pick("spent_on", today)} errors={f.e.spent_on} required />
+        <FormField
+          id={id("montant")}
+          name="amount_eur"
+          label="Montant payé (€)"
+          inputMode="decimal"
+          hint="Facultatif : ajouté aussi au budget."
+          defaultValue={f.pick("amount_eur", null)}
+          errors={f.e.amount_eur}
+        />
+        <FormField id={id("enseigne")} name="retailer_name" label="Enseigne" defaultValue={f.pick("retailer_name", null)} errors={f.e.retailer_name} />
+        <FormField
+          id={id("economie")}
+          name="saving_eur"
+          label="Économie réalisée (€)"
+          inputMode="decimal"
+          hint="Remise réellement obtenue, si vous la connaissez."
+          defaultValue={f.pick("saving_eur", null)}
+          errors={f.e.saving_eur}
+        />
+      </div>
+      <Footer pending={f.pending} label="Ajouter l'achat" state={f.state} />
+    </form>
+  );
+}
+
+function RecountForm({ stock, onDone }: { stock: Stock; onDone: () => void }) {
+  const f = useActionForm(recountInventory);
+  useCloseOnSuccess(f.state, onDone);
+  return (
+    <form key={f.key} action={f.formAction} className="grid gap-4" noValidate>
+      <input type="hidden" name="inventory_id" value={stock.inventory_id} />
+      <p className="text-sm text-muted-foreground">
+        Selon l&apos;application : <strong className="text-foreground">{formatQuantity(stock.remaining)} {stock.unit}</strong>. Indiquez ce que vous comptez
+        réellement ; l&apos;écart est enregistré comme ajustement.
+      </p>
+      <FormField id={`recompte-${stock.inventory_id}`} name="counted" label={`Quantité comptée (${stock.unit})`} inputMode="decimal" defaultValue={f.pick("counted", null)} errors={f.e.counted} required />
+      <Footer pending={f.pending} label="Corriger le stock" state={f.state} />
+    </form>
+  );
+}
+
+type Panel = "achat" | "recompte" | "modifier" | null;
+
+/** Actions d'une carte de stock : achat, recomptage, modification, retrait. */
+export function StockActions({ stock, today }: { stock: Stock; today: string }) {
+  const [panel, setPanel] = useState<Panel>(null);
+  const [pending, startTransition] = useTransition();
+  const close = () => setPanel(null);
+  const archive = () => {
+    if (!window.confirm(`Retirer le stock « ${stock.name} » ? Son historique est conservé, mais il ne sera plus suivi.`)) return;
+    startTransition(async () => {
+      const res = await archiveInventory(stock.inventory_id);
+      if (res.ok) toast.success("Stock retiré.");
+      else toast.error("Le stock n'a pas pu être retiré.");
+    });
+  };
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button onClick={() => setPanel("achat")} aria-label={`Ajouter un achat : ${stock.name}`}>
+        <PackagePlusIcon aria-hidden /> Achat
+      </Button>
+      <Button variant="outline" onClick={() => setPanel("recompte")} aria-label={`Recompter : ${stock.name}`}>
+        <RulerIcon aria-hidden /> Recompter
+      </Button>
+      <Button size="icon" variant="ghost" onClick={() => setPanel("modifier")} aria-label={`Modifier : ${stock.name}`}>
+        <PencilIcon aria-hidden />
+      </Button>
+      <Button size="icon" variant="ghost" onClick={archive} disabled={pending} aria-label={`Retirer : ${stock.name}`}>
+        <Trash2Icon aria-hidden />
+      </Button>
+
+      <Dialog open={panel === "achat"} onOpenChange={(o) => !o && close()} title="Ajouter un achat" description={stock.name}>
+        <PurchaseForm stock={stock} today={today} onDone={close} />
+      </Dialog>
+      <Dialog open={panel === "recompte"} onOpenChange={(o) => !o && close()} title="Recompter le stock" description={stock.name}>
+        <RecountForm stock={stock} onDone={close} />
+      </Dialog>
+      <Dialog open={panel === "modifier"} onOpenChange={(o) => !o && close()} title="Modifier le stock" description={stock.name}>
+        <InventoryForm stock={stock} onDone={close} idPrefix={`modifier-${stock.inventory_id}`} />
+      </Dialog>
+    </div>
+  );
+}
+
+/** Ajoute le produit d'un stock à la liste de courses (sans doublon). */
+export function AddToListButton({ inventoryId, name }: { inventoryId: string; name: string }) {
+  const [pending, startTransition] = useTransition();
+  return (
+    <Button
+      variant="outline"
+      disabled={pending}
+      aria-label={`Ajouter à la liste de courses : ${name}`}
+      onClick={() =>
+        startTransition(async () => {
+          const res = await addStockToShoppingList(inventoryId);
+          if (res.ok) toast.success(res.message);
+          else toast.error(res.message);
+        })
+      }
+    >
+      <ListPlusIcon aria-hidden /> Liste de courses
+    </Button>
+  );
+}
+
+/** Création d'un stock dans une fenêtre. */
+export function NewStockButton() {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>
+        <PackagePlusIcon aria-hidden /> Nouveau stock
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen} title="Nouveau stock">
+        <InventoryForm onDone={close} idPrefix="nouveau-stock" />
+      </Dialog>
+    </>
+  );
+}

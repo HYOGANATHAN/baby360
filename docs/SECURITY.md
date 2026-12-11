@@ -28,7 +28,7 @@
 **Traçabilité**
 - Journal d'audit des modifications et suppressions (ancienne valeur conservée), visible uniquement par le foyer concerné.
 
-**Vérification** : `npm run test:db` (54 tests), `npm test`, `npm run test:e2e`.
+**Vérification** : `npm run test:db` (60 tests), `npm test`, `npm run test:e2e`.
 
 ## Données de santé
 

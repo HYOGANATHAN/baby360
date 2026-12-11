@@ -254,3 +254,88 @@ begin
   raise notice 'Catalogue de démonstration créé (admin@exemple.test).';
 end
 $catalog$;
+
+-- =============================================================================
+-- Stocks, liste de courses et budget du foyer démo (phase 4). Montants fictifs.
+-- Le stock de couches reprend les changes déjà enregistrés, puis est déduit
+-- automatiquement à chaque nouveau change. Mêmes garde-fous.
+-- =============================================================================
+do $stock$
+declare
+  v_user   uuid := 'de300000-0000-4000-8000-000000000001';
+  v_house  uuid;
+  v_today  date := (now() at time zone 'Europe/Paris')::date;
+  v_month  date := date_trunc('month', (now() at time zone 'Europe/Paris'))::date;
+  v_couches uuid;
+  v_lingettes uuid;
+  v_lait   uuid;
+  v_i      int;
+begin
+  if exists (select 1 from auth.users where email not like '%@exemple.test') then
+    raise notice 'Stocks démo ignorés : la base contient des comptes réels.';
+    return;
+  end if;
+  select household_id into v_house from public.household_members where user_id = v_user;
+  if v_house is null then
+    raise notice 'Stocks démo ignorés : compte démo absent.';
+    return;
+  end if;
+  if exists (select 1 from public.inventories where household_id = v_house) then
+    raise notice 'Stocks démo déjà présents.';
+    return;
+  end if;
+
+  insert into public.inventories (household_id, name, category, unit, size_label)
+  values (v_house, 'Couches Petit Nuage', 'diapers', 'couches', 'T3') returning id into v_couches;
+  insert into public.inventories (household_id, name, category, unit)
+  values (v_house, 'Lingettes à l''eau', 'wipes', 'lingettes') returning id into v_lingettes;
+  insert into public.inventories (household_id, name, category, unit)
+  values (v_house, 'Lait infantile 1er âge', 'formula', 'boîtes') returning id into v_lait;
+
+  -- Couches : 110 au départ (il en reste environ 5 jours : alerte « à racheter bientôt »), puis un retrait par change déjà enregistré
+  insert into public.inventory_movements (household_id, inventory_id, kind, quantity, occurred_at, note)
+  values (v_house, v_couches, 'initial', 110, now() - interval '15 days', 'Quantité de départ');
+  insert into public.inventory_movements (household_id, inventory_id, kind, quantity, occurred_at, baby_event_id)
+  select v_house, v_couches, 'consumption', -1, e.started_at, e.id
+    from public.baby_events e
+   where e.household_id = v_house and e.type = 'diaper';
+  update public.inventories set deduct_on_diaper_change = true where id = v_couches;
+
+  -- Lingettes : 216 au départ, une dizaine par jour
+  insert into public.inventory_movements (household_id, inventory_id, kind, quantity, occurred_at, note)
+  values (v_house, v_lingettes, 'initial', 216, now() - interval '15 days', 'Quantité de départ');
+  for v_i in 1..14 loop
+    insert into public.inventory_movements (household_id, inventory_id, kind, quantity, occurred_at, note)
+    values (v_house, v_lingettes, 'consumption', -10, now() - make_interval(days => v_i), 'Utilisation');
+  end loop;
+
+  -- Lait : 4 boîtes au départ, 3 terminées
+  insert into public.inventory_movements (household_id, inventory_id, kind, quantity, occurred_at, note)
+  values (v_house, v_lait, 'initial', 4, now() - interval '15 days', 'Quantité de départ'),
+         (v_house, v_lait, 'consumption', -1, now() - interval '11 days', 'Boîte terminée'),
+         (v_house, v_lait, 'consumption', -1, now() - interval '6 days', 'Boîte terminée'),
+         (v_house, v_lait, 'consumption', -1, now() - interval '1 day', 'Boîte terminée');
+
+  -- Budget : mois en cours et mois précédent (enseignes fictives)
+  insert into public.budgets (household_id, month, amount_eur)
+  values (v_house, v_month, 250), (v_house, (v_month - interval '1 month')::date, 250);
+
+  insert into public.expenses (household_id, spent_on, description, category, quantity, amount_eur, retailer_name, saving_eur)
+  values
+    (v_house, greatest(v_month, v_today - 1), 'Couches Petit Nuage T3 (2 paquets)', 'diapers', 2, 25.80, 'Hyper Prairie', 3.10),
+    (v_house, greatest(v_month, v_today - 3), 'Lait infantile 1er âge', 'food', 2, 31.90, 'Pharmacie du Parc', 0),
+    (v_house, greatest(v_month, v_today - 6), 'Body manches longues (lot de 3)', 'clothing', 1, 18.50, 'Boutique Lilas', 4.00),
+    (v_house, greatest(v_month, v_today - 8), 'Crème pour le change', 'hygiene', 1, 6.40, 'Pharmacie du Parc', 0),
+    (v_house, (v_month - interval '1 month')::date + 4, 'Couches Petit Nuage T2 (3 paquets)', 'diapers', 3, 36.90, 'Hyper Prairie', 5.20),
+    (v_house, (v_month - interval '1 month')::date + 12, 'Transat', 'equipment', 1, 59.00, 'Bébé Express', 10.00),
+    (v_house, (v_month - interval '1 month')::date + 20, 'Lait infantile 1er âge', 'food', 3, 47.85, 'Pharmacie du Parc', 0);
+
+  -- Liste de courses partagée
+  insert into public.shopping_list_items (household_id, label, quantity, done_at)
+  values (v_house, 'Coton démaquillant bébé', '1 paquet', null),
+         (v_house, 'Sérum physiologique', '1 boîte', null),
+         (v_house, 'Bavoirs', '2', now() - interval '1 day');
+
+  raise notice 'Stocks, courses et budget démo créés.';
+end
+$stock$;

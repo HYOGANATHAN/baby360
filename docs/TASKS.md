@@ -54,9 +54,14 @@ Hors périmètre : relevé automatique des prix chez de vrais marchands (aucune 
 
 ## Phase 4 — logistique
 
-- [ ] Stocks : déduction automatique à chaque change, autonomie en jours, alertes
-- [ ] Liste de courses depuis les alertes
-- [ ] Budget mensuel, dépenses, économies réelles
+- [x] Stocks : déduction automatique à chaque change (un stock de couches suivi par foyer, déduction unique, corrigée si le change est modifié ou supprimé), autonomie en jours sur 14 jours, alertes (moins de 7 jours, moins de 3 jours, épuisé), achats, recomptage, historique
+- [x] Liste de courses partagée (temps réel), suggestions depuis les alertes, sans doublon ; articles achetés supprimés après confirmation
+- [x] Budget mensuel : dépenses (ajout, modification, suppression), budget du mois, reste ou dépassement, répartition par catégorie, économies réellement obtenues ; un achat avec montant alimente le budget
+- [x] Alertes de stock sur le tableau de bord
+- [x] Données de démonstration (stocks, courses, budget fictifs)
+- [x] Tests : 8 unitaires, 6 en base, 6 navigateur (ordinateur et mobile)
+
+Note : la liste de courses est un onglet de « Stocks » (`/stocks/courses`), pour garder les 11 entrées de menu prévues.
 
 ## Phase 5 — santé et famille
 

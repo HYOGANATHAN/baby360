@@ -7,6 +7,8 @@ import { Elapsed } from "@/components/tracking/elapsed";
 import { QuickAdd } from "@/components/tracking/quick-add";
 import { RealtimeRefresh } from "@/components/tracking/realtime-refresh";
 import { RunningTimers } from "@/components/tracking/running-timers";
+import { AddToListButton } from "@/components/stock/stock-forms";
+import { StockStatusBadge } from "@/components/stock/stock-status";
 import { Timeline } from "@/components/tracking/timeline";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAppContext, getBabies, getCurrentBaby } from "@/lib/auth/dal";
@@ -14,6 +16,8 @@ import { formatAge } from "@/lib/baby/age";
 import { addDays, formatDuration, parisDayKey } from "@/lib/time";
 import { DIAPER_KINDS, summarizeEvent } from "@/lib/tracking/events";
 import { getEventsBetween, getRunningTimers } from "@/lib/tracking/queries";
+import { getStockLevels } from "@/lib/household/queries";
+import { autonomyLabel, formatQuantity, needsAlert, stockStatus, unitFor } from "@/lib/stock";
 import { dailyStats, lastFeed } from "@/lib/tracking/stats";
 
 export const metadata: Metadata = { title: "Tableau de bord" };
@@ -54,7 +58,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
 
   const now = new Date();
   const todayKey = parisDayKey(now);
-  const [events, timers] = await Promise.all([getEventsBetween(baby.id, addDays(todayKey, -1), todayKey), getRunningTimers(baby.id)]);
+  const [events, timers, stocks] = await Promise.all([
+    getEventsBetween(baby.id, addDays(todayKey, -1), todayKey),
+    getRunningTimers(baby.id),
+    getStockLevels(household.id),
+  ]);
+  const stockAlerts = stocks.map((st) => ({ ...st, status: stockStatus(st, now) })).filter((st) => needsAlert(st.status));
   const [today] = dailyStats(events, [todayKey], now);
   const feed = lastFeed(events.filter((e) => e.ended_at !== null || e.type === "bottle"));
   const todayEvents = events.filter((e) => e.ended_at !== null || (e.type !== "sleep" && e.type !== "breastfeeding")).filter((e) => parisDayKey(new Date(e.started_at)) === todayKey);
@@ -65,7 +74,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
 
   return (
     <>
-      <RealtimeRefresh householdId={household.id} />
+      <RealtimeRefresh householdId={household.id} tables={["baby_events", "growth_records", "inventory_movements"]} />
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="grid size-14 place-items-center rounded-2xl bg-blush text-[#8a3a58]" aria-hidden>
@@ -94,6 +103,35 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
         <RunningTimers
           timers={timers.map((t) => ({ id: t.id, type: t.type, started_at: t.started_at, kind: t.data.kind as string | undefined }))}
         />
+
+        {stockAlerts.length > 0 && (
+          <section aria-labelledby="alertes-stock" className="grid gap-3 rounded-2xl border border-warn/30 bg-warn-soft/60 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="alertes-stock" className="font-bold">
+                Stocks à surveiller
+              </h2>
+              <Link href="/stocks" className="text-sm font-semibold text-sage-strong hover:underline">
+                Stocks →
+              </Link>
+            </div>
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {stockAlerts.map((st) => (
+                <li key={st.inventory_id} className="grid gap-2 rounded-xl bg-card p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold">{st.name}</span>
+                    <StockStatusBadge status={st.status} />
+                  </div>
+                  <p className="text-sm">
+                    {formatQuantity(Math.max(0, st.remaining))} {unitFor(st.remaining, st.unit)} · {autonomyLabel(st, now)}
+                  </p>
+                  <div>
+                    <AddToListButton inventoryId={st.inventory_id} name={st.name} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section aria-label="Aujourd'hui en chiffres" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Kpi

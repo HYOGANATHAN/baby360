@@ -23,14 +23,18 @@ Toutes les requêtes à la base partent **avec la session de l'utilisateur** et 
 | Dossier | Rôle |
 | --- | --- |
 | `app/(auth)/` | Connexion, inscription, mot de passe oublié ; `actions.ts` contient les Server Actions d'authentification |
-| `app/(app)/` | Application privée : coquille (menu, barre mobile), tableau de bord, profil bébé (`bebe/`), suivi (`suivi/`), statistiques, comparateur (couches, `equipements/`), promotions, favoris (action), paramètres, admin (vue d'ensemble, `produits/`, `promotions/`, `marques/`) |
+| `app/(app)/` | Application privée : coquille (menu, barre mobile), tableau de bord, profil bébé (`bebe/`), suivi (`suivi/`), statistiques, comparateur (couches, `equipements/`), promotions, favoris (action), stocks (`courses/`), budget, paramètres, admin (vue d'ensemble, `produits/`, `promotions/`, `marques/`) |
 | `app/auth/confirm/` | Route des liens reçus par e-mail (PKCE ou `token_hash`) |
 | `app/configuration/` | Page affichée tant que Supabase n'est pas configuré |
 | `components/ui/` | Composants shadcn/ui (Base UI), adaptés : hauteur 44 px, coins arrondis |
 | `components/forms/`, `layout/`, `brand/` | Composants propres à Baby 360 |
+| `components/stock/` | Cartes de stock et formulaires (achat, recomptage), liste de courses, formulaires de dépense et de budget |
+| `components/forms/use-action-form.ts` | État partagé des formulaires : toast de succès, saisie conservée après une erreur |
 | `components/catalog/` | Cartes de produit, filtres en liens, bouton favori, badges de disponibilité, liens marchands |
 | `components/baby/`, `tracking/`, `stats/` | Sélecteur de bébé ; saisie, chronomètres, historique, temps réel ; graphiques Recharts et palette validée |
 | `lib/time.ts`, `lib/baby/`, `lib/tracking/` | Fonctions pures : fuseau Europe/Paris, âge, schémas de saisie par type, agrégats statistiques ; `queries.ts` (serveur) lit les activités |
+| `lib/stock.ts`, `lib/budget.ts` | Autonomie, état et alertes de stock ; mois, résumé du budget, répartition par catégorie (fonctions pures testées) |
+| `lib/household/queries.ts` | Lectures du foyer : niveaux de stock, mouvements, liste de courses, dépenses, budget |
 | `lib/catalog/` | Prix par couche et livré, meilleure offre, taille conseillée, promotions (expiration, tris) ; `queries.ts` lit le catalogue |
 | `lib/auth/` | Routes publiques, redirections sûres, couche d'accès aux données |
 | `lib/supabase/` | Clients navigateur et serveur, lecture des variables publiques |
@@ -57,3 +61,5 @@ Toutes les requêtes à la base partent **avec la session de l'utilisateur** et 
 - **Filtres en liens** : comparateurs et promotions filtrent par l'adresse (`?taille=T3&tri=livre`), sans JavaScript, partageables.
 - **Sécurité avant le prix** : un équipement de catégorie `is_safety_critical` est classé par ordre alphabétique, jamais « meilleur » sur le seul prix, avec un rappel des normes à vérifier.
 - **Formulaires d'administration** : remontés après chaque envoi pour reprendre la saisie (listes déroulantes comprises) après une erreur.
+- **Stock = somme de mouvements** : départ, achats, consommations, recomptages. Aucune quantité n'est modifiée à la main ; l'historique explique toujours le chiffre affiché.
+- **Autonomie honnête** : sans consommation sur 14 jours, l'application affiche « Estimation indisponible » plutôt qu'un chiffre inventé.

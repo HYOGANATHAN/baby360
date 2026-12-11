@@ -1,39 +1,19 @@
 "use client";
 
 import { Trash2Icon } from "lucide-react";
-import { useActionState, useEffect, useTransition } from "react";
+import { useTransition } from "react";
 import { toast } from "sonner";
 import { CheckboxField, SelectField, TextareaField } from "@/components/forms/choice-fields";
 import { FormField, FormMessage } from "@/components/forms/form-field";
 import { Button } from "@/components/ui/button";
 import { AVAILABILITY_LABEL, DIAPER_SIZES } from "@/lib/catalog/pricing";
 import { PROMO_CATEGORIES } from "@/lib/catalog/promotions";
-import { type FormState, initialFormState } from "@/lib/validation/auth";
+import { errorMessage, useActionForm } from "@/components/forms/use-action-form";
 import { deleteOffer, saveBrand, saveOffer, saveProduct, savePromotion, saveRetailer } from "./actions";
 
-type Action = (prev: FormState, fd: FormData) => Promise<FormState>;
 type Option = { value: string; label: string };
 
-/**
- * État commun : message de succès en toast. Le formulaire est remonté après
- * chaque envoi (clé = numéro d'envoi) : il reprend les valeurs saisies après
- * une erreur — listes déroulantes comprises — et se vide après un ajout.
- */
-function useAdminForm(action: Action) {
-  const [state, formAction, pending] = useActionState(
-    async (prev: FormState, fd: FormData): Promise<FormState> => ({ ...(await action(prev, fd)), nonce: (prev.nonce ?? 0) + 1 }),
-    initialFormState,
-  );
-  useEffect(() => {
-    if (state.status === "success") toast.success(state.message);
-  }, [state]);
-  const v = state.status === "error" ? state.values : undefined;
-  const pick = (key: string, initial: string | number | null | undefined) => v?.[key] ?? (initial == null ? "" : String(initial));
-  const checked = (key: string, initial: boolean) => (v ? v[key] === "on" : initial);
-  return { state, formAction, pending, key: state.nonce ?? 0, e: state.fieldErrors ?? {}, pick, checked };
-}
 
-const errorMessage = (state: FormState) => (state.status === "error" ? state.message : undefined);
 const num = (n: number | null | undefined) => (n == null ? "" : String(n).replace(".", ","));
 
 function Submit({ pending, label }: { pending: boolean; label: string }) {
@@ -45,7 +25,7 @@ function Submit({ pending, label }: { pending: boolean; label: string }) {
 }
 
 export function BrandForm({ brand }: { brand?: { id: string; name: string } }) {
-  const f = useAdminForm(saveBrand);
+  const f = useActionForm(saveBrand);
   const id = brand ? `marque-${brand.id}` : "marque-nouvelle";
   return (
     <form key={f.key} action={f.formAction} className="flex flex-wrap items-end gap-2" noValidate>
@@ -62,7 +42,7 @@ export function BrandForm({ brand }: { brand?: { id: string; name: string } }) {
 }
 
 export function RetailerForm({ retailer }: { retailer?: { id: string; name: string; website: string | null; is_active: boolean } }) {
-  const f = useAdminForm(saveRetailer);
+  const f = useActionForm(saveRetailer);
   const id = retailer ? `enseigne-${retailer.id}` : "enseigne-nouvelle";
   return (
     <form key={f.key} action={f.formAction} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" noValidate>
@@ -98,7 +78,7 @@ export type ProductInitial = {
 };
 
 export function ProductForm({ product, categories, brands }: { product?: ProductInitial; categories: Option[]; brands: Option[] }) {
-  const f = useAdminForm(saveProduct);
+  const f = useActionForm(saveProduct);
   const p = product;
   return (
     <form key={f.key} action={f.formAction} className="grid gap-4" noValidate>
@@ -160,7 +140,7 @@ export type OfferInitial = {
 };
 
 export function OfferForm({ productId, offer, retailers }: { productId: string; offer?: OfferInitial; retailers: Option[] }) {
-  const f = useAdminForm(saveOffer);
+  const f = useActionForm(saveOffer);
   const o = offer;
   const id = o ? `offre-${o.id}` : "offre-nouvelle";
   return (
@@ -242,7 +222,7 @@ export function PromotionForm({
   products: Option[];
   todayKey: string;
 }) {
-  const f = useAdminForm(savePromotion);
+  const f = useActionForm(savePromotion);
   const p = promotion;
   return (
     <form key={f.key} action={f.formAction} className="grid gap-4" noValidate>

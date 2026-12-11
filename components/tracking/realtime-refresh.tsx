@@ -7,14 +7,16 @@ import { createClient } from "@/lib/supabase/client";
 
 // Uniquement des tables publiées dans supabase_realtime (migration 0700) :
 // un abonnement refusé ferait échouer tout le canal.
-const TABLES = ["baby_events", "growth_records"] as const;
+export type RealtimeTable = "baby_events" | "growth_records" | "inventory_movements" | "shopping_list_items";
+const DEFAULT_TABLES: RealtimeTable[] = ["baby_events", "growth_records"];
 
 /**
  * Temps réel entre les deux parents : quand l'autre parent enregistre une
  * activité, la page se met à jour. Les droits RLS s'appliquent aussi au flux.
  * Désactivable avec NEXT_PUBLIC_SUPABASE_REALTIME=off (pile locale sans Realtime).
  */
-export function RealtimeRefresh({ householdId }: { householdId: string }) {
+export function RealtimeRefresh({ householdId, tables = DEFAULT_TABLES }: { householdId: string; tables?: RealtimeTable[] }) {
+  const key = tables.join(",");
   const router = useRouter();
   useEffect(() => {
     if (process.env.NEXT_PUBLIC_SUPABASE_REALTIME === "off") return;
@@ -37,7 +39,7 @@ export function RealtimeRefresh({ householdId }: { householdId: string }) {
       // Nom unique : un canal en cours de fermeture (navigation, remontage)
       // ne doit pas être réutilisé.
       channel = supabase.channel(`foyer-${householdId}-${crypto.randomUUID()}`);
-      for (const table of TABLES) {
+      for (const table of key.split(",")) {
         channel.on("postgres_changes", { event: "*", schema: "public", table, filter: `household_id=eq.${householdId}` }, refresh);
       }
       channel.subscribe();
@@ -48,6 +50,6 @@ export function RealtimeRefresh({ householdId }: { householdId: string }) {
       clearTimeout(timeout);
       if (channel) void supabase.removeChannel(channel);
     };
-  }, [householdId, router]);
+  }, [householdId, router, key]);
   return null;
 }

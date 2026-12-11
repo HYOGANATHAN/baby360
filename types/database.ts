@@ -765,6 +765,7 @@ export type Database = {
           category: string
           created_at: string
           created_by: string | null
+          deduct_on_diaper_change: boolean
           household_id: string
           id: string
           is_active: boolean
@@ -779,6 +780,7 @@ export type Database = {
           category: string
           created_at?: string
           created_by?: string | null
+          deduct_on_diaper_change?: boolean
           household_id: string
           id?: string
           is_active?: boolean
@@ -792,6 +794,7 @@ export type Database = {
           category?: string
           created_at?: string
           created_by?: string | null
+          deduct_on_diaper_change?: boolean
           household_id?: string
           id?: string
           is_active?: boolean
@@ -1489,6 +1492,7 @@ export type Database = {
         Row: {
           category: string | null
           consumed_14d: number | null
+          deduct_on_diaper_change: boolean | null
           first_movement_at: string | null
           household_id: string | null
           inventory_id: string | null

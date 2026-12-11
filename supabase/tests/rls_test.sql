@@ -201,6 +201,29 @@ select tests.expect('suppression journalisée avec l''ancienne valeur (historiqu
   exists (select 1 from public.audit_logs where entity = 'baby_events' and action = 'delete'
           and entity_id = 'e0000000-0000-4000-8000-0000000000d1' and details ? 'old'));
 
+-- Déduction automatique (migration 0009) : un stock suivi par foyer
+update public.inventories set deduct_on_diaper_change = true where id = 'f0000000-0000-4000-8000-000000000001';
+insert into public.baby_events (id, household_id, baby_id, type, started_at, data)
+select 'e0000000-0000-4000-8000-0000000000d2', ha, 'b0000000-0000-4000-8000-0000000000b1', 'diaper', now() - interval '2 minutes', '{"kind":"wet"}' from ctx;
+select tests.expect('change enregistré : stock déduit automatiquement (9)',
+  (select remaining from public.inventory_levels where inventory_id = 'f0000000-0000-4000-8000-000000000001') = 9);
+insert into public.baby_events (id, household_id, baby_id, type, started_at, data)
+select 'e0000000-0000-4000-8000-0000000000d3', ha, 'b0000000-0000-4000-8000-0000000000b1', 'bath', now() - interval '1 minute', '{}' from ctx;
+select tests.expect('un bain ne déduit rien',
+  (select remaining from public.inventory_levels where inventory_id = 'f0000000-0000-4000-8000-000000000001') = 9);
+update public.baby_events set type = 'diaper', data = '{"kind":"dirty"}' where id = 'e0000000-0000-4000-8000-0000000000d3';
+select tests.expect('activité devenue un change : déduite une fois (8)',
+  (select remaining from public.inventory_levels where inventory_id = 'f0000000-0000-4000-8000-000000000001') = 8);
+select tests.expect_error('un seul stock déduit automatiquement par foyer',
+  format($q$insert into public.inventories (household_id, name, category, unit, deduct_on_diaper_change)
+            values (%L, 'Autres couches', 'diapers', 'couches', true)$q$, (select ha from ctx)), array['23505']);
+select tests.expect_error('déduction automatique réservée aux couches',
+  format($q$insert into public.inventories (household_id, name, category, unit, deduct_on_diaper_change)
+            values (%L, 'Lingettes', 'wipes', 'lingettes', true)$q$, (select ha from ctx)), array['23514']);
+delete from public.baby_events where id in ('e0000000-0000-4000-8000-0000000000d2', 'e0000000-0000-4000-8000-0000000000d3');
+select tests.expect('changes supprimés : stock revenu à 10',
+  (select remaining from public.inventory_levels where inventory_id = 'f0000000-0000-4000-8000-000000000001') = 10);
+
 -- Lait maternel : impossible d'utiliser plus que le contenu
 insert into public.breast_milk_stocks (id, household_id, volume_ml, pumped_at, storage)
 select 'a1000000-0000-4000-8000-000000000001', ha, 100, now() - interval '1 day', 'fridge' from ctx;
