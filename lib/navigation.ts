@@ -39,7 +39,7 @@ export const NAV_ITEMS: NavItem[] = [
 
 /** Barre inférieure (mobile) — 5 espaces ; les écrans secondaires y sont rattachés. */
 export const MOBILE_SECTIONS: { label: string; icon: LucideIcon; routes: string[] }[] = [
-  { label: "Accueil", icon: HouseIcon, routes: ["/tableau-de-bord"] },
+  { label: "Accueil", icon: HouseIcon, routes: ["/tableau-de-bord", "/bebe"] },
   { label: "Suivi", icon: BabyIcon, routes: ["/suivi", "/statistiques"] },
   { label: "Achats", icon: ShoppingBagIcon, routes: ["/comparateur", "/promotions", "/stocks", "/budget"] },
   { label: "Santé", icon: HeartPulseIcon, routes: ["/sante"] },

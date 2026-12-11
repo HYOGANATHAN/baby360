@@ -61,8 +61,12 @@ Limite : l'image seule ne contient pas les tables de Supabase Storage ; les poli
 
 ## Types TypeScript
 
-`types/database.ts` est écrit à la main pour les tables utilisées en phase 1. Une fois le CLI disponible : `npx supabase gen types typescript --local > types/database.ts`.
+`types/database.ts` est généré depuis la base locale : `npm run types:gen` (conteneur `postgres-meta` temporaire). Les alias pratiques (`Baby`, `BabyEvent`…) sont dans `types/app.ts`.
+
+## Pile locale
+
+`npm run supabase:start` démarre `supabase/local/docker-compose.yml` (projet Docker `baby360-local`) : PostgreSQL Supabase, GoTrue, PostgREST, Realtime et Kong, liés à 127.0.0.1 seulement (API 54421, base 54422). Le secret JWT est la valeur publique de développement du CLI Supabase : cette pile ne doit jamais être exposée ni utilisée en production. `-NoSeed` saute le jeu de démonstration.
 
 ## Données de démonstration
 
-Le jeu de démonstration (`supabase/seed.sql` : catalogue fictif marqué `is_demo`, foyer et bébé fictifs) sera écrit en phase 2 avec les premiers écrans qui l'affichent.
+`supabase/seed.sql` crée le compte `demo@exemple.test` (mot de passe de test `Demo-bebe-2026`), le foyer « Famille démo », le bébé fictif « Lou » (né il y a 75 jours), 14 jours d'activités générées et 6 mesures de croissance. Garde-fou : le script ne fait rien si la base contient un compte hors du domaine de test `exemple.test`, ni s'il a déjà été appliqué. Les produits de démonstration `is_demo` du catalogue arrivent en phase 3.

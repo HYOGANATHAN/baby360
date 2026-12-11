@@ -1,0 +1,148 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { getAppContext, getBabies } from "@/lib/auth/dal";
+import { createClient } from "@/lib/supabase/server";
+import { isTimerType, parseEventForm, savedMessage } from "@/lib/tracking/events";
+import type { FormState } from "@/lib/validation/auth";
+import type { Json } from "@/types/database";
+
+type JsonObject = { [key: string]: Json | undefined };
+
+const uuid = z.uuid();
+
+async function assertBaby(babyId: unknown) {
+  const id = uuid.safeParse(babyId);
+  const babies = await getBabies();
+  return id.success && babies.some((b) => b.id === id.data) ? id.data : null;
+}
+
+function dbErrorMessage(error: { code?: string; message?: string }): string {
+  if (error.code === "23505" && error.message?.includes("one_running_timer")) {
+    return "Un chronomètre de ce type est déjà en cours pour ce bébé.";
+  }
+  if (error.code === "23514") return "Ces valeurs ne sont pas acceptées. Vérifiez la saisie.";
+  return "L'activité n'a pas pu être enregistrée. Réessayez.";
+}
+
+/** Crée ou modifie une activité. Rejouer la même saisie (même client_id) ne crée pas de doublon. */
+export async function saveEvent(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { household } = await getAppContext();
+  const babyId = await assertBaby(formData.get("baby_id"));
+  if (!babyId) return { status: "error", message: "Bébé introuvable." };
+
+  const type = String(formData.get("type") ?? "");
+  const rawId = formData.get("id");
+  const rawClientId = formData.get("client_id");
+  const fields = Object.fromEntries([...formData].filter(([key]) => !["type", "baby_id", "id", "client_id"].includes(key)));
+  const parsed = parseEventForm(type, fields);
+  if (!parsed.success) return { status: "error", fieldErrors: parsed.fieldErrors };
+  const { event } = parsed;
+  const row = {
+    type: event.type,
+    started_at: event.started_at.toISOString(),
+    ended_at: event.ended_at?.toISOString() ?? null,
+    data: event.data as JsonObject,
+  };
+
+  const supabase = await createClient();
+  const id = uuid.safeParse(rawId);
+  if (id.success) {
+    const { data, error } = await supabase.from("baby_events").update(row).eq("id", id.data).eq("baby_id", babyId).select("id");
+    if (error) return { status: "error", message: dbErrorMessage(error) };
+    if (!data.length) return { status: "error", message: "Cette activité n'existe plus." };
+  } else {
+    const clientId = uuid.safeParse(rawClientId);
+    const { error } = await supabase.from("baby_events").insert({
+      ...row,
+      household_id: household.id,
+      baby_id: babyId,
+      client_id: clientId.success ? clientId.data : null,
+    });
+    const replayed = error?.code === "23505" && error.message.includes("client_id");
+    if (error && !replayed) return { status: "error", message: dbErrorMessage(error) };
+  }
+  revalidatePath("/", "layout");
+  return { status: "success", message: savedMessage(event.type) };
+}
+
+export async function deleteEvent(formData: FormData): Promise<{ ok: boolean }> {
+  await getAppContext();
+  const id = uuid.safeParse(formData.get("id"));
+  if (!id.success) return { ok: false };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("baby_events").delete().eq("id", id.data).select("id");
+  revalidatePath("/", "layout");
+  return { ok: !error && data.length > 0 };
+}
+
+/** Démarre un chronomètre partagé (sommeil ou tétée). */
+export async function startTimer(formData: FormData): Promise<{ ok: boolean; message?: string }> {
+  const { household } = await getAppContext();
+  const babyId = await assertBaby(formData.get("baby_id"));
+  const type = String(formData.get("type"));
+  if (!babyId || !isTimerType(type)) return { ok: false, message: "Chronomètre invalide." };
+  const kind = formData.get("kind") === "night" ? "night" : "nap";
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("baby_events").insert({
+    household_id: household.id,
+    baby_id: babyId,
+    type,
+    started_at: new Date().toISOString(),
+    ended_at: null,
+    data: type === "sleep" ? { kind } : {},
+  });
+  revalidatePath("/", "layout");
+  if (error) return { ok: false, message: dbErrorMessage(error) };
+  return { ok: true };
+}
+
+const stopSchema = z.object({
+  id: z.uuid(),
+  left_min: z.coerce.number().int().min(0).max(180).optional(),
+  right_min: z.coerce.number().int().min(0).max(180).optional(),
+});
+
+/** Arrête un chronomètre. Pour une tétée, la durée de chaque sein est demandée. */
+export async function stopTimer(_prev: FormState, formData: FormData): Promise<FormState> {
+  await getAppContext();
+  const parsed = stopSchema.safeParse(Object.fromEntries([...formData].filter(([, v]) => v !== "")));
+  if (!parsed.success) return { status: "error", message: "Durées invalides (0 à 180 min par sein)." };
+
+  const supabase = await createClient();
+  const { data: running } = await supabase
+    .from("baby_events")
+    .select("id, type, started_at, data")
+    .eq("id", parsed.data.id)
+    .is("ended_at", null)
+    .maybeSingle();
+  if (!running) return { status: "error", message: "Ce chronomètre est déjà arrêté." };
+
+  const now = new Date();
+  const elapsedMin = (now.getTime() - new Date(running.started_at).getTime()) / 60_000;
+  if (elapsedMin > 16 * 60) {
+    return { status: "error", message: "Ce chronomètre dépasse 16 h : supprimez-le puis saisissez la période à la main." };
+  }
+
+  let update: { ended_at: string; data?: JsonObject };
+  if (running.type === "breastfeeding") {
+    const left = parsed.data.left_min ?? 0;
+    const right = parsed.data.right_min ?? 0;
+    if (left + right <= 0) return { status: "error", message: "Indiquez la durée d'au moins un sein." };
+    const started = new Date(running.started_at).getTime();
+    // La fin correspond aux durées saisies (au plus maintenant).
+    const end = Math.min(now.getTime(), started + (left + right) * 60_000);
+    update = {
+      ended_at: new Date(Math.max(end, started + 60_000)).toISOString(),
+      data: { ...(running.data as JsonObject), left_min: left, right_min: right },
+    };
+  } else {
+    update = { ended_at: new Date(Math.max(now.getTime(), new Date(running.started_at).getTime() + 1000)).toISOString() };
+  }
+  const { error } = await supabase.from("baby_events").update(update).eq("id", running.id);
+  if (error) return { status: "error", message: dbErrorMessage(error) };
+  revalidatePath("/", "layout");
+  return { status: "success", message: running.type === "sleep" ? "Sommeil enregistré." : "Tétée enregistrée." };
+}

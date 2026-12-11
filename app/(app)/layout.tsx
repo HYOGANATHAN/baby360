@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { getAppContext } from "@/lib/auth/dal";
 
 /** Phase du plan de développement actuellement livrée (voir docs/TASKS.md). */
-const AVAILABLE_PHASE = 1;
+const AVAILABLE_PHASE = 2;
 
 /**
  * Coquille statique (Cache Components) : le logo et la structure s'affichent

@@ -24,15 +24,22 @@ Légende : [x] fait et testé · [ ] à faire
 
 ## Phase 2 — profil bébé et suivi
 
-- [ ] Création / modification du profil bébé (photo dans `baby-photos`)
-- [ ] Saisie rapide des 10 types d'activités, chronomètres tétée et sommeil
-- [ ] Historique (timeline) avec modification et suppression
-- [ ] Tableau de bord réel (dernier repas, sommeil du jour, couches, alertes)
-- [ ] Statistiques jour / semaine / mois (Recharts), courbes de croissance
-- [ ] Temps réel entre les deux parents
-- [ ] Jeu de démonstration `supabase/seed.sql` (données fictives `is_demo`)
-- [ ] Fonctions pures testées : âge, durées, agrégats
-- [ ] Test e2e connecté (Supabase local)
+- [x] Création / modification du profil bébé, plusieurs bébés par foyer, choix du bébé suivi
+- [x] Saisie rapide des 10 types d'activités, chronomètres tétée et sommeil partagés (un seul en cours par type)
+- [x] Historique par jour avec modification et suppression
+- [x] Tableau de bord réel : dernier repas, repas, sommeil et couches du jour, chronomètres, saisie rapide
+- [x] Statistiques jour / 7 jours / 30 jours (Recharts, vue tableau), courbes de croissance et saisie des mesures
+- [x] Temps réel entre les deux parents (Supabase Realtime, filtré par foyer, droits RLS appliqués)
+- [x] Jeu de démonstration `supabase/seed.sql` : compte, foyer et bébé fictifs, 14 jours d'activités (pile locale uniquement)
+- [x] Fonctions pures testées : âge, fuseau de Paris, durées, saisie, agrégats
+- [x] Tests e2e connectés contre la pile Supabase locale (ordinateur et mobile)
+
+Reporté :
+
+- Photo du bébé (bucket `baby-photos`) → phase 5, avec les documents
+- Alertes du tableau de bord (stock bas, rappels) → phases 4 et 5
+- Produits de démonstration `is_demo` du catalogue → phase 3, avec le comparateur
+- Courbes de référence OMS : non incluses (données de référence à sourcer et valider)
 
 ## Phase 3 — achats
 

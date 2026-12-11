@@ -1,70 +1,147 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CheckCircle2Icon, CircleDashedIcon } from "lucide-react";
-import { PageHeader } from "@/components/layout/page-header";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getAppContext } from "@/lib/auth/dal";
+import { BabyIcon, DropletsIcon, MilkIcon, MoonIcon } from "lucide-react";
+import { BabySwitcher } from "@/components/baby/baby-switcher";
+import { NoBabyCard } from "@/components/baby/no-baby-card";
+import { Elapsed } from "@/components/tracking/elapsed";
+import { QuickAdd } from "@/components/tracking/quick-add";
+import { RealtimeRefresh } from "@/components/tracking/realtime-refresh";
+import { RunningTimers } from "@/components/tracking/running-timers";
+import { Timeline } from "@/components/tracking/timeline";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getAppContext, getBabies, getCurrentBaby } from "@/lib/auth/dal";
+import { formatAge } from "@/lib/baby/age";
+import { addDays, formatDuration, parisDayKey } from "@/lib/time";
+import { DIAPER_KINDS, summarizeEvent } from "@/lib/tracking/events";
+import { getEventsBetween, getRunningTimers } from "@/lib/tracking/queries";
+import { dailyStats, lastFeed } from "@/lib/tracking/stats";
 
 export const metadata: Metadata = { title: "Tableau de bord" };
 
-const ROADMAP = [
-  { phase: 1, label: "Compte, foyer partagé, sécurité et base de données", done: true },
-  { phase: 2, label: "Profil bébé, suivi quotidien, tableau de bord et statistiques", done: false },
-  { phase: 3, label: "Comparateur de couches et d'équipements, promotions", done: false },
-  { phase: 4, label: "Stocks et budget", done: false },
-  { phase: 5, label: "Santé, documents, calendrier et famille", done: false },
-  { phase: 6, label: "Tests complets, accessibilité, performance, déploiement", done: false },
-];
+function Kpi({ icon: Icon, tone, label, value, detail }: { icon: typeof MilkIcon; tone: string; label: string; value: string; detail?: React.ReactNode }) {
+  return (
+    <Card size="sm">
+      <CardContent className="grid gap-2">
+        <span className={`grid size-9 place-items-center rounded-xl ${tone}`} aria-hidden>
+          <Icon className="size-[18px]" />
+        </span>
+        <p className="text-xs font-medium text-muted-foreground">{label}</p>
+        <p className="text-xl font-bold tracking-tight">{value}</p>
+        {detail && <p className="text-xs text-muted-foreground">{detail}</p>}
+      </CardContent>
+    </Card>
+  );
+}
 
 export default async function DashboardPage({ searchParams }: PageProps<"/tableau-de-bord">) {
-  const [{ profile, household, members }, params] = await Promise.all([getAppContext(), searchParams]);
+  const [{ profile, household }, babies, baby, params] = await Promise.all([
+    getAppContext(),
+    getBabies(),
+    getCurrentBaby(),
+    searchParams,
+  ]);
+  const notice =
+    params.motdepasse === "modifie" ? "Votre mot de passe a été modifié." : params.bebe === "ajoute" ? "Profil bébé créé : le suivi peut commencer." : null;
+
+  if (!baby) {
+    return (
+      <>
+        <h1 className="mb-6 text-2xl font-bold tracking-tight sm:text-[28px]">Bonjour {profile.display_name}</h1>
+        <NoBabyCard />
+      </>
+    );
+  }
+
+  const now = new Date();
+  const todayKey = parisDayKey(now);
+  const [events, timers] = await Promise.all([getEventsBetween(baby.id, addDays(todayKey, -1), todayKey), getRunningTimers(baby.id)]);
+  const [today] = dailyStats(events, [todayKey], now);
+  const feed = lastFeed(events.filter((e) => e.ended_at !== null || e.type === "bottle"));
+  const todayEvents = events.filter((e) => e.ended_at !== null || (e.type !== "sleep" && e.type !== "breastfeeding")).filter((e) => parisDayKey(new Date(e.started_at)) === todayKey);
+  const diaperDetail = (["wet", "dirty", "mixed"] as const)
+    .filter((k) => today[k] > 0)
+    .map((k) => `${today[k]} ${DIAPER_KINDS[k].toLowerCase()}`)
+    .join(" · ");
+
   return (
     <>
-      <PageHeader title={`Bonjour ${profile.display_name}`} description={`Foyer « ${household.name} » · ${members.length} parent${members.length > 1 ? "s" : ""}`} />
+      <RealtimeRefresh householdId={household.id} />
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="grid size-14 place-items-center rounded-2xl bg-blush text-[#8a3a58]" aria-hidden>
+            <BabyIcon className="size-7" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">{baby.first_name}</h1>
+            <p className="text-sm text-muted-foreground">
+              {formatAge(baby.birth_date, todayKey)} ·{" "}
+              <Link href="/bebe" className="font-medium text-sage-strong hover:underline">
+                profil
+              </Link>
+            </p>
+          </div>
+        </div>
+        <BabySwitcher babies={babies} currentId={baby.id} />
+      </div>
 
-      {params.motdepasse === "modifie" && (
+      {notice && (
         <p className="mb-4 rounded-xl bg-ok-soft px-4 py-3 text-sm font-medium text-ok" role="status">
-          Votre mot de passe a été modifié.
+          {notice}
         </p>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <Card className="bg-[linear-gradient(135deg,var(--sage-soft),var(--sky))]">
+      <div className="grid gap-5">
+        <RunningTimers
+          timers={timers.map((t) => ({ id: t.id, type: t.type, started_at: t.started_at, kind: t.data.kind as string | undefined }))}
+        />
+
+        <section aria-label="Aujourd'hui en chiffres" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Kpi
+            icon={MilkIcon}
+            tone="bg-sky text-[#2f5d86]"
+            label="Dernier repas"
+            value={feed ? summarizeEvent(feed, now).split(" · ")[0] : "—"}
+            detail={feed ? <Elapsed from={feed.started_at} serverNow={now.toISOString()} /> : "Aucun repas aujourd'hui"}
+          />
+          <Kpi
+            icon={MilkIcon}
+            tone="bg-blush text-[#8a3a58]"
+            label="Repas aujourd'hui"
+            value={`${today.feeds}`}
+            detail={today.bottleMl > 0 ? `${today.bottleMl} ml au biberon` : undefined}
+          />
+          <Kpi icon={MoonIcon} tone="bg-lavender text-[#5b4791]" label="Sommeil aujourd'hui" value={formatDuration(today.sleepMin)} />
+          <Kpi icon={DropletsIcon} tone="bg-sand text-[#7a5a22]" label="Couches aujourd'hui" value={`${today.diapers}`} detail={diaperDetail || undefined} />
+        </section>
+
+        <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Votre espace est prêt</CardTitle>
-            <CardDescription className="text-ink/75">
-              Le compte, le foyer et la sécurité des données sont en place. Le suivi de bébé arrive dans la prochaine étape du
-              développement.
-            </CardDescription>
+            <CardTitle>Saisie rapide</CardTitle>
           </CardHeader>
           <CardContent>
-            <Link href="/parametres" className="text-sm font-semibold text-sage-strong hover:underline">
-              Personnaliser mon profil et mon foyer →
+            <QuickAdd
+              babyId={baby.id}
+              runningTypes={timers.map((t) => t.type)}
+              types={["bottle", "breastfeeding", "sleep", "diaper"]}
+              compact
+            />
+            <Link href="/suivi" className="mt-3 inline-block text-sm font-semibold text-sage-strong hover:underline">
+              Toutes les activités →
             </Link>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Avancement</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ol className="grid gap-2.5">
-              {ROADMAP.map((step) => (
-                <li key={step.phase} className="flex items-start gap-2.5 text-sm">
-                  {step.done ? (
-                    <CheckCircle2Icon className="mt-0.5 size-4 shrink-0 text-ok" aria-label="Terminé" />
-                  ) : (
-                    <CircleDashedIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-label="À venir" />
-                  )}
-                  <span className={step.done ? "font-medium" : "text-muted-foreground"}>
-                    Phase {step.phase} — {step.label}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </CardContent>
-        </Card>
+        <section aria-labelledby="aujourdhui" className="grid gap-3">
+          <div className="flex items-center justify-between">
+            <h2 id="aujourdhui" className="text-lg font-bold">
+              Aujourd&apos;hui
+            </h2>
+            <Link href="/statistiques" className="text-sm font-semibold text-sage-strong hover:underline">
+              Statistiques →
+            </Link>
+          </div>
+          <Timeline events={todayEvents.slice(0, 6)} babyId={baby.id} emptyLabel="Rien d'enregistré aujourd'hui pour l'instant." />
+        </section>
       </div>
     </>
   );

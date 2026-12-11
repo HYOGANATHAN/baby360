@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
@@ -68,4 +69,27 @@ export const requireAdmin = cache(async () => {
   const context = await getAppContext();
   if (!context.profile.is_admin) notFound();
   return context;
+});
+
+/** Cookie (non sensible) mémorisant le bébé affiché quand le foyer en a plusieurs. */
+export const CURRENT_BABY_COOKIE = "b360_bebe";
+
+/** Bébés du foyer, du plus âgé au plus jeune (RLS : uniquement ceux du foyer). */
+export const getBabies = cache(async () => {
+  const { household } = await getAppContext();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("babies")
+    .select("*")
+    .eq("household_id", household.id)
+    .order("birth_date", { ascending: true });
+  if (error) throw new Error("Impossible de charger les profils bébé.");
+  return data;
+});
+
+/** Bébé affiché : celui choisi (cookie) s'il appartient au foyer, sinon le premier. */
+export const getCurrentBaby = cache(async () => {
+  const [babies, cookieStore] = await Promise.all([getBabies(), cookies()]);
+  const chosen = cookieStore.get(CURRENT_BABY_COOKIE)?.value;
+  return babies.find((b) => b.id === chosen) ?? babies[0] ?? null;
 });

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createServerClient } from "@supabase/ssr";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import type { Database } from "@/types/database";
 import { requireSupabaseEnv } from "./env";
@@ -13,6 +14,9 @@ import { requireSupabaseEnv } from "./env";
 export async function createClient() {
   const { url, key } = requireSupabaseEnv();
   const cookieStore = await cookies();
+  // La lecture de session lit l'heure (Date.now) et appelle le réseau : on
+  // l'exclut du pré-rendu (préchargement partiel), elle se fait à la requête.
+  await io();
 
   return createServerClient<Database>(url, key, {
     cookies: {

@@ -10,8 +10,11 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test",
-    "test:db": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-db.ps1"
+    "test:e2e": "node scripts/e2e.mjs",
+    "test:db": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-db.ps1",
+    "supabase:start": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/supabase-local.ps1 start",
+    "supabase:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/supabase-local.ps1 stop",
+    "types:gen": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/gen-types.ps1"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

@@ -6,15 +6,16 @@ Application web gratuite, en français, qui réunit le suivi quotidien de bébé
 
 ## État d'avancement
 
-**Phase 1 terminée** : socle technique, base de données sécurisée, authentification. Les modules métier arrivent dans les phases 2 à 6 : voir [docs/TASKS.md](docs/TASKS.md).
+**Phases 1 et 2 terminées** : socle technique, base sécurisée, authentification, profil bébé, suivi quotidien, statistiques et temps réel. Les modules suivants arrivent dans les phases 3 à 6 : voir [docs/TASKS.md](docs/TASKS.md).
 
 | Ce qui fonctionne | Ce qui n'est pas encore là |
 | --- | --- |
-| Inscription, connexion, mot de passe oublié, déconnexion | Suivi bébé, statistiques (phase 2) |
-| Création automatique du profil et du foyer | Comparateur, promotions (phase 3) |
-| Paramètres : prénom, nom du foyer, liste des parents | Stocks, budget (phase 4) |
-| Espace admin protégé côté serveur | Santé, calendrier, invitation par l'interface (phase 5) |
-| Schéma complet (28 tables) avec RLS testée | Jeu de démonstration (seed), export RGPD (phases 2 à 6) |
+| Inscription, connexion, mot de passe oublié, déconnexion | Comparateur, promotions (phase 3) |
+| Profil bébé (plusieurs bébés par foyer) | Stocks, budget, déduction des couches (phase 4) |
+| Suivi : 10 types d'activités, chronomètres tétée et sommeil, historique modifiable | Santé, documents, photo du bébé, calendrier (phase 5) |
+| Tableau de bord du jour, statistiques 1 / 7 / 30 jours, courbes de croissance | Invitation du second parent par l'interface (phase 5) |
+| Mise à jour en temps réel entre les deux parents | Courbes de référence OMS, export RGPD |
+| Schéma complet (28 tables) avec RLS testée, jeu de démonstration local | |
 
 La maquette HTML de l'application complète est dans [docs/maquette/baby360-maquette.html](docs/maquette/baby360-maquette.html) (s'ouvre directement dans un navigateur).
 
@@ -34,7 +35,7 @@ npm install
 
 Au choix :
 
-- **En local (gratuit)** : `npx supabase init` (une seule fois), puis `npx supabase start` et `npx supabase db reset` pour appliquer `supabase/migrations`. Le CLI affiche l'URL et la clé publiable.
+- **En local (gratuit, recommandé pour essayer)** : avec Docker Desktop lancé, `npm run supabase:start`. Le script démarre une pile Supabase minimale (base, Auth, API, Realtime) dans le projet Docker `baby360-local`, sur les ports 54421 (API) et 54422 (base), applique les migrations et le jeu de démonstration. `node scripts/local-keys.mjs` affiche les deux variables à mettre dans `.env.local`. Arrêt : `npm run supabase:stop`.
 - **En ligne** : créez un projet sur l'offre gratuite de [Supabase](https://supabase.com), puis appliquez les migrations (`npx supabase link` puis `npx supabase db push`, ou collez les fichiers dans l'éditeur SQL, dans l'ordre).
 
 Dans Supabase › Authentication › URL Configuration, ajoutez `http://localhost:3000/auth/confirm` aux URL de redirection.
@@ -53,18 +54,20 @@ Renseignez `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` 
 npm run dev
 ```
 
+Compte de démonstration (pile locale uniquement) : `demo@exemple.test` / `Demo-bebe-2026`, avec un bébé fictif « Lou » et 14 jours d'activités.
+
 Pour donner le rôle administrateur à un compte (catalogue), dans l'éditeur SQL de Supabase : `update public.profiles set is_admin = true where id = '<uuid du compte>';`
 
 ## Tests
 
 | Commande | Contenu | Prérequis |
 | --- | --- | --- |
-| `npm test` | Tests unitaires (Vitest) : redirections, validation, navigation | aucun |
+| `npm test` | Tests unitaires (Vitest) : redirections, validation, navigation, fuseau de Paris, âge, saisie, statistiques | aucun |
 | `npm run test:db` | Applique les migrations dans un PostgreSQL Supabase jetable et lance 52 tests de sécurité (RLS, isolation des foyers, invitations, stocks…) | Docker |
-| `npm run test:e2e` | Parcours navigateur (Playwright) sur ordinateur et mobile | `npm run build` avec des variables Supabase définies, Microsoft Edge |
+| `npm run test:e2e` | Compile l'application pour la pile locale puis lance les parcours navigateur (Playwright, ordinateur et mobile) : authentification, profil bébé, saisie, modification, suppression, chronomètre, statistiques, croissance, temps réel entre deux sessions, isolation des foyers | `npm run supabase:start`, Microsoft Edge |
 | `npm run lint` / `npm run typecheck` | ESLint, TypeScript | aucun |
 
-Les tests e2e tournent sans base Supabase (URL locale factice) : ils couvrent la protection des routes et les formulaires, pas encore un parcours connecté complet.
+Les comptes créés par les tests sont fictifs (domaine `exemple.test`) et restent dans la pile locale. `npm run types:gen` régénère `types/database.ts` depuis la base locale.
 
 ## Documentation
 

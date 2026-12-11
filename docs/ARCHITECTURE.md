@@ -23,11 +23,13 @@ Toutes les requêtes à la base partent **avec la session de l'utilisateur** et 
 | Dossier | Rôle |
 | --- | --- |
 | `app/(auth)/` | Connexion, inscription, mot de passe oublié ; `actions.ts` contient les Server Actions d'authentification |
-| `app/(app)/` | Application privée : coquille (menu, barre mobile), tableau de bord, paramètres, admin |
+| `app/(app)/` | Application privée : coquille (menu, barre mobile), tableau de bord, profil bébé (`bebe/`), suivi (`suivi/`), statistiques, paramètres, admin |
 | `app/auth/confirm/` | Route des liens reçus par e-mail (PKCE ou `token_hash`) |
 | `app/configuration/` | Page affichée tant que Supabase n'est pas configuré |
 | `components/ui/` | Composants shadcn/ui (Base UI), adaptés : hauteur 44 px, coins arrondis |
 | `components/forms/`, `layout/`, `brand/` | Composants propres à Baby 360 |
+| `components/baby/`, `tracking/`, `stats/` | Sélecteur de bébé ; saisie, chronomètres, historique, temps réel ; graphiques Recharts et palette validée |
+| `lib/time.ts`, `lib/baby/`, `lib/tracking/` | Fonctions pures : fuseau Europe/Paris, âge, schémas de saisie par type, agrégats statistiques ; `queries.ts` (serveur) lit les activités |
 | `lib/auth/` | Routes publiques, redirections sûres, couche d'accès aux données |
 | `lib/supabase/` | Clients navigateur et serveur, lecture des variables publiques |
 | `lib/validation/` | Schémas Zod (messages en français) |
@@ -35,7 +37,9 @@ Toutes les requêtes à la base partent **avec la session de l'utilisateur** et 
 | `supabase/migrations/` | Schéma SQL versionné |
 | `supabase/tests/` | Tests SQL de sécurité |
 | `tests/unit`, `tests/e2e` | Vitest, Playwright |
-| `types/database.ts` | Types de la base (écrits à la main en phase 1, à régénérer avec le CLI) |
+| `supabase/local/`, `supabase/seed.sql` | Pile Supabase locale (Docker Compose, Kong) et jeu de démonstration |
+| `scripts/` | Démarrage de la pile locale, clé locale, génération des types, tests e2e |
+| `types/database.ts` | Types générés depuis la base (`npm run types:gen`) ; `types/app.ts` pour les alias |
 
 ## Choix techniques
 
@@ -44,4 +48,7 @@ Toutes les requêtes à la base partent **avec la session de l'utilisateur** et 
 - **Redirections** : `safeRedirectPath` n'accepte que des chemins internes (pas de redirection ouverte).
 - **Design system** : jetons dans `app/globals.css`. Le sauge #87B5A2 sert aux fonds ; les boutons utilisent #487D69 pour un contraste AA avec le blanc. États de stock : `ok`, `warn`, `low`.
 - **Menu progressif** : les écrans d'une phase future sont visibles mais sans lien, marqués « Bientôt » (pas de bouton décoratif).
-- **Temps réel** : les tables de suivi sont publiées dans `supabase_realtime` ; l'abonnement côté interface arrive en phase 2.
+- **Temps réel** : `RealtimeRefresh` s'abonne aux changements de `baby_events` et `growth_records` du foyer (le jeton de session est transmis avant l'abonnement, sinon le serveur refuse le canal), puis rafraîchit la page serveur. Les droits RLS filtrent aussi le flux.
+- **Heures** : tout est saisi et affiché en heure de Paris (`lib/time.ts`), quel que soit le fuseau du serveur ; une journée va de minuit à minuit, heure de Paris, et le sommeil qui passe minuit est réparti sur les deux jours.
+- **Saisie hors ligne rejouée** : chaque saisie porte un `client_id` ; un doublon (même foyer, même `client_id`) est traité comme un succès.
+- **Graphiques** : un axe par graphique, légende dès deux séries, vue tableau, palette vérifiée (daltonisme, contraste). Les constantes partagées entre serveur et client vivent hors des modules `"use client"`.
