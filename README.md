@@ -67,7 +67,7 @@ Pour donner le rôle administrateur à un compte (catalogue), dans l'éditeur SQ
 | Commande | Contenu | Prérequis |
 | --- | --- | --- |
 | `npm test` | Tests unitaires (Vitest) : redirections, validation, navigation, fuseau de Paris, âge, saisie, statistiques | aucun |
-| `npm run test:db` | Applique les migrations dans un PostgreSQL Supabase jetable et lance 60 tests de sécurité (RLS, isolation des foyers, invitations, stocks…) | Docker |
+| `npm run test:db` | Applique les migrations dans un PostgreSQL Supabase jetable et lance 58 tests de sécurité (RLS, isolation des foyers, invitations, stocks…) | Docker |
 | `npm run test:e2e` | Compile l'application pour la pile locale puis lance les parcours navigateur (Playwright, ordinateur et mobile) : authentification, profil bébé, saisie, modification, suppression, chronomètre, statistiques, croissance, temps réel entre deux sessions, isolation des foyers, comparateurs, promotions, favoris, administration du catalogue, stocks, liste de courses, budget | `npm run supabase:start`, Microsoft Edge |
 | `npm run lint` / `npm run typecheck` | ESLint, TypeScript | aucun |
 
