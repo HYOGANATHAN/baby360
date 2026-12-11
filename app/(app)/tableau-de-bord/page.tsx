@@ -12,7 +12,8 @@ import { AddToListButton } from "@/components/stock/stock-forms";
 import { StockStatusBadge } from "@/components/stock/stock-status";
 import { Timeline } from "@/components/tracking/timeline";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getAppContext, getBabies, getCurrentBaby } from "@/lib/auth/dal";
+import { getAccess, getAppContext, getBabies, getCurrentBaby } from "@/lib/auth/dal";
+import { AREAS, isArea } from "@/lib/household/roles";
 import { formatAge } from "@/lib/baby/age";
 import { addDays, formatDayRelative, formatDuration, formatTime, parisDayKey } from "@/lib/time";
 import { DIAPER_KINDS, summarizeEvent } from "@/lib/tracking/events";
@@ -66,35 +67,56 @@ function Kpi({
   );
 }
 
+/** Page refusée faute de droit : explication, sans révéler son contenu. */
+function RefusalNotice({ area }: { area: unknown }) {
+  if (!isArea(area)) return null;
+  return (
+    <p className="mb-4 rounded-xl bg-warn-soft px-4 py-3 text-sm font-medium text-warn" role="status">
+      Vous n&apos;avez pas accès à « {AREAS[area].label} ». Un membre qui gère le foyer peut vous l&apos;ouvrir depuis la page{" "}
+      <Link href="/famille" className="underline">
+        Famille
+      </Link>
+      .
+    </p>
+  );
+}
+
 export default async function DashboardPage({ searchParams }: PageProps<"/tableau-de-bord">) {
-  const [{ profile, household }, babies, baby, params] = await Promise.all([
+  const [{ profile, household }, { areas }, babies, baby, params] = await Promise.all([
     getAppContext(),
+    getAccess(),
     getBabies(),
     getCurrentBaby(),
     searchParams,
   ]);
   const notice =
     params.motdepasse === "modifie" ? "Votre mot de passe a été modifié." : params.bebe === "ajoute" ? "Profil bébé créé : le suivi peut commencer." : null;
+  const canTrack = areas.has("suivi");
+  const canPlan = areas.has("calendrier");
 
   if (!baby) {
     return (
       <>
         <h1 className="mb-6 text-[26px] font-extrabold tracking-tight sm:text-[30px]">Bonjour {profile.display_name} 👋</h1>
-        <NoBabyCard />
+        <RefusalNotice area={params.refus} />
+        {canTrack ? (
+          <NoBabyCard />
+        ) : (
+          <p className="rounded-[28px] glass p-6 text-sm text-muted-foreground ring-1 ring-white/70">Aucun bébé n&apos;est encore enregistré dans ce foyer.</p>
+        )}
       </>
     );
   }
 
   const now = new Date();
   const todayKey = parisDayKey(now);
-  const [events, timers, stocks] = await Promise.all([
-    getEventsBetween(baby.id, addDays(todayKey, -1), todayKey),
-    getRunningTimers(baby.id),
-    getStockLevels(household.id),
-  ]);
-  const [reminders, upcoming] = await Promise.all([
-    getDueReminders(household.id, now),
-    getAppointmentsBetween(household.id, now, new Date(now.getTime() + 7 * 86_400_000)),
+  // Domaines fermés : aucune requête (la base ne renverrait rien de toute façon).
+  const [events, timers, stocks, reminders, upcoming] = await Promise.all([
+    canTrack ? getEventsBetween(baby.id, addDays(todayKey, -1), todayKey) : Promise.resolve([]),
+    canTrack ? getRunningTimers(baby.id) : Promise.resolve([]),
+    areas.has("stocks") ? getStockLevels(household.id) : Promise.resolve([]),
+    canPlan ? getDueReminders(household.id, now) : Promise.resolve([]),
+    canPlan ? getAppointmentsBetween(household.id, now, new Date(now.getTime() + 7 * 86_400_000)) : Promise.resolve([]),
   ]);
   const dueReminders = reminders.filter((r) => parisDayKey(new Date(r.remind_at)) <= todayKey);
   const stockAlerts = stocks.map((st) => ({ ...st, status: stockStatus(st, now) })).filter((st) => needsAlert(st.status));
@@ -116,16 +138,22 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
             <p className="text-xs font-medium text-muted-foreground">Bonjour {profile.display_name.split(" ")[0]} 👋</p>
             <h1 className="text-[26px] leading-tight font-extrabold tracking-tight sm:text-[30px]">{baby.first_name}</h1>
             <p className="text-sm text-muted-foreground">
-              {formatAge(baby.birth_date, todayKey)} ·{" "}
-              <Link href="/bebe" className="font-medium text-sage-strong hover:underline">
-                profil
-              </Link>
+              {formatAge(baby.birth_date, todayKey)}
+              {canTrack && (
+                <>
+                  {" · "}
+                  <Link href="/bebe" className="font-medium text-sage-strong hover:underline">
+                    profil
+                  </Link>
+                </>
+              )}
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <BabySwitcher babies={babies} currentId={baby.id} />
-          <Link
+          {canPlan && (
+            <Link
             href="/calendrier"
             className="glass relative grid size-11 place-items-center rounded-full ring-1 ring-white/80 hover:bg-white"
             aria-label={dueReminders.length ? `Rappels du jour : ${dueReminders.length}` : "Calendrier et rappels"}
@@ -136,9 +164,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
                 {dueReminders.length}
               </span>
             )}
-          </Link>
+            </Link>
+          )}
         </div>
       </div>
+
+      <RefusalNotice area={params.refus} />
 
       {notice && (
         <p className="mb-4 rounded-xl bg-ok-soft px-4 py-3 text-sm font-medium text-ok" role="status">
@@ -147,9 +178,11 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
       )}
 
       <div className="grid gap-5">
-        <RunningTimers
-          timers={timers.map((t) => ({ id: t.id, type: t.type, started_at: t.started_at, kind: t.data.kind as string | undefined }))}
-        />
+        {canTrack && (
+          <RunningTimers
+            timers={timers.map((t) => ({ id: t.id, type: t.type, started_at: t.started_at, kind: t.data.kind as string | undefined }))}
+          />
+        )}
 
         {stockAlerts.length > 0 && (
           <section aria-labelledby="alertes-stock" className="grid gap-3 rounded-[28px] bg-[linear-gradient(160deg,#fbe9c6,#fff8ea)] p-4 ring-1 ring-white/80 shadow-[var(--glass-shadow)]">
@@ -225,6 +258,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
           </section>
         )}
 
+        {canTrack && (
+          <>
         <section aria-label="Aujourd'hui en chiffres" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Kpi
             icon={MilkIcon}
@@ -272,6 +307,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
           </div>
           <Timeline events={todayEvents.slice(0, 6)} babyId={baby.id} emptyLabel="Rien d'enregistré aujourd'hui pour l'instant." />
         </section>
+          </>
+        )}
       </div>
     </>
   );

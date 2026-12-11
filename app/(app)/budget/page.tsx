@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { BudgetForm, ExpenseActions, NewExpenseButton } from "@/components/stock/budget-forms";
-import { getAppContext } from "@/lib/auth/dal";
+import { getAppContext, requireArea } from "@/lib/auth/dal";
 import { EXPENSE_CATEGORIES, addMonths, byCategory, formatMonth, isMonthKey, monthOf, summarizeBudget, type ExpenseCategory } from "@/lib/budget";
 import { formatEuro } from "@/lib/catalog/pricing";
 import { getMonthBudget, getMonthExpenses } from "@/lib/household/queries";
@@ -29,6 +29,7 @@ function Tile({ label, value, detail }: { label: string; value: string; detail?:
 }
 
 export default async function BudgetPage({ searchParams }: PageProps<"/budget">) {
+  await requireArea("budget");
   const [{ household }, params] = await Promise.all([getAppContext(), searchParams]);
   const today = parisDayKey(new Date());
   const currentMonth = monthOf(today);

@@ -143,8 +143,10 @@ create temp table invit as select public.create_household_invitation('ALEX@exemp
 select tests.expect('invitation créée (jeton en clair renvoyé une seule fois)', (select length(token) from invit) = 64);
 select tests.expect_error('le hash du jeton n''est pas lisible',
   'select token_hash from public.household_invitations', array['42501']);
-select tests.expect_error('seconde invitation refusée (limite de deux parents)',
-  $q$select public.create_household_invitation('autre@exemple.test')$q$, array['P0001']);
+select tests.expect_error('invitation : domaine inconnu refusé',
+  $q$select public.create_household_invitation('x@exemple.test', 'autre', null, array['admin'])$q$, array['22023']);
+select tests.expect_error('invitation : rôle inconnu refusé',
+  $q$select public.create_household_invitation('x@exemple.test', 'tonton', null, null)$q$, array['22023']);
 
 select tests.login('cccccccc-0000-4000-8000-000000000003');
 select tests.expect_error('invitation utilisée par une autre adresse refusée',
@@ -168,6 +170,72 @@ select tests.expect_error('un parent ne peut pas s''ajouter directement à un fo
          (select hc from ctx)), array['42501']);
 select tests.expect_error('un parent (non propriétaire) ne peut pas retirer le propriétaire',
   $q$select public.remove_household_member('aaaaaaaa-0000-4000-8000-000000000001')$q$, array['42501']);
+
+-- -----------------------------------------------------------------------------
+-- Rôles (papa, maman, autre) et droits on/off par domaine
+-- -----------------------------------------------------------------------------
+select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
+select public.update_household_member('aaaaaaaa-0000-4000-8000-000000000001', 'maman', null, null);
+insert into public.medical_records (household_id, baby_id, kind, title)
+  values ((select ha from ctx), 'b0000000-0000-4000-8000-0000000000b1', 'note', 'Note de test');
+insert into public.appointments (household_id, title, kind, starts_at)
+  values ((select ha from ctx), 'Rendez-vous test', 'other', now() + interval '1 day');
+select public.update_household_member('bbbbbbbb-0000-4000-8000-000000000002', 'autre', '  Grand-mère ', array['suivi', 'calendrier']);
+select tests.expect('rôles : maman pour A, « Grand-mère » (autre) pour B, droits enregistrés',
+  (select relation from public.household_members where user_id = 'aaaaaaaa-0000-4000-8000-000000000001') = 'maman'
+  and (select relation_label = 'Grand-mère' and permissions = array['calendrier', 'suivi']
+         from public.household_members where user_id = 'bbbbbbbb-0000-4000-8000-000000000002'));
+select tests.expect_error('le créateur du foyer garde tous ses droits',
+  $q$select public.update_household_member('aaaaaaaa-0000-4000-8000-000000000001', 'maman', null, array['suivi'])$q$, array['42501']);
+
+-- capacité : 8 membres, invitations en attente comprises (2 membres + 6 invitations)
+select public.create_household_invitation(format('invite%s@exemple.test', i), 'autre', null, null) from generate_series(1, 6) as i;
+select tests.expect_error('foyer complet : 9e personne refusée',
+  $q$select public.create_household_invitation('invite7@exemple.test')$q$, array['P0001']);
+select tests.expect('invitation : rôle et droits par défaut d''« autre » (sans santé ni budget)',
+  (select relation = 'autre' and permissions = array['suivi', 'calendrier', 'stocks', 'taches']
+     from public.household_invitations where email = 'invite1@exemple.test'));
+select public.revoke_household_invitation(id) from public.household_invitations where accepted_at is null and revoked_at is null;
+
+select tests.login('bbbbbbbb-0000-4000-8000-000000000002');
+select tests.expect('sans « santé » : aucune ligne de santé visible, le bébé et le suivi restent visibles',
+  (select count(*) from public.medical_records) = 0 and (select count(*) from public.babies) = 1
+  and (select count(*) from public.baby_events) = 2 and (select count(*) from public.appointments) = 1);
+select tests.expect_error('sans « santé » : ajout au dossier de santé refusé',
+  format($q$insert into public.medical_records (household_id, baby_id, kind, title)
+            values (%L, 'b0000000-0000-4000-8000-0000000000b1', 'note', 'Intrusion')$q$, (select ha from ctx)),
+  array['42501']);
+update public.medical_records set title = 'Modifié' where household_id = (select ha from ctx);
+delete from public.medical_records where household_id = (select ha from ctx);
+select tests.expect('sans « stocks » ni « tâches » : rien de visible',
+  (select count(*) from public.inventories) = 0 and (select count(*) from public.family_tasks) = 0);
+select tests.expect('sans « gestion » : journal et invitations invisibles',
+  (select count(*) from public.audit_logs) = 0 and (select count(*) from public.household_invitations) = 0);
+select tests.expect_error('sans « gestion » : inviter refusé',
+  $q$select public.create_household_invitation('y@exemple.test')$q$, array['42501']);
+select tests.expect_error('sans « gestion » : modifier les droits d''un autre refusé',
+  $q$select public.update_household_member('aaaaaaaa-0000-4000-8000-000000000001', 'maman', null, null)$q$, array['42501']);
+select tests.expect_error('personne ne s''attribue ses propres droits',
+  $q$select public.update_household_member('bbbbbbbb-0000-4000-8000-000000000002', 'autre', 'Grand-mère', array['suivi', 'sante'])$q$, array['42501']);
+select public.update_household_member('bbbbbbbb-0000-4000-8000-000000000002', 'papa', null, null);
+select tests.expect('chacun précise son propre rôle (sans toucher à ses droits)',
+  (select relation = 'papa' and relation_label is null and permissions = array['calendrier', 'suivi']
+     from public.household_members where user_id = 'bbbbbbbb-0000-4000-8000-000000000002'));
+update public.households set name = 'Piraté' where id = (select ha from ctx);
+
+select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
+select tests.expect('santé intacte, nom du foyer inchangé après les tentatives sans droit',
+  (select title from public.medical_records) = 'Note de test' and (select name from public.households) <> 'Piraté');
+delete from public.medical_records;
+delete from public.appointments;
+-- B retrouve la gestion (confiée par le créateur) : il ne peut pas la confier lui-même
+select public.update_household_member('bbbbbbbb-0000-4000-8000-000000000002', 'papa', null,
+  array['suivi', 'sante', 'calendrier', 'stocks', 'budget', 'taches', 'gestion']);
+select tests.login('bbbbbbbb-0000-4000-8000-000000000002');
+select tests.expect_error('gestion : inviter avec « gestion » réservé au créateur',
+  $q$select public.create_household_invitation('z@exemple.test', 'autre', null, array['gestion'])$q$, array['42501']);
+select tests.expect('avec « gestion » : le journal du foyer redevient visible',
+  (select count(*) from public.audit_logs) > 0);
 
 -- -----------------------------------------------------------------------------
 -- Stocks : déduction unique par change, correction à la modification / suppression

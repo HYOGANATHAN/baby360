@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { SectionTabs, STOCK_TABS } from "@/components/layout/section-tabs";
 import { AddMilkButton, MilkActions } from "@/components/stock/milk-forms";
 import { RealtimeRefresh } from "@/components/tracking/realtime-refresh";
-import { getAppContext } from "@/lib/auth/dal";
+import { getAppContext, requireArea } from "@/lib/auth/dal";
 import { getMilkStocks } from "@/lib/household/queries";
 import {
   MILK_STATUS_LABEL,
@@ -26,6 +26,7 @@ const STATUS_TONE: Record<MilkStatus, string> = {
 };
 
 export default async function MilkPage() {
+  await requireArea("stocks");
   const { household } = await getAppContext();
   const now = new Date();
   const todayKey = parisDayKey(now);

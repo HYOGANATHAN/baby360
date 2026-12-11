@@ -17,7 +17,7 @@ export default function SignUpPage({ searchParams }: PageProps<"/inscription">) 
     <Card>
       <CardHeader>
         <CardTitle as="h1" className="text-xl">Créer votre compte</CardTitle>
-        <CardDescription>Gratuit. Votre foyer est créé automatiquement ; vous pourrez inviter le second parent ensuite.</CardDescription>
+        <CardDescription>Gratuit. Votre foyer est créé automatiquement ; vous pourrez ensuite inviter l&apos;autre parent et vos proches.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-5">
         <Suspense fallback={<div className="h-80 animate-pulse rounded-xl bg-muted" aria-hidden />}>

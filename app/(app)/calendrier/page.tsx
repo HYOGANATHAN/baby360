@@ -3,7 +3,7 @@ import Link from "next/link";
 import { BellIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { type Appointment, AppointmentChip, NewAppointmentButton, NewReminderButton, ReminderDoneButton } from "@/components/calendar/calendar-forms";
 import { RealtimeRefresh } from "@/components/tracking/realtime-refresh";
-import { getAppContext, getBabies } from "@/lib/auth/dal";
+import { getAppContext, getBabies, requireArea } from "@/lib/auth/dal";
 import { addMonths, formatMonth, isMonthKey, monthOf } from "@/lib/budget";
 import { REMINDER_PRESETS, groupByParisDay, monthGrid } from "@/lib/calendar";
 import { type AppointmentRow, getAppointmentsBetween, getDueReminders } from "@/lib/household/family-queries";
@@ -35,6 +35,7 @@ function toAppointment(a: AppointmentRow): Appointment {
 }
 
 export default async function CalendarPage({ searchParams }: PageProps<"/calendrier">) {
+  await requireArea("calendrier");
   const [{ household }, babies, params] = await Promise.all([getAppContext(), getBabies(), searchParams]);
   const now = new Date();
   const today = parisDayKey(now);

@@ -98,12 +98,31 @@ export const taskSchema = z.object({
   due_on: optionalDay("Échéance"),
 });
 
+/** Rôle dans la famille : papa, maman, ou autre avec une précision facultative (« Grand-mère »). */
+const relationFields = {
+  relation: z.enum(["papa", "maman", "autre"], { error: "Choisissez un rôle." }),
+  relation_label: z
+    .string()
+    .trim()
+    .max(40, { error: "40 caractères au maximum." })
+    .transform((v) => v || null)
+    .nullable()
+    .optional(),
+  areas: z.array(z.enum(["suivi", "sante", "calendrier", "stocks", "budget", "taches", "gestion"])).default([]),
+};
+
 export const invitationSchema = z.object({
   email: z
     .string({ error: "Adresse e-mail requise." })
     .trim()
     .toLowerCase()
     .pipe(z.email({ error: "Adresse e-mail invalide." }).max(254, { error: "Adresse trop longue." })),
+  ...relationFields,
+});
+
+export const memberSchema = z.object({
+  user_id: z.uuid(),
+  ...relationFields,
 });
 
 export const householdNameSchema = z.object({ name: requiredText("Nom du foyer", 80) });

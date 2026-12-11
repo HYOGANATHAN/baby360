@@ -3,17 +3,32 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getAppContext } from "@/lib/auth/dal";
+import { getAccess, getAppContext } from "@/lib/auth/dal";
 import { RATE_LIMIT_MESSAGE, consumeRateLimit } from "@/lib/rate-limit";
 import { requestOrigin } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
 import { type FormState, toFieldErrors } from "@/lib/validation/auth";
-import { invitationSchema, taskSchema } from "@/lib/validation/family";
+import { invitationSchema, memberSchema, taskSchema } from "@/lib/validation/family";
 
-/** Famille : invitation du second parent, membres, tâches partagées. */
+/** Famille : membres (papa, maman, autres), droits on/off par domaine, invitations, tâches partagées. */
 
 const formValues = (fd: FormData) =>
-  Object.fromEntries([...fd].filter(([, v]) => typeof v === "string")) as Record<string, string>;
+  Object.fromEntries([...fd].filter(([k, v]) => typeof v === "string" && k !== "areas")) as Record<string, string>;
+
+/** Champs du rôle et des domaines cochés (plusieurs cases « areas »). */
+const memberInput = (fd: FormData) => ({ ...formValues(fd), areas: fd.getAll("areas").filter((v) => typeof v === "string") });
+
+/** Messages lisibles pour les refus de la base (les règles y sont appliquées). */
+function householdError(message: string | undefined, fallback: string): string {
+  if (!message) return fallback;
+  if (message.includes("complet")) return "Le foyer est complet : 8 membres au maximum, invitations en attente comprises.";
+  if (message.includes("fait déjà partie")) return "Cette personne fait déjà partie du foyer.";
+  if (message.includes("gestion du foyer")) return "Seul le créateur du foyer peut confier ou retirer « Gérer le foyer ».";
+  if (message.includes("garde tous les droits")) return "Le créateur du foyer garde tous les droits.";
+  if (message.includes("propres droits")) return "Vos propres droits sont réglés par un autre membre qui gère le foyer.";
+  if (message.includes("gère le foyer")) return "Seul un membre qui gère le foyer peut faire cela.";
+  return fallback;
+}
 
 export type InvitationState = FormState & { link?: string; email?: string };
 
@@ -23,20 +38,21 @@ export type InvitationState = FormState & { link?: string; email?: string };
  * jamais envoyé au serveur ni conservé dans les journaux.
  */
 export async function createInvitation(_prev: InvitationState, formData: FormData): Promise<InvitationState> {
-  await getAppContext();
+  const { canManage } = await getAccess();
   const values = formValues(formData);
-  const parsed = invitationSchema.safeParse(values);
+  if (!canManage) return { status: "error", message: "Seul un membre qui gère le foyer peut inviter.", values };
+  const parsed = invitationSchema.safeParse(memberInput(formData));
   if (!parsed.success) return { status: "error", fieldErrors: toFieldErrors(parsed.error), values };
   if (!(await consumeRateLimit("invitation"))) return { status: "error", message: RATE_LIMIT_MESSAGE, values };
+  const { email, relation, relation_label, areas } = parsed.data;
   const supabase = await createClient();
-  const { data: token, error } = await supabase.rpc("create_household_invitation", { p_email: parsed.data.email });
-  if (error || !token) {
-    const message =
-      error?.message.includes("déjà deux parents") ? "Le foyer compte déjà deux parents, ou une invitation est en attente."
-      : error?.message.includes("fait déjà partie") ? "Cette personne fait déjà partie du foyer."
-      : "L'invitation n'a pas pu être créée.";
-    return { status: "error", message, values };
-  }
+  const { data: token, error } = await supabase.rpc("create_household_invitation", {
+    p_email: email,
+    p_relation: relation,
+    p_relation_label: relation === "autre" ? (relation_label ?? undefined) : undefined,
+    p_permissions: areas,
+  });
+  if (error || !token) return { status: "error", message: householdError(error?.message, "L'invitation n'a pas pu être créée."), values };
   revalidatePath("/famille");
   return { status: "success", message: "Invitation créée.", link: `${await requestOrigin()}/rejoindre#${token}`, email: parsed.data.email };
 }
@@ -51,18 +67,44 @@ export async function revokeInvitation(id: string): Promise<{ ok: boolean }> {
   return { ok: true };
 }
 
-/** Le propriétaire retire l'autre parent (confirmé dans l'interface). */
+/**
+ * Rôle d'un membre (soi-même, ou un autre si l'on gère le foyer) et ses droits on/off
+ * (seulement pour un autre membre, si l'on gère le foyer).
+ */
+export async function updateMember(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await getAppContext();
+  const { canManage } = await getAccess();
+  const values = formValues(formData);
+  const parsed = memberSchema.safeParse(memberInput(formData));
+  if (!parsed.success) return { status: "error", fieldErrors: toFieldErrors(parsed.error), values };
+  const { user_id, relation, relation_label, areas } = parsed.data;
+  const self = user_id === user.id;
+  if (!self && !canManage) return { status: "error", message: "Seul un membre qui gère le foyer peut modifier un autre membre.", values };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("update_household_member", {
+    p_user_id: user_id,
+    p_relation: relation,
+    p_relation_label: relation === "autre" ? (relation_label ?? "") : "",
+    // droits : seulement pour un autre membre (personne ne règle les siens)
+    p_permissions: self || formData.get("with_areas") !== "1" ? undefined : areas,
+  });
+  if (error) return { status: "error", message: householdError(error.message, "Les modifications n'ont pas pu être enregistrées."), values };
+  revalidatePath("/", "layout");
+  return { status: "success", message: "Membre mis à jour." };
+}
+
+/** Un membre qui gère le foyer retire quelqu'un (confirmé dans l'interface). */
 export async function removeMember(userId: string): Promise<{ ok: boolean; message?: string }> {
   const { user } = await getAppContext();
   if (!z.uuid().safeParse(userId).success || userId === user.id) return { ok: false };
   const supabase = await createClient();
   const { error } = await supabase.rpc("remove_household_member", { p_user_id: userId });
-  if (error) return { ok: false, message: "Ce parent n'a pas pu être retiré." };
+  if (error) return { ok: false, message: householdError(error.message, "Ce membre n'a pas pu être retiré.") };
   revalidatePath("/famille");
   return { ok: true };
 }
 
-/** Un parent (non propriétaire) quitte le foyer ; il retrouve un foyer vide. */
+/** Un membre (non créateur) quitte le foyer ; il retrouve un foyer vide. */
 export async function leaveHousehold(): Promise<{ ok: boolean }> {
   const { user, members } = await getAppContext();
   if (members.find((m) => m.user_id === user.id)?.role === "owner") return { ok: false };

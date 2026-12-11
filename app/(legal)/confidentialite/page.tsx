@@ -21,7 +21,7 @@ export default function PrivacyPage() {
       <h2>Données traitées</h2>
       <ul>
         <li>Compte : adresse e-mail, prénom affiché, mot de passe (conservé chiffré par le service d&apos;authentification, jamais lisible).</li>
-        <li>Foyer : nom du foyer, membres (deux parents au plus), invitations (adresse invitée, dates).</li>
+        <li>Foyer : nom du foyer, membres (8 au plus : rôle dans la famille et domaines autorisés), invitations (adresse invitée, rôle, droits proposés, dates). Chaque membre ne voit que les domaines qui lui sont ouverts (par exemple sans la santé).</li>
         <li>Bébé : prénom, date de naissance, sexe, mesures de naissance et de croissance, photo si vous en ajoutez une.</li>
         <li>Suivi : repas, tétées, sommeil, couches, bains, médicaments, températures et notes que vous saisissez.</li>
         <li>Santé : vaccins, traitements, allergies, notes et documents. Voir l&apos;avertissement ci-dessous.</li>
@@ -38,7 +38,7 @@ export default function PrivacyPage() {
 
       <h2>Finalités et bases légales</h2>
       <ul>
-        <li>Fournir le service demandé (suivi partagé entre les parents) : exécution du contrat (article 6.1.b).</li>
+        <li>Fournir le service demandé (suivi partagé entre les membres du foyer) : exécution du contrat (article 6.1.b).</li>
         <li>Sécuriser le service (journal des modifications, limitation des abus) : intérêt légitime (article 6.1.f).</li>
       </ul>
       <p>Aucune publicité, aucune revente de données, aucun outil de mesure d&apos;audience ni traceur tiers.</p>

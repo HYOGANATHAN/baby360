@@ -3,7 +3,7 @@ import { ChipLinks } from "@/components/catalog/chip-links";
 import { DeleteDocumentButton, UploadDocumentButton } from "@/components/health/health-forms";
 import { HealthNotice } from "@/components/health/health-notice";
 import { HEALTH_TABS, SectionTabs } from "@/components/layout/section-tabs";
-import { getAppContext, getBabies } from "@/lib/auth/dal";
+import { getAppContext, getBabies, requireArea } from "@/lib/auth/dal";
 import { DOC_SECTIONS, DOC_TYPES, type DocSection, type DocType, expiryInfo, formatBytes, isDocType } from "@/lib/health";
 import { getDocuments } from "@/lib/household/family-queries";
 import { formatDate, parisDayKey } from "@/lib/time";
@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 
 /** Liste des documents d'un onglet (ordonnances, carte mutuelle, autres documents). */
 export async function DocumentsView({ section, typeParam }: { section: DocSection; typeParam?: unknown }) {
+  await requireArea("sante");
   const config = DOC_SECTIONS[section];
   const types: readonly DocType[] = config.types;
   const [{ household }, babies] = await Promise.all([getAppContext(), getBabies()]);

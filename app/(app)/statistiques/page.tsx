@@ -7,7 +7,7 @@ import { DailyBarChart, GrowthLineChart } from "@/components/stats/charts";
 import { CHART_COLORS } from "@/components/stats/colors";
 import { RealtimeRefresh } from "@/components/tracking/realtime-refresh";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getAppContext, getBabies, getCurrentBaby } from "@/lib/auth/dal";
+import { getAppContext, getBabies, getCurrentBaby, requireArea } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatDayShort, formatDuration, parisDayKey } from "@/lib/time";
 import { getEventsBetween } from "@/lib/tracking/queries";
@@ -33,6 +33,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 }
 
 export default async function StatsPage({ searchParams }: PageProps<"/statistiques">) {
+  await requireArea("suivi");
   const [{ household }, babies, baby, params] = await Promise.all([getAppContext(), getBabies(), getCurrentBaby(), searchParams]);
   if (!baby) return <NoBabyCard />;
 

@@ -793,6 +793,9 @@ export type Database = {
           household_id: string
           id: string
           invited_by: string | null
+          permissions: string[]
+          relation: string | null
+          relation_label: string | null
           revoked_at: string | null
           token_hash: string
         }
@@ -806,6 +809,9 @@ export type Database = {
           household_id: string
           id?: string
           invited_by?: string | null
+          permissions?: string[]
+          relation?: string | null
+          relation_label?: string | null
           revoked_at?: string | null
           token_hash: string
         }
@@ -818,6 +824,9 @@ export type Database = {
           household_id?: string
           id?: string
           invited_by?: string | null
+          permissions?: string[]
+          relation?: string | null
+          relation_label?: string | null
           revoked_at?: string | null
           token_hash?: string
         }
@@ -846,6 +855,9 @@ export type Database = {
         Row: {
           household_id: string
           joined_at: string
+          permissions: string[]
+          relation: string | null
+          relation_label: string | null
           role: string
           user_id: string
         }
@@ -853,12 +865,18 @@ export type Database = {
         Insert: {
           household_id: string
           joined_at?: string
+          permissions?: string[]
+          relation?: string | null
+          relation_label?: string | null
           role?: string
           user_id: string
         }
         Update: {
           household_id?: string
           joined_at?: string
+          permissions?: string[]
+          relation?: string | null
+          relation_label?: string | null
           role?: string
           user_id?: string
         }
@@ -1782,13 +1800,22 @@ export type Database = {
         Args: { p_data: Json; p_ended_at: string; p_type: string }
         Returns: boolean
       }
+      can_manage_household: {
+        Args: { p_household_id: string }
+        Returns: boolean
+      }
       close_user_sessions: { Args: { p_user: string }; Returns: undefined }
       consume_rate_limit: {
         Args: { p_action: string; p_limit: number; p_window_seconds: number }
         Returns: boolean
       }
       create_household_invitation: {
-        Args: { p_email: string }
+        Args: {
+          p_email: string
+          p_permissions?: string[]
+          p_relation?: string
+          p_relation_label?: string
+        }
         Returns: string
       }
       current_household_id: {
@@ -1798,6 +1825,10 @@ export type Database = {
       delete_account_internal: { Args: { p_uid: string }; Returns: string }
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: string }
       ensure_household: { Args: { p_name?: string }; Returns: string }
+      household_default_permissions: {
+        Args: { p_relation: string }
+        Returns: string[]
+      }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_household_member: {
         Args: { p_household_id: string }
@@ -1825,6 +1856,7 @@ export type Database = {
       }
       my_account_blocked: { Args: Record<PropertyKey, never>; Returns: boolean }
       my_household_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      my_household_ids_for: { Args: { p_area: string }; Returns: string[] }
       purge_audit_logs: { Args: { p_keep?: string }; Returns: number }
       remove_household_member: {
         Args: { p_user_id: string }
@@ -1878,6 +1910,15 @@ export type Database = {
         }
       }
       storage_path_household: { Args: { p_name: string }; Returns: string }
+      update_household_member: {
+        Args: {
+          p_permissions?: string[]
+          p_relation: string
+          p_relation_label: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

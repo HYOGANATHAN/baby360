@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { HEALTH_TABS, SectionTabs } from "@/components/layout/section-tabs";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { requireArea } from "@/lib/auth/dal";
 import {
   CARE_RESULT_LIMIT,
   type CareFavorite,
@@ -57,6 +58,7 @@ function communeLabel(c: Commune) {
 }
 
 export default async function FindCarePage({ searchParams }: PageProps<"/sante/trouver">) {
+  await requireArea("sante");
   const params = await searchParams;
   const filtre = parseFilter(first(params.filtre));
   const rayon = parseRadius(first(params.rayon));

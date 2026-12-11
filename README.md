@@ -22,7 +22,7 @@ Application web gratuite, en français, qui réunit le suivi quotidien de bébé
 | Dossier de santé (vaccins, traitements, allergies, notes) et documents privés (PDF, images, 10 Mo) | Mentions légales : champs à compléter par l'éditeur |
 | Stock de lait maternel (réfrigérateur, congélateur, repères de conservation indicatifs) | |
 | Export JSON des données, suppression du compte, politique de confidentialité | |
-| Calendrier partagé, rappels dans l'application ; invitation du second parent par lien, retrait ; tâches partagées | |
+| Calendrier partagé, rappels dans l'application ; foyer jusqu'à 8 membres (papa, maman, proches) avec droits on/off par domaine, invitation par lien, retrait ; tâches partagées | |
 | Trouver un soin : pédiatres, PMI, urgences pédiatriques, à 5–30 km (données FINESS et Annuaire Santé, `npm run data:soins`) | Horaires des urgences (non publiés en données ouvertes) |
 | Schéma complet (31 tables) avec RLS testée, jeu de démonstration local | |
 

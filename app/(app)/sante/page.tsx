@@ -4,7 +4,7 @@ import { NoBabyCard } from "@/components/baby/no-baby-card";
 import { AddRecordButton, RecordActions } from "@/components/health/health-forms";
 import { HealthNotice } from "@/components/health/health-notice";
 import { HEALTH_TABS, SectionTabs } from "@/components/layout/section-tabs";
-import { getBabies, getCurrentBaby } from "@/lib/auth/dal";
+import { getBabies, getCurrentBaby, requireArea } from "@/lib/auth/dal";
 import { MEDICAL_KINDS, MEDICAL_STATUS, type MedicalKind } from "@/lib/health";
 import { getMedicalRecords } from "@/lib/household/family-queries";
 import { formatDate, parisDayKey } from "@/lib/time";
@@ -27,6 +27,7 @@ const EMPTY: Record<MedicalKind, string> = {
 };
 
 export default async function HealthPage() {
+  await requireArea("sante");
   const [babies, baby] = await Promise.all([getBabies(), getCurrentBaby()]);
   const header = (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

@@ -72,7 +72,7 @@ export async function getPendingInvitations(householdId: string) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("household_invitations")
-    .select("id, email, expires_at, created_at")
+    .select("id, email, expires_at, created_at, relation, relation_label")
     .eq("household_id", householdId)
     .is("accepted_at", null)
     .is("revoked_at", null)

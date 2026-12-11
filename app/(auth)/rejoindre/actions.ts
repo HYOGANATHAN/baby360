@@ -19,8 +19,8 @@ export async function acceptInvitation(token: string): Promise<{ ok: false; mess
         ? "Votre compte a déjà son propre foyer avec des données (bébé, suivi). Pour rejoindre ce foyer, utilisez un compte sans données."
         : m.includes("déjà partie")
           ? "Vous faites déjà partie de ce foyer."
-          : m.includes("deux parents")
-            ? "Ce foyer compte déjà deux parents."
+          : m.includes("complet")
+            ? "Ce foyer est complet (8 membres au maximum)."
             : "Cette invitation n'est plus valable (expirée, annulée ou déjà utilisée). Demandez-en une nouvelle.";
     return { ok: false, message };
   }

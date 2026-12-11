@@ -1,7 +1,10 @@
 "use client";
 
-import { CopyIcon, LogOutIcon, MailPlusIcon, PlusIcon, Trash2Icon, UserMinusIcon, XIcon } from "lucide-react";
-import { useActionState, useOptimistic, useState, useTransition } from "react";
+import { CopyIcon, LogOutIcon, MailPlusIcon, PencilIcon, PlusIcon, Trash2Icon, UserMinusIcon, XIcon } from "lucide-react";
+import { useActionState, useEffect, useOptimistic, useState, useTransition } from "react";
+import { RelationFields, RoleAndAreas } from "@/components/family/member-fields";
+import { Dialog } from "@/components/ui/dialog";
+import { type Area, type Relation, defaultAreas, isRelation } from "@/lib/household/roles";
 import { toast } from "sonner";
 import { SelectField } from "@/components/forms/choice-fields";
 import { FormField, FormMessage } from "@/components/forms/form-field";
@@ -17,6 +20,7 @@ import {
   revokeInvitation,
   saveTask,
   setTaskDone,
+  updateMember,
 } from "@/app/(app)/famille/actions";
 
 /* ------------------------------- Invitation ------------------------------- */
@@ -26,7 +30,7 @@ import {
  * rafraîchit (invitation en attente) mais le lien, montré une seule fois,
  * doit rester affiché.
  */
-export function InviteForm({ blockedReason }: { blockedReason: string | null }) {
+export function InviteForm({ blockedReason, isOwner }: { blockedReason: string | null; isOwner: boolean }) {
   const [state, action, pending] = useActionState<InvitationState, FormData>(createInvitation, { status: "idle" });
   const [copied, setCopied] = useState(false);
 
@@ -67,23 +71,95 @@ export function InviteForm({ blockedReason }: { blockedReason: string | null }) 
   if (blockedReason) return <p className="text-sm text-muted-foreground">{blockedReason}</p>;
   const v = state.status === "error" ? state.values : undefined;
   return (
-    <form action={action} className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end" noValidate>
+    <form action={action} className="grid gap-4" noValidate>
       <FormField
         id="invitation-email"
         name="email"
         type="email"
         autoComplete="off"
-        label="Adresse e-mail du second parent"
+        label="Adresse e-mail de la personne"
         defaultValue={v?.email ?? ""}
         errors={state.fieldErrors?.email}
         required
       />
-      <Button type="submit" disabled={pending}>
-        <MailPlusIcon aria-hidden /> {pending ? "Création…" : "Créer l'invitation"}
+      <RoleAndAreas
+        idPrefix="invitation"
+        initialRelation={null}
+        initialLabel=""
+        initialAreas={defaultAreas(null)}
+        canGrantManage={isOwner}
+        errors={state.fieldErrors}
+      />
+      <FormMessage status={state.status === "error" ? "error" : "idle"} message={state.status === "error" ? state.message : undefined} />
+      <Button type="submit" disabled={pending} className="w-full sm:w-auto sm:justify-self-start">
+        <MailPlusIcon aria-hidden /> {pending ? "Création…" : "Créer le lien d'invitation"}
       </Button>
-      <div className="sm:col-span-2">
-        <FormMessage status={state.status === "error" ? "error" : "idle"} message={state.status === "error" ? state.message : undefined} />
-      </div>
+    </form>
+  );
+}
+
+/* -------------------------------- Membres --------------------------------- */
+
+export type EditableMember = {
+  user_id: string;
+  name: string;
+  relation: string | null;
+  relation_label: string | null;
+  areas: Area[];
+};
+
+/**
+ * Modifier un membre : son rôle (pour soi-même, ou pour un autre si l'on gère
+ * le foyer) et, pour un autre membre, ses droits on/off.
+ */
+export function EditMemberButton({ member, self, withAreas, isOwner }: { member: EditableMember; self: boolean; withAreas: boolean; isOwner: boolean }) {
+  const [open, setOpen] = useState(false);
+  const title = self ? "Mon rôle dans la famille" : `Modifier : ${member.name}`;
+  return (
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)} aria-label={self ? "Préciser mon rôle" : `Modifier les droits : ${member.name}`}>
+        <PencilIcon aria-hidden /> {self ? "Mon rôle" : "Droits"}
+      </Button>
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        title={title}
+        description={withAreas ? "Activez seulement ce dont cette personne a besoin. La base de données applique ces droits." : undefined}
+      >
+        <MemberForm member={member} withAreas={withAreas} isOwner={isOwner} onDone={() => setOpen(false)} />
+      </Dialog>
+    </>
+  );
+}
+
+function MemberForm({ member, withAreas, isOwner, onDone }: { member: EditableMember; withAreas: boolean; isOwner: boolean; onDone: () => void }) {
+  const f = useActionForm(updateMember);
+  useEffect(() => {
+    if (f.state.status === "success") onDone();
+  }, [f.state, onDone]);
+  const relation: Relation | null = isRelation(member.relation) ? member.relation : null;
+  return (
+    <form key={f.key} action={f.formAction} className="grid gap-4" noValidate>
+      <input type="hidden" name="user_id" value={member.user_id} />
+      {withAreas ? (
+        <>
+          <input type="hidden" name="with_areas" value="1" />
+          <RoleAndAreas
+            idPrefix={`membre-${member.user_id}`}
+            initialRelation={relation}
+            initialLabel={member.relation_label ?? ""}
+            initialAreas={member.areas}
+            canGrantManage={isOwner}
+            errors={f.e}
+          />
+        </>
+      ) : (
+        <RelationFields idPrefix={`membre-${member.user_id}`} relation={relation} label={member.relation_label ?? ""} errors={f.e} />
+      )}
+      <FormMessage status={f.state.status === "error" ? "error" : "idle"} message={errorMessage(f.state)} />
+      <Button type="submit" disabled={f.pending} className="w-full sm:w-auto sm:justify-self-start">
+        {f.pending ? "Enregistrement…" : "Enregistrer"}
+      </Button>
     </form>
   );
 }
@@ -137,7 +213,7 @@ export function LeaveHouseholdButton() {
       variant="outline"
       disabled={pending}
       onClick={() => {
-        if (!window.confirm("Quitter ce foyer ? Vous n'aurez plus accès à ses données ; elles restent à l'autre parent.")) return;
+        if (!window.confirm("Quitter ce foyer ? Vous n'aurez plus accès à ses données ; elles restent aux autres membres.")) return;
         startTransition(async () => {
           const res = await leaveHousehold();
           if (res && !res.ok) toast.error("Vous ne pouvez pas quitter ce foyer.");

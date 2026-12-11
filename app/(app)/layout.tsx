@@ -5,7 +5,7 @@ import { signOut } from "@/app/(auth)/actions";
 import { Logo } from "@/components/brand/logo";
 import { BottomNav, SideNav } from "@/components/layout/app-nav";
 import { Button } from "@/components/ui/button";
-import { getAppContext } from "@/lib/auth/dal";
+import { getAccess, getAppContext } from "@/lib/auth/dal";
 
 /** Phase du plan de développement actuellement livrée (voir docs/TASKS.md). */
 const AVAILABLE_PHASE = 6;
@@ -41,19 +41,24 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       </div>
 
       <Suspense>
-        <BottomNav availablePhase={AVAILABLE_PHASE} />
+        <MobileNav />
       </Suspense>
     </div>
   );
 }
 
+async function MobileNav() {
+  const { areas } = await getAccess();
+  return <BottomNav availablePhase={AVAILABLE_PHASE} allowed={[...areas]} />;
+}
+
 async function SidebarContent() {
-  const { profile, household } = await getAppContext();
+  const [{ profile, household }, { areas }] = await Promise.all([getAppContext(), getAccess()]);
   const initial = profile.display_name.trim().charAt(0).toUpperCase() || "?";
   return (
     <>
       <div className="flex-1 overflow-y-auto">
-        <SideNav availablePhase={AVAILABLE_PHASE} isAdmin={profile.is_admin} />
+        <SideNav availablePhase={AVAILABLE_PHASE} isAdmin={profile.is_admin} allowed={[...areas]} />
       </div>
       <div className="flex items-center gap-3 rounded-3xl bg-white/75 p-3 ring-1 ring-white">
         <span

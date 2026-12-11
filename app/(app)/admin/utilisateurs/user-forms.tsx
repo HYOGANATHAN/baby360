@@ -49,7 +49,7 @@ function DeleteForm({ user, onDone }: { user: Target; onDone: () => void }) {
       <input type="hidden" name="user_id" value={user.id} />
       <p className="text-sm">
         {user.sharedHousehold
-          ? "Le compte et son profil seront effacés. Le foyer et ses données restent à l'autre parent."
+          ? "Le compte et son profil seront effacés. Le foyer et ses données restent aux autres membres."
           : "Le compte, son foyer et toutes ses données (bébé, suivi, santé, documents, stocks, budget) seront effacés."}{" "}
         <strong>Action irréversible.</strong>
       </p>

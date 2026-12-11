@@ -35,7 +35,7 @@ export default async function SettingsPage() {
         <Card>
           <CardHeader>
             <CardTitle>Mon foyer</CardTitle>
-            <CardDescription>Deux parents au maximum partagent les mêmes données.</CardDescription>
+            <CardDescription>Jusqu&apos;à 8 membres (papa, maman, proches), chacun avec ses propres droits.</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-5">
             <HouseholdForm name={household.name} canEdit={me?.role === "owner"} />
@@ -58,7 +58,7 @@ export default async function SettingsPage() {
               ))}
             </ul>
             <Link href="/famille" className="text-sm font-semibold text-sage-strong hover:underline">
-              Inviter le second parent, gérer les membres →
+              Ajouter un membre, régler les droits →
             </Link>
           </CardContent>
         </Card>

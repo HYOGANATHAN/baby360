@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dueLabel, monthGrid, reminderAt, sortTasks } from "@/lib/calendar";
 import { DOC_SECTIONS, DOC_TYPES, type DocType, detectMime, docSectionOf, expiryInfo, formatBytes, isDocType } from "@/lib/health";
+import { AREA_KEYS, areaForPath, defaultAreas, memberAreas, relationLabel } from "@/lib/household/roles";
 import { appointmentSchema, documentSchema, invitationSchema, medicalRecordSchema, taskSchema } from "@/lib/validation/family";
 
 const bytes = (...v: number[]) => new Uint8Array(v);
@@ -79,9 +80,13 @@ describe("formulaires santé, calendrier et famille", () => {
 
   it("tâche et invitation", () => {
     expect(taskSchema.safeParse({ title: "Préparer le sac de crèche", assigned_to: "", due_on: "" }).success).toBe(true);
-    const inv = invitationSchema.safeParse({ email: "  Parent2@Exemple.TEST " });
+    const inv = invitationSchema.safeParse({ email: "  Parent2@Exemple.TEST ", relation: "papa", areas: ["suivi"] });
     expect(inv.success && inv.data.email).toBe("parent2@exemple.test");
-    expect(invitationSchema.safeParse({ email: "pas-une-adresse" }).success).toBe(false);
+    expect(invitationSchema.safeParse({ email: "pas-une-adresse", relation: "papa" }).success).toBe(false);
+    expect(invitationSchema.safeParse({ email: "a@exemple.test" }).success).toBe(false); // rôle exigé
+    expect(invitationSchema.safeParse({ email: "a@exemple.test", relation: "autre", areas: ["admin"] }).success).toBe(false);
+    const autre = invitationSchema.safeParse({ email: "a@exemple.test", relation: "autre", relation_label: "  ", areas: [] });
+    expect(autre.success && autre.data.relation_label).toBe(null);
   });
 });
 
@@ -100,5 +105,25 @@ describe("documents : onglets Ordonnances, Carte mutuelle, Documents", () => {
   it("refuse les noms hérités du prototype", () => {
     expect(isDocType("toString")).toBe(false);
     expect(isDocType("prescription")).toBe(true);
+  });
+});
+
+describe("foyer : rôles et droits on/off", () => {
+  it("le créateur a tous les droits ; les autres, ceux cochés", () => {
+    expect(memberAreas({ role: "owner", permissions: [] }).size).toBe(AREA_KEYS.length);
+    expect([...memberAreas({ role: "parent", permissions: ["sante", "inconnu"] })]).toEqual(["sante"]);
+  });
+  it("droits par défaut : « autre » sans santé ni budget ni gestion", () => {
+    expect(defaultAreas("autre")).toEqual(["suivi", "calendrier", "stocks", "taches"]);
+    expect(defaultAreas("maman")).toContain("sante");
+    expect(defaultAreas("papa")).not.toContain("gestion");
+  });
+  it("libellé du rôle et domaine de chaque rubrique", () => {
+    expect(relationLabel({ role: "parent", relation: "autre", relation_label: "Grand-mère" })).toBe("Grand-mère");
+    expect(relationLabel({ role: "parent", relation: "papa" })).toBe("Papa");
+    expect(relationLabel({ role: "owner", relation: null })).toBe("Rôle à préciser");
+    expect(areaForPath("/sante/ordonnances")).toBe("sante");
+    expect(areaForPath("/statistiques")).toBe("suivi");
+    expect(areaForPath("/famille")).toBe(null);
   });
 });

@@ -101,7 +101,7 @@ export async function deleteUser(_prev: FormState, formData: FormData): Promise<
   refreshAdmin();
   return {
     status: "success",
-    message: data === "left_shared" ? "Compte supprimé. Le foyer partagé reste à l'autre parent." : "Compte et données supprimés.",
+    message: data === "left_shared" ? "Compte supprimé. Le foyer partagé reste aux autres membres." : "Compte et données supprimés.",
   };
 }
 

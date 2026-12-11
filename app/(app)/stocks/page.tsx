@@ -4,7 +4,7 @@ import { SectionTabs, STOCK_TABS } from "@/components/layout/section-tabs";
 import { AddToListButton, NewStockButton, StockActions } from "@/components/stock/stock-forms";
 import { StockStatusBadge } from "@/components/stock/stock-status";
 import { RealtimeRefresh } from "@/components/tracking/realtime-refresh";
-import { getAppContext } from "@/lib/auth/dal";
+import { getAppContext, requireArea } from "@/lib/auth/dal";
 import { getRecentMovements, getStockLevels } from "@/lib/household/queries";
 import { STOCK_CATEGORIES, autonomyLabel, dailyUse, formatQuantity, unitFor, needsAlert, stockStatus, type StockCategory } from "@/lib/stock";
 import { formatTime, parisDayKey, formatDate } from "@/lib/time";
@@ -19,6 +19,7 @@ const MOVEMENT_LABEL: Record<string, string> = {
 };
 
 export default async function StocksPage() {
+  await requireArea("stocks");
   const { household } = await getAppContext();
   const now = new Date();
   const today = parisDayKey(now);

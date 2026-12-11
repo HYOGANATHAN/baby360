@@ -3,7 +3,7 @@
 ## Inclus
 
 - **Comptes** : e-mail + mot de passe (Supabase Auth), confirmation par e-mail, réinitialisation.
-- **Foyer** : un foyer par compte, deux parents maximum, invitation par lien à usage unique valable 7 jours, liée à l'adresse e-mail invitée.
+- **Foyer** : un foyer par compte, jusqu'à 8 membres (papa, maman, autres proches) avec des droits on/off par domaine, invitation par lien à usage unique valable 7 jours, liée à l'adresse e-mail invitée.
 - **Bébé** : un ou plusieurs profils par foyer (prénom, date de naissance, mesures de naissance, photo privée).
 - **Suivi** : 10 types d'activités avec validation des valeurs en base, chronomètres (un seul en cours par type et par bébé), saisie hors-ligne rejouable sans doublon (`client_id`).
 - **Croissance** : poids, taille, périmètre crânien.

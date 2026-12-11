@@ -9,7 +9,7 @@ import { RealtimeRefresh } from "@/components/tracking/realtime-refresh";
 import { RunningTimers } from "@/components/tracking/running-timers";
 import { Timeline } from "@/components/tracking/timeline";
 import { buttonVariants } from "@/components/ui/button";
-import { getAppContext, getBabies, getCurrentBaby } from "@/lib/auth/dal";
+import { getAppContext, getBabies, getCurrentBaby, requireArea } from "@/lib/auth/dal";
 import { addDays, formatDayRelative, isDayKey, parisDayKey } from "@/lib/time";
 import { getEventsBetween, getRunningTimers } from "@/lib/tracking/queries";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = { title: "Suivi bébé" };
 
 export default async function TrackingPage({ searchParams }: PageProps<"/suivi">) {
+  await requireArea("suivi");
   const [{ household, members }, babies, baby, params] = await Promise.all([
     getAppContext(),
     getBabies(),

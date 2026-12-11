@@ -12,7 +12,7 @@ PostgreSQL 17 (Supabase). Schéma dans `supabase/migrations/`, appliqué dans l'
 | `…0600_rls_policies.sql` | Privilèges, RLS, politiques, droits d'exécution des fonctions |
 | `…0700_storage_realtime.sql` | Espaces de stockage privés et publication temps réel (si présents) |
 
-Migration 0014 (`…20261216000100_care_directory.sql`) : annuaire de soins (voir plus bas). Migration 0015 (`…20261217000100_care_favorites.sql`) : lieux de soins en favori, d'abord personnels ; migration 0016 (`…20261218000100_household_care_favorites.sql`) : favoris de soins partagés par le foyer (les favoris de la 0015 y sont recopiés, puis `favorites` revient aux produits et promotions). Migration 0017 (`…20261219000100_document_imaging.sql`) : type de document `imaging` (radio, échographie), sans changer les données.
+Migration 0014 (`…20261216000100_care_directory.sql`) : annuaire de soins (voir plus bas). Migration 0015 (`…20261217000100_care_favorites.sql`) : lieux de soins en favori, d'abord personnels ; migration 0016 (`…20261218000100_household_care_favorites.sql`) : favoris de soins partagés par le foyer (les favoris de la 0015 y sont recopiés, puis `favorites` revient aux produits et promotions). Migration 0017 (`…20261219000100_document_imaging.sql`) : type de document `imaging` (radio, échographie), sans changer les données. Migration 0018 (`…20261220000100_household_roles.sql`) : rôles papa / maman / autre, droits on/off par domaine appliqués par RLS, foyer jusqu'à 8 membres ; les membres existants gardent tous leurs droits.
 
 ## Tables (32)
 
@@ -39,7 +39,9 @@ Vues (`security_invoker`, donc soumises à RLS) : `offer_prices`, `inventory_lev
 | Règle | Mécanisme |
 | --- | --- |
 | Un profil et un foyer créés à l'inscription | trigger `handle_new_user` sur `auth.users` |
-| Deux parents maximum, invitations en attente comprises | trigger `enforce_household_capacity` + contrôle dans `create_household_invitation` |
+| 8 membres maximum, invitations en attente comprises | trigger `enforce_household_capacity` + contrôle dans `create_household_invitation` |
+| Droits on/off par domaine (suivi, santé, calendrier, stocks, budget, tâches, gestion) ; le créateur du foyer a tout | colonne `household_members.permissions`, fonction `my_household_ids_for(domaine)` dans les politiques RLS de chaque table et des fichiers |
+| Seul un membre « gestion » invite, retire ou règle les droits ; seul le créateur confie « gestion » ; personne ne règle ses propres droits | `create_household_invitation`, `update_household_member`, `remove_household_member` |
 | Jeton d'invitation jamais stocké en clair | seul le SHA-256 est enregistré ; colonne `token_hash` illisible par les clients |
 | Invitation liée à l'adresse invitée, usage unique, 7 jours | `accept_household_invitation` |
 | Valeurs d'activité plausibles (biberon 1–400 ml, sommeil ≤ 16 h, température 34–43 °C…) | contrainte `baby_event_data_is_valid` |
@@ -68,7 +70,7 @@ Vues (`security_invoker`, donc soumises à RLS) : `offer_prices`, `inventory_lev
 npm run test:db
 ```
 
-Crée un conteneur Docker `baby360-db-test` (image Postgres de Supabase), applique les migrations, lance `supabase/tests/rls_test.sql` (121 vérifications, dans une transaction annulée). Avant les migrations, `supabase/tests/auth_compat.sql` ajoute à l'image de test les colonnes que Supabase Auth crée en vrai (`banned_until`, `email_confirmed_at`), puis supprime le conteneur. Aucune base existante n'est touchée.
+Crée un conteneur Docker `baby360-db-test` (image Postgres de Supabase), applique les migrations, lance `supabase/tests/rls_test.sql` (137 vérifications, dans une transaction annulée). Avant les migrations, `supabase/tests/auth_compat.sql` ajoute à l'image de test les colonnes que Supabase Auth crée en vrai (`banned_until`, `email_confirmed_at`), puis supprime le conteneur. Aucune base existante n'est touchée.
 
 Limite : l'image seule ne contient pas les tables de Supabase Storage ; les politiques de stockage ne sont donc testées que sur un vrai projet Supabase (local ou en ligne).
 

@@ -12,7 +12,7 @@ export function DeleteAccountForm({ shared }: { shared: boolean }) {
     <form action={action} className="grid gap-3" noValidate>
       <p className="text-sm">
         {shared
-          ? "Votre compte et votre profil seront effacés. Les données du foyer (bébé, suivi, stocks…) restent accessibles à l'autre parent, qui devient propriétaire du foyer."
+          ? "Votre compte et votre profil seront effacés. Les données du foyer (bébé, suivi, stocks…) restent aux autres membres ; celui qui gère le foyer (ou papa, ou maman) en devient le créateur, avec tous les droits."
           : "Votre compte, votre foyer et toutes ses données (bébé, suivi, santé, documents, stocks, budget, calendrier) seront effacés définitivement."}{" "}
         <strong>Cette action est irréversible.</strong> Pensez à télécharger vos données avant.
       </p>

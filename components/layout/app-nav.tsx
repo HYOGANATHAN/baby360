@@ -3,7 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { type Area, areaForPath } from "@/lib/household/roles";
 import { MOBILE_SECTIONS, NAV_ITEMS, findMobileSection, findNavItem } from "@/lib/navigation";
+
+/** Rubrique ouverte au membre : sans le domaine (ex. santé coupée), elle n'apparaît pas. */
+const isAllowed = (href: string, allowed: readonly Area[]) => {
+  const area = areaForPath(href);
+  return area === null || allowed.includes(area);
+};
 
 /**
  * Les écrans prévus dans une phase ultérieure apparaissent dans le menu, mais
@@ -11,12 +18,12 @@ import { MOBILE_SECTIONS, NAV_ITEMS, findMobileSection, findNavItem } from "@/li
  */
 const isAvailable = (phase: number, availablePhase: number) => phase <= availablePhase;
 
-export function SideNav({ availablePhase, isAdmin }: { availablePhase: number; isAdmin: boolean }) {
+export function SideNav({ availablePhase, isAdmin, allowed }: { availablePhase: number; isAdmin: boolean; allowed: readonly Area[] }) {
   const pathname = usePathname();
   const active = findNavItem(pathname)?.href;
   return (
     <nav aria-label="Navigation principale" className="grid gap-0.5">
-      {NAV_ITEMS.map((item) => {
+      {NAV_ITEMS.filter((item) => isAllowed(item.href, allowed)).map((item) => {
         const Icon = item.icon;
         if (!isAvailable(item.phase, availablePhase)) {
           return (
@@ -67,7 +74,7 @@ export function SideNav({ availablePhase, isAdmin }: { availablePhase: number; i
  * pastille sombre avec son nom ; les autres n'affichent que l'icône (leur nom
  * reste lu par les lecteurs d'écran).
  */
-export function BottomNav({ availablePhase }: { availablePhase: number }) {
+export function BottomNav({ availablePhase, allowed }: { availablePhase: number; allowed: readonly Area[] }) {
   const pathname = usePathname();
   const current = findMobileSection(pathname)?.label;
   return (
@@ -76,9 +83,10 @@ export function BottomNav({ availablePhase }: { availablePhase: number }) {
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[calc(env(safe-area-inset-bottom)+12px)] lg:hidden"
     >
       <div className="glass pointer-events-auto flex items-center gap-1 rounded-full p-1.5 ring-1 ring-white/80">
-        {MOBILE_SECTIONS.map((section) => {
+        {MOBILE_SECTIONS.filter((section) => section.routes.some((route) => isAllowed(route, allowed))).map((section) => {
           const Icon = section.icon;
           const target = section.routes
+            .filter((route) => isAllowed(route, allowed))
             .map((route) => NAV_ITEMS.find((item) => item.href === route))
             .find((item) => item && isAvailable(item.phase, availablePhase));
           const active = current === section.label;

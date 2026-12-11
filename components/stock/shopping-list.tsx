@@ -27,7 +27,7 @@ export function AddItemForm() {
   );
 }
 
-/** Liste partagée du foyer : cocher un article le passe en « acheté » (les deux parents le voient). */
+/** Liste partagée du foyer : cocher un article le passe en « acheté » (tous les membres qui ont accès aux stocks le voient). */
 export function ShoppingList({ items }: { items: Item[] }) {
   const [optimistic, setDone] = useOptimistic(items, (state, { id, done }: { id: string; done: boolean }) =>
     state.map((i) => (i.id === id ? { ...i, done_at: done ? new Date().toISOString() : null } : i)),

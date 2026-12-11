@@ -4,13 +4,14 @@ import { AddItemForm, ShoppingList } from "@/components/stock/shopping-list";
 import { AddToListButton } from "@/components/stock/stock-forms";
 import { StockStatusBadge } from "@/components/stock/stock-status";
 import { RealtimeRefresh } from "@/components/tracking/realtime-refresh";
-import { getAppContext } from "@/lib/auth/dal";
+import { getAppContext, requireArea } from "@/lib/auth/dal";
 import { getShoppingList, getStockLevels } from "@/lib/household/queries";
 import { autonomyLabel, needsAlert, shoppingLabel, stockStatus } from "@/lib/stock";
 
 export const metadata: Metadata = { title: "Liste de courses" };
 
 export default async function ShoppingListPage() {
+  await requireArea("stocks");
   const { household } = await getAppContext();
   const now = new Date();
   const [items, stocks] = await Promise.all([getShoppingList(household.id), getStockLevels(household.id)]);

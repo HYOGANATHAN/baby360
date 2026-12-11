@@ -3,6 +3,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
+import { type Area, memberAreas } from "@/lib/household/roles";
 import { createClient } from "@/lib/supabase/server";
 import { LOGIN_ROUTE } from "./routes";
 
@@ -70,6 +71,21 @@ export const getAppContext = cache(async () => {
     })),
   };
 });
+
+/** Droits du membre connecté dans son foyer (la base applique les mêmes règles). */
+export const getAccess = cache(async () => {
+  const { user, members } = await getAppContext();
+  const me = members.find((m) => m.user_id === user.id);
+  const areas = me ? memberAreas(me) : new Set<Area>();
+  return { me, areas, isOwner: me?.role === "owner", canManage: areas.has("gestion") };
+});
+
+/** Page d'un domaine : sans le droit, retour au tableau de bord avec une explication. */
+export async function requireArea(area: Area) {
+  const access = await getAccess();
+  if (!access.areas.has(area)) redirect(`/tableau-de-bord?refus=${area}`);
+  return access;
+}
 
 /** Espace administrateur : rôle relu en base à chaque requête (pas seulement côté interface). */
 export const requireAdmin = cache(async () => {

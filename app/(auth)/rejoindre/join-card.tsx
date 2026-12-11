@@ -35,7 +35,7 @@ export function JoinCard({ signedInAs }: { signedInAs: string | null }) {
 
   if (token === null) return <div className="h-32 animate-pulse rounded-xl bg-muted" aria-hidden />;
   if (!token) {
-    return <FormMessage status="error" message="Aucune invitation trouvée : ouvrez le lien complet reçu de l'autre parent." />;
+    return <FormMessage status="error" message="Aucune invitation trouvée : ouvrez le lien complet reçu du foyer." />;
   }
   if (!signedInAs) {
     return (

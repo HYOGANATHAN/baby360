@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getBabies } from "@/lib/auth/dal";
+import { getBabies, requireArea } from "@/lib/auth/dal";
 import { formatAge } from "@/lib/baby/age";
 import { formatDate, parisDayKey } from "@/lib/time";
 import { BabyAvatar } from "@/components/baby/baby-avatar";
@@ -11,6 +11,7 @@ import { BabyPhotoForm } from "./photo-form";
 export const metadata: Metadata = { title: "Profil bébé" };
 
 export default async function BabyPage() {
+  await requireArea("suivi");
   const babies = await getBabies();
   const todayKey = parisDayKey(new Date());
 

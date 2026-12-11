@@ -140,13 +140,18 @@ test.describe("santé, documents, calendrier et famille (pile Supabase locale)",
     await expect(page.getByRole("button", { name: /Pédiatre \(modifié\)/ }).filter({ visible: true })).toHaveCount(0);
   });
 
-  test("famille : invitation par lien, mauvaise adresse refusée, second parent, tâche partagée, retrait", async ({ page, browser }) => {
+  test("famille : invitation par lien avec rôle et droits, mauvaise adresse refusée, droits on/off, tâche partagée, retrait", async ({ page, browser }) => {
     test.slow();
     await signUp(page, "Alix");
     await page.goto("/famille");
     const invitedEmail = `e2e-invite-${Date.now()}-${Math.floor(Math.random() * 1e6)}@exemple.test`;
-    await page.getByLabel("Adresse e-mail du second parent").fill(invitedEmail);
-    await page.getByRole("button", { name: "Créer l'invitation" }).click();
+    await page.getByLabel("Adresse e-mail de la personne").fill(invitedEmail);
+    // « Autre » (grand-mère) : la santé et le budget sont coupés par défaut
+    await page.getByRole("radio", { name: "Autre" }).check();
+    await page.getByLabel("Précision (facultatif)").fill("Grand-mère");
+    await expect(page.getByRole("switch", { name: /^Santé et documents/ })).not.toBeChecked();
+    await expect(page.getByRole("switch", { name: /^Suivi du bébé/ })).toBeChecked();
+    await page.getByRole("button", { name: "Créer le lien d'invitation" }).click();
     const link = await page.getByLabel("Lien d'invitation").inputValue();
     expect(link).toMatch(/\/rejoindre#[0-9a-f]{64}$/);
 
@@ -173,18 +178,37 @@ test.describe("santé, documents, calendrier et famille (pile Supabase locale)",
     await guestPage.getByRole("button", { name: "Rejoindre le foyer" }).click();
     await expect(guestPage).toHaveURL(/\/famille\?bienvenue=1/);
     await expect(guestPage.getByText(/^Bienvenue dans le foyer/)).toBeVisible();
-    await expect(guestPage.getByRole("list", { name: "Parents du foyer" }).getByRole("listitem")).toHaveCount(2);
+    const guestMembers = guestPage.getByRole("list", { name: "Membres du foyer" });
+    await expect(guestMembers.getByRole("listitem")).toHaveCount(2);
+    await expect(guestMembers.getByText("Grand-mère")).toBeVisible();
 
-    // Le lien ne sert qu'une fois ; le foyer est complet
+    // Sans « Santé » : rubrique absente des menus, page refusée avec une explication
+    const guestNav = guestPage.getByRole("navigation", { name: "Navigation principale" });
+    await expect(guestNav.getByRole("link", { name: /^Santé/ })).toHaveCount(0);
+    await guestPage.goto("/sante/ordonnances");
+    await expect(guestPage).toHaveURL(/\/tableau-de-bord\?refus=sante$/);
+    await expect(guestPage.getByText(/Vous n'avez pas accès à « Santé et documents »/)).toBeVisible();
+    // ni inviter, ni régler les droits des autres
+    await guestPage.goto("/famille");
+    await expect(guestPage.getByText(/Seuls les membres qui gèrent le foyer/)).toBeVisible();
+    await expect(guestPage.getByRole("button", { name: /^Modifier les droits/ })).toHaveCount(0);
+
+    // Le créateur du foyer ouvre la santé à Charlie (interrupteur on)
     await page.reload();
-    await expect(page.getByText("Le foyer compte déjà deux parents.")).toBeVisible();
+    await page.getByRole("button", { name: "Modifier les droits : Charlie" }).click();
+    await dialog(page).getByRole("switch", { name: /^Santé et documents/ }).check();
+    await dialog(page).getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("Membre mis à jour.")).toBeVisible();
+    await guestPage.goto("/sante/ordonnances");
+    await expect(guestPage).toHaveURL(/\/sante\/ordonnances$/);
+    await expect(guestNav.getByRole("link", { name: /^Santé/ }).first()).toBeVisible();
 
-    // Tâche assignée au second parent, visible chez lui
+    // Tâche assignée à Charlie, visible chez elle
     await page.getByLabel("Nouvelle tâche").fill("Acheter du sérum physiologique");
     await page.getByLabel("Pour").selectOption({ label: "Charlie" });
     await page.getByRole("button", { name: "Ajouter", exact: true }).click();
     await expect(page.getByText("Tâche ajoutée.")).toBeVisible();
-    await guestPage.reload();
+    await guestPage.goto("/famille");
     const tasks = guestPage.getByRole("list", { name: "Tâches" });
     await expect(tasks.getByText("Acheter du sérum physiologique")).toBeVisible();
     await expect(tasks.getByText("Pour Charlie")).toBeVisible();
@@ -196,12 +220,12 @@ test.describe("santé, documents, calendrier et famille (pile Supabase locale)",
       await expect(page.getByRole("list", { name: "Tâches" }).getByRole("checkbox", { name: /Acheter du sérum/ })).toBeChecked({ timeout: 2000 });
     }).toPass({ timeout: 15_000 });
 
-    // Le propriétaire retire le second parent : celui-ci perd l'accès
+    // Le créateur du foyer retire Charlie : elle perd l'accès
     page.once("dialog", (d) => d.accept());
     await page.getByRole("button", { name: "Retirer du foyer : Charlie" }).click();
     await expect(page.getByText("Charlie a été retiré du foyer.")).toBeVisible();
     await guestPage.goto("/famille");
-    await expect(guestPage.getByRole("list", { name: "Parents du foyer" }).getByRole("listitem")).toHaveCount(1);
+    await expect(guestPage.getByRole("list", { name: "Membres du foyer" }).getByRole("listitem")).toHaveCount(1);
     await expect(guestPage.getByText("Acheter du sérum physiologique")).toBeHidden();
     await guest.close();
   });
