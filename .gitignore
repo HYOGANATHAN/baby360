@@ -50,3 +50,6 @@ next-env.d.ts
 # supabase (CLI local)
 /supabase/.branches
 /supabase/.temp
+
+# schéma assemblé pour Supabase (npm run db:bundle)
+/supabase/deploy/

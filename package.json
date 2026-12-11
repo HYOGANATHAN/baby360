@@ -14,7 +14,9 @@
     "test:db": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-db.ps1",
     "supabase:start": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/supabase-local.ps1 start",
     "supabase:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/supabase-local.ps1 stop",
-    "types:gen": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/gen-types.ps1"
+    "types:gen": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/gen-types.ps1",
+    "dev:local": "node scripts/dev-local.mjs",
+    "db:bundle": "node scripts/bundle-migrations.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
