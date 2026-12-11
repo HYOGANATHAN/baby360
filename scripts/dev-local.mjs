@@ -3,6 +3,7 @@
 // Supabase) et passées en variables d'environnement : rien n'est écrit sur disque.
 // Prérequis : npm run supabase:start (Docker).
 import { spawn } from "node:child_process";
+import { createServer } from "node:net";
 import { LOCAL_SUPABASE_URL, localAnonKey } from "./local-keys.mjs";
 
 const port = process.env.PORT ?? "3200";
@@ -21,5 +22,15 @@ try {
   process.exit(1);
 }
 
-const child = spawn("npx", ["next", "dev", "-p", port], { stdio: "inherit", env, shell: process.platform === "win32" });
+const free = await new Promise((resolve) => {
+  const srv = createServer().once("error", () => resolve(false)).once("listening", () => srv.close(() => resolve(true)));
+  srv.listen(Number(port));
+});
+if (!free) {
+  console.log(`Le port ${port} est déjà utilisé : l'application tourne sans doute déjà. Ouvrez http://localhost:${port}`);
+  console.log("Pour en lancer une autre : $env:PORT=3300; npm.cmd run dev:local");
+  process.exit(0);
+}
+
+const child = spawn(`npx next dev -p ${port}`, { stdio: "inherit", env, shell: true });
 child.on("exit", (code) => process.exit(code ?? 0));
