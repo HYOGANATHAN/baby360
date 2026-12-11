@@ -115,7 +115,9 @@ export type Database = {
           birth_weight_kg: number | null
           created_at: string
           created_by: string | null
+          diaper_interval_min: number | null
           due_date: string | null
+          feed_interval_min: number | null
           first_name: string
           household_id: string
           id: string
@@ -130,7 +132,9 @@ export type Database = {
           birth_weight_kg?: number | null
           created_at?: string
           created_by?: string | null
+          diaper_interval_min?: number | null
           due_date?: string | null
+          feed_interval_min?: number | null
           first_name: string
           household_id: string
           id?: string
@@ -144,7 +148,9 @@ export type Database = {
           birth_weight_kg?: number | null
           created_at?: string
           created_by?: string | null
+          diaper_interval_min?: number | null
           due_date?: string | null
+          feed_interval_min?: number | null
           first_name?: string
           household_id?: string
           id?: string

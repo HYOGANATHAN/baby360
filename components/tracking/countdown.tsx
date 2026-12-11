@@ -21,7 +21,7 @@ export function Countdown({
   target: string;
   intervalMin: number;
   serverNow: string;
-  source: "habitudes" | "age";
+  source: "reglage" | "habitudes" | "age";
 }) {
   const now = useClock(15_000, Date.parse(serverNow)) ?? Date.parse(serverNow);
   const due = Date.parse(target);
@@ -40,7 +40,7 @@ export function Countdown({
         <span className={cn("block h-full rounded-full", late ? "bg-warn" : "bg-primary")} style={{ width: `${Math.round(progress * 100)}%` }} />
       </span>
       <p className="text-[11px] leading-tight text-muted-foreground">
-        vers {formatTime(new Date(due))} · {source === "habitudes" ? "d'après ses habitudes" : "repère pour son âge"}
+        vers {formatTime(new Date(due))} · {source === "reglage" ? `toutes les ${formatDuration(intervalMin)} (profil)` : source === "habitudes" ? "d'après ses habitudes" : "repère pour son âge"}
       </p>
     </div>
   );

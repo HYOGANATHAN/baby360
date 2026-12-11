@@ -130,8 +130,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
   const stockAlerts = stocks.map((st) => ({ ...st, status: stockStatus(st, now) })).filter((st) => needsAlert(st.status));
   const [today] = dailyStats(events, [todayKey], now);
   const ageDays = computeAge(baby.birth_date, todayKey).totalDays;
-  const feedRhythm = nextFeed(events, ageDays);
-  const diaperRhythm = nextDiaper(events, ageDays);
+  const feedRhythm = nextFeed(events, ageDays, baby.feed_interval_min);
+  const diaperRhythm = nextDiaper(events, ageDays, baby.diaper_interval_min);
   const feed = lastFeed(events.filter((e) => e.ended_at !== null || e.type === "bottle"));
   const todayEvents = events.filter((e) => e.ended_at !== null || (e.type !== "sleep" && e.type !== "breastfeeding")).filter((e) => parisDayKey(new Date(e.started_at)) === todayKey);
   const diaperDetail = (["wet", "dirty", "mixed"] as const)

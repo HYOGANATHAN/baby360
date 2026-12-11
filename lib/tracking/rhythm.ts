@@ -8,11 +8,16 @@ import type { BabyEventLike } from "@/lib/tracking/events";
 
 const MIN = 60_000;
 
+/** Écarts proposés dans le profil bébé (minutes) ; vide = automatique. Bornes de la base : 60 à 360. */
+export const INTERVAL_CHOICES = [60, 90, 120, 150, 180, 210, 240, 270, 300, 360] as const;
+
+export type RhythmSource = "reglage" | "habitudes" | "age";
+
 export type Rhythm = {
   /** Écart retenu entre deux repas (ou deux changes), en minutes. */
   intervalMin: number;
-  /** « habitudes » : calculé sur ses derniers événements ; « age » : repère selon l'âge. */
-  source: "habitudes" | "age";
+  /** « reglage » : choisi dans le profil ; « habitudes » : ses derniers événements ; « age » : repère selon l'âge. */
+  source: RhythmSource;
   /** Heure prévue du prochain, ou null s'il n'y a encore aucun événement. */
   next: Date | null;
 };
@@ -51,23 +56,25 @@ export function medianGapMin(times: Date[], { minGap, maxGap }: { minGap: number
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-function rhythm(times: Date[], fallback: number, bounds: { minGap: number; maxGap: number }): Rhythm {
+function rhythm(times: Date[], fallback: number, bounds: { minGap: number; maxGap: number }, fixed?: number | null): Rhythm {
+  const last = times.length ? Math.max(...times.map((t) => t.getTime())) : null;
+  const at = (intervalMin: number) => (last === null ? null : new Date(last + intervalMin * MIN));
+  if (fixed) return { intervalMin: fixed, source: "reglage", next: at(fixed) };
   const habit = medianGapMin(times, bounds);
   const intervalMin = habit === null ? fallback : clamp(habit, 90, 300);
-  const last = times.length ? Math.max(...times.map((t) => t.getTime())) : null;
-  return { intervalMin, source: habit === null ? "age" : "habitudes", next: last === null ? null : new Date(last + intervalMin * MIN) };
+  return { intervalMin, source: habit === null ? "age" : "habitudes", next: at(intervalMin) };
 }
 
 const isFeed = (e: BabyEventLike) => e.type === "bottle" || e.type === "breastfeeding";
 
-/** Prochain repas : écart habituel entre les débuts de repas (tétées terminées et biberons). */
-export function nextFeed(events: BabyEventLike[], ageDays: number): Rhythm {
+/** Prochain repas : écart réglé dans le profil, sinon habituel entre les débuts de repas (tétées terminées et biberons). */
+export function nextFeed(events: BabyEventLike[], ageDays: number, fixedMin?: number | null): Rhythm {
   const times = events.filter((e) => isFeed(e) && (e.type === "bottle" || e.ended_at !== null)).map((e) => new Date(e.started_at));
-  return rhythm(times, feedIntervalForAge(ageDays), { minGap: 45, maxGap: 360 });
+  return rhythm(times, feedIntervalForAge(ageDays), { minGap: 45, maxGap: 360 }, fixedMin);
 }
 
-/** Prochain change : écart habituel entre deux couches. */
-export function nextDiaper(events: BabyEventLike[], ageDays: number): Rhythm {
+/** Prochain change : écart réglé dans le profil, sinon habituel entre deux couches. */
+export function nextDiaper(events: BabyEventLike[], ageDays: number, fixedMin?: number | null): Rhythm {
   const times = events.filter((e) => e.type === "diaper").map((e) => new Date(e.started_at));
-  return rhythm(times, diaperIntervalForAge(ageDays), { minGap: 30, maxGap: 360 });
+  return rhythm(times, diaperIntervalForAge(ageDays), { minGap: 30, maxGap: 360 }, fixedMin);
 }

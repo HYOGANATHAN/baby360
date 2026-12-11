@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { babySchema } from "@/lib/validation/baby";
 import { diaperIntervalForAge, feedIntervalForAge, medianGapMin, nextDiaper, nextFeed } from "@/lib/tracking/rhythm";
 import type { BabyEventLike } from "@/lib/tracking/events";
 
@@ -44,5 +45,23 @@ describe("prochain repas et prochain change", () => {
     const r = nextDiaper(["07:00", "10:00", "13:00", "16:00"].map((h) => diaper(at(h))), 78);
     expect(r).toMatchObject({ source: "habitudes", intervalMin: 180 });
     expect(r.next?.toISOString()).toBe(at("19:00"));
+  });
+
+  it("écart réglé dans le profil : prioritaire sur les habitudes et l'âge", () => {
+    const feeds = ["06:00", "09:30", "13:00", "16:30"].map((h) => bottle(at(h)));
+    const r = nextFeed(feeds, 78, 120);
+    expect(r).toMatchObject({ source: "reglage", intervalMin: 120 });
+    expect(r.next?.toISOString()).toBe(at("18:30"));
+    expect(nextDiaper([diaper(at("10:00"))], 78, 240).next?.toISOString()).toBe(at("14:00"));
+    expect(nextFeed(feeds, 78, null).source).toBe("habitudes"); // vide = automatique
+  });
+
+  it("profil bébé : écart vide = automatique, seuls les choix proposés sont acceptés", () => {
+    const base = { first_name: "Angélia", birth_date: "2026-09-23" };
+    const ok = babySchema("2026-12-11").safeParse({ ...base, feed_interval_min: "180", diaper_interval_min: "" });
+    expect(ok.success && ok.data.feed_interval_min).toBe(180);
+    expect(ok.success && ok.data.diaper_interval_min).toBe(null);
+    expect(babySchema("2026-12-11").safeParse({ ...base, feed_interval_min: "45" }).success).toBe(false);
+    expect(babySchema("2026-12-11").safeParse({ ...base, diaper_interval_min: "abc" }).success).toBe(false);
   });
 });

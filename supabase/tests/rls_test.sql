@@ -75,6 +75,12 @@ select 'b0000000-0000-4000-8000-0000000000b1', ha, 'Lou', current_date - 74, 3.4
 select tests.expect('profil bébé créé et lisible par son foyer', (select count(*) from public.babies) = 1);
 select tests.expect('created_by imposé par le serveur',
   (select created_by from public.babies) = 'aaaaaaaa-0000-4000-8000-000000000001');
+update public.babies set feed_interval_min = 180, diaper_interval_min = null;
+select tests.expect('rythme réglé par bébé enregistré (repas toutes les 3 h, changes en automatique)',
+  (select feed_interval_min = 180 and diaper_interval_min is null from public.babies));
+select tests.expect_error('rythme hors bornes refusé (moins d''1 h)',
+  'update public.babies set feed_interval_min = 30', array['23514']);
+update public.babies set feed_interval_min = null;
 
 select tests.expect_error('bébé rattaché à un autre foyer refusé',
   format($q$insert into public.babies (household_id, first_name, birth_date) values (%L, 'Intrus', current_date)$q$,
