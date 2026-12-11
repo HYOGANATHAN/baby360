@@ -416,6 +416,114 @@ export type Database = {
           },
         ]
       }
+      care_places: {
+        Row: {
+          address: string | null
+          city: string | null
+          geo_precision: string
+          id: string
+          kind: string
+          lat: number
+          lon: number
+          name: string
+          phone: string | null
+          postal_code: string | null
+          source: string
+          source_id: string
+          structure: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          city?: string | null
+          geo_precision: string
+          id: string
+          kind: string
+          lat: number
+          lon: number
+          name: string
+          phone?: string | null
+          postal_code?: string | null
+          source: string
+          source_id: string
+          structure?: string | null
+        }
+        Update: {
+          address?: string | null
+          city?: string | null
+          geo_precision?: string
+          id?: string
+          kind?: string
+          lat?: number
+          lon?: number
+          name?: string
+          phone?: string | null
+          postal_code?: string | null
+          source?: string
+          source_id?: string
+          structure?: string | null
+        }
+        Relationships: []
+      }
+      care_sources: {
+        Row: {
+          file_date: string | null
+          imported_at: string
+          label: string
+          row_count: number
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          file_date?: string | null
+          imported_at?: string
+          label: string
+          row_count?: number
+          source: string
+        }
+        Update: {
+          file_date?: string | null
+          imported_at?: string
+          label?: string
+          row_count?: number
+          source?: string
+        }
+        Relationships: []
+      }
+      communes: {
+        Row: {
+          code: string
+          department: string
+          lat: number
+          lon: number
+          name: string
+          population: number | null
+          postal_codes: string[]
+          search_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          department: string
+          lat: number
+          lon: number
+          name: string
+          population?: number | null
+          postal_codes?: string[]
+          search_name: string
+        }
+        Update: {
+          code?: string
+          department?: string
+          lat?: number
+          lon?: number
+          name?: string
+          population?: number | null
+          postal_codes?: string[]
+          search_name?: string
+        }
+        Relationships: []
+      }
       expenses: {
         Row: {
           amount_eur: number
@@ -1684,6 +1792,49 @@ export type Database = {
       revoke_household_invitation: {
         Args: { p_invitation_id: string }
         Returns: undefined
+      }
+      search_care_places: {
+        Args: {
+          p_kinds: string[]
+          p_lat: number
+          p_limit?: number
+          p_lon: number
+          p_radius_km: number
+        }
+        Returns: {
+          address: string
+          city: string
+          distance_km: number
+          geo_precision: string
+          id: string
+          kind: string
+          lat: number
+          lon: number
+          name: string
+          phone: string
+          postal_code: string
+          source: string
+          structure: string
+        }[]
+      }
+      search_communes: {
+        Args: { p_limit?: number; p_query: string }
+        Returns: {
+          code: string
+          department: string
+          lat: number
+          lon: number
+          name: string
+          population: number | null
+          postal_codes: string[]
+          search_name: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "communes"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       storage_path_household: { Args: { p_name: string }; Returns: string }
     }

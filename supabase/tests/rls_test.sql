@@ -440,6 +440,34 @@ select tests.expect('admin : compte supprimé absent de la liste, rôle retiré 
   and (public.admin_users('autre@') -> 'rows' -> 0 ->> 'is_admin')::boolean = false);
 
 -- -----------------------------------------------------------------------------
+-- Annuaire de soins : lecture pour les comptes connectés, écriture réservée à l'import
+-- -----------------------------------------------------------------------------
+reset role;
+insert into public.communes (code, name, search_name, postal_codes, department, lat, lon, population) values
+  ('99001', 'Testville', 'testville', '{99100}', '99', 45.0, 5.0, 1000),
+  ('99002', 'Testville Nord', 'testville nord', '{99110,99120}', '99', 45.1, 5.0, 500);
+insert into public.care_places (id, kind, name, lat, lon, geo_precision, source, source_id) values
+  ('t:ped', 'pediatrician', 'Dr Test', 45.02, 5.0, 'address', 'RPPS', '1'),
+  ('t:pmi', 'pmi', 'PMI Test', 45.0, 5.1, 'address', 'FINESS', '2'),
+  ('t:sup', 'pediatric_emergency', 'Urgences Test', 45.2, 5.0, 'address', 'FINESS', '3');
+select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
+set role authenticated;
+select tests.expect('soins : un parent lit l''annuaire', (select count(*) from public.care_places where id like 't:%') = 3);
+select tests.expect('soins : code postal → commune', (select name from public.search_communes('99100') limit 1) = 'Testville');
+select tests.expect('soins : nom → commune la plus peuplée d''abord', (select name from public.search_communes('testville') limit 1) = 'Testville');
+select tests.expect('soins : 5 km → pédiatre à 2,2 km seulement',
+  (select array_agg(id order by distance_km) from public.search_care_places(45.0, 5.0, 5, null)) = array['t:ped']);
+select tests.expect('soins : 10 km → pédiatre et PMI (7,9 km), triés par distance',
+  (select array_agg(id order by distance_km) from public.search_care_places(45.0, 5.0, 10, null)) = array['t:ped', 't:pmi']);
+select tests.expect('soins : 30 km + filtre urgences pédiatriques',
+  (select array_agg(id) from public.search_care_places(45.0, 5.0, 30, array['pediatric_emergency'])) = array['t:sup']);
+select tests.expect_error('soins : rayon hors liste refusé', 'select * from public.search_care_places(45, 5, 7, null)', array['22023']);
+select tests.expect_error('soins : position invalide refusée', 'select * from public.search_care_places(95, 5, 5, null)', array['22023']);
+select tests.expect_error('soins : un parent ne peut pas ajouter un lieu',
+  $q$insert into public.care_places (id, kind, name, lat, lon, geo_precision, source, source_id) values ('x', 'pmi', 'x', 1, 1, 'address', 'FINESS', 'x')$q$, array['42501']);
+select tests.expect_error('soins : un parent ne peut pas modifier une commune', $q$update public.communes set name = 'x' where code = '99001'$q$, array['42501']);
+
+-- -----------------------------------------------------------------------------
 -- Visiteur non connecté : aucun accès
 -- -----------------------------------------------------------------------------
 reset role;
@@ -450,6 +478,8 @@ select tests.expect_error('anonyme : lecture du catalogue refusée', 'select * f
 select tests.expect_error('anonyme : appel RPC refusé', $q$select public.ensure_household('x')$q$, array['42501']);
 select tests.expect_error('anonyme : effacement de compte refusé', 'select public.delete_my_account()', array['42501']);
 select tests.expect_error('anonyme : console d''administration refusée', 'select public.admin_users()', array['42501']);
+select tests.expect_error('anonyme : annuaire de soins refusé', 'select * from public.care_places', array['42501']);
+select tests.expect_error('anonyme : recherche de soins refusée', 'select * from public.search_care_places(45, 5, 5, null)', array['42501']);
 
 reset role;
 \echo 'TOUS LES TESTS DE SÉCURITÉ SONT PASSÉS'

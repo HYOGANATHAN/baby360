@@ -53,3 +53,6 @@ next-env.d.ts
 
 # schéma assemblé pour Supabase (npm run db:bundle)
 /supabase/deploy/
+
+# Fichiers publics téléchargés par scripts/import-care-data.mjs
+/.data-cache/

@@ -31,4 +31,5 @@ export const STOCK_TABS = [
 export const HEALTH_TABS = [
   { href: "/sante", label: "Dossier de santé" },
   { href: "/sante/documents", label: "Documents" },
+  { href: "/sante/trouver", label: "Trouver un soin" },
 ];

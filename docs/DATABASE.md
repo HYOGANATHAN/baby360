@@ -12,13 +12,16 @@ PostgreSQL 17 (Supabase). Schéma dans `supabase/migrations/`, appliqué dans l'
 | `…0600_rls_policies.sql` | Privilèges, RLS, politiques, droits d'exécution des fonctions |
 | `…0700_storage_realtime.sql` | Espaces de stockage privés et publication temps réel (si présents) |
 
-## Tables (28)
+Migration 0014 (`…20261216000100_care_directory.sql`) : annuaire de soins (voir plus bas).
+
+## Tables (31)
 
 **Foyer** : `profiles`, `households`, `household_members`, `household_invitations`, `audit_logs`.
 **Suivi** : `babies`, `baby_events`, `growth_records`, `breast_milk_stocks`, `breast_milk_movements`.
 **Santé et calendrier** : `medical_records`, `medical_documents`, `appointments`, `reminders`.
 **Catalogue** : `brands`, `retailers`, `product_categories`, `products`, `product_attributes`, `product_offers`, `promotions`, `favorites`.
 **Logistique et famille** : `inventories`, `inventory_movements`, `expenses`, `budgets`, `shopping_list_items`, `family_tasks`.
+**Annuaire de soins (données publiques)** : `communes`, `care_places`, `care_sources`.
 
 Vues (`security_invoker`, donc soumises à RLS) : `offer_prices`, `inventory_levels`, `breast_milk_stock_levels`.
 
@@ -65,7 +68,7 @@ Vues (`security_invoker`, donc soumises à RLS) : `offer_prices`, `inventory_lev
 npm run test:db
 ```
 
-Crée un conteneur Docker `baby360-db-test` (image Postgres de Supabase), applique les migrations, lance `supabase/tests/rls_test.sql` (99 vérifications, dans une transaction annulée). Avant les migrations, `supabase/tests/auth_compat.sql` ajoute à l'image de test les colonnes que Supabase Auth crée en vrai (`banned_until`, `email_confirmed_at`), puis supprime le conteneur. Aucune base existante n'est touchée.
+Crée un conteneur Docker `baby360-db-test` (image Postgres de Supabase), applique les migrations, lance `supabase/tests/rls_test.sql` (111 vérifications, dans une transaction annulée). Avant les migrations, `supabase/tests/auth_compat.sql` ajoute à l'image de test les colonnes que Supabase Auth crée en vrai (`banned_until`, `email_confirmed_at`), puis supprime le conteneur. Aucune base existante n'est touchée.
 
 Limite : l'image seule ne contient pas les tables de Supabase Storage ; les politiques de stockage ne sont donc testées que sur un vrai projet Supabase (local ou en ligne).
 
@@ -76,6 +79,26 @@ Limite : l'image seule ne contient pas les tables de Supabase Storage ; les poli
 ## Pile locale
 
 `npm run supabase:start` démarre `supabase/local/docker-compose.yml` (projet Docker `baby360-local`) : PostgreSQL Supabase, GoTrue, PostgREST, Realtime, Storage (fichiers sur le disque du conteneur) et Kong, liés à 127.0.0.1 seulement (API 54421, base 54422). Les jetons du conteneur Storage sont signés au démarrage et passés en variables d'environnement, jamais écrits sur disque. Le secret JWT est la valeur publique de développement du CLI Supabase : cette pile ne doit jamais être exposée ni utilisée en production. `-NoSeed` saute le jeu de démonstration. Les migrations appliquées sont notées dans `local_meta.applied_migrations` : relancer `start` n'applique que les nouvelles.
+
+## Annuaire de soins (pédiatres, PMI, urgences)
+
+Données **publiques** de l'État, sous Licence Ouverte 2.0, chargées par `npm run data:soins` (`scripts/import-care-data.mjs`) :
+
+| Source | Fichier | Ce qui est gardé |
+| --- | --- | --- |
+| FINESS, ministère de la Santé (data.gouv.fr) | établissements géolocalisés `etalab-cs1100507` (48 Mo) | centres de PMI (catégorie 223) ; adresses, téléphones et coordonnées de tous les lieux FINESS (Lambert 93 et UTM d'outre-mer, convertis en WGS84 par `proj4`) |
+| FINESS (data.gouv.fr) | flux ARHGOS `amm-arhgos-*.xml.gz` (1,6 Mo) | « Structure des urgences » actives, mention « Pédiatrique » (urgences pédiatriques) ou « Adulte et pédiatrique » (régime issu de la réforme de 2023) |
+| FINESS (data.gouv.fr) | autorisations `etalab-cs1100503` (2,3 Mo) | SUP et SU de l'ancien régime, dont les dates de fin ne sont plus tenues à jour |
+| Annuaire Santé RPPS, Agence du Numérique en Santé (data.gouv.fr) | `ps-libreacces-personne-activite.txt` (836 Mo, lu en continu, jamais stocké entier) | médecins, savoir-faire « Pédiatrie », exercice libéral, adresse en France |
+| geo.api.gouv.fr | communes et arrondissements municipaux | nom, codes postaux, centre, population |
+
+Les adresses des cabinets de pédiatrie sont géocodées par lots par le géocodeur de l'IGN (`data.geopf.fr`, résultat gardé si le score ≥ 0,5) ; sinon le cabinet est placé au centre de sa commune (`geo_precision = 'commune'`, signalé à l'écran). Aucune donnée d'utilisateur n'est envoyée. Fichiers téléchargés et géocodage gardés dans `.data-cache/` (ignoré par Git) : relancer l'import ne retélécharge rien ; `-- --refresh` force la mise à jour, `-- --no-load` produit seulement les CSV.
+
+Résultat au 11/12/2026 : 3 298 pédiatres (267 au centre de leur commune), 971 PMI, 87 urgences pédiatriques, 573 urgences adultes et enfants, 35 014 communes et arrondissements.
+
+L'import écrit `supabase/deploy/care-data/*.csv` puis remplace, dans une transaction, le contenu des trois tables de la pile locale (aucune autre table touchée). Sur un projet Supabase en ligne, charger ces CSV avec l'éditeur de tables ou `psql \copy` (voir DEPLOIEMENT.md).
+
+Recherche : `search_communes(texte)` (code postal ou début de nom normalisé, l'arrondissement avant la ville entière) et `search_care_places(lat, lon, rayon, types)`. Le rayon est limité à 5, 10, 15, 20 ou 30 km ; pré-filtre par cadre puis distance de haversine (à vol d'oiseau), sans PostGIS : environ 4 ms pour 30 km autour de Paris. Lecture pour tout compte connecté, rien pour `anon`, aucune écriture possible depuis l'application.
 
 ## Données de démonstration
 

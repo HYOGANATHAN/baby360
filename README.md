@@ -23,7 +23,8 @@ Application web gratuite, en français, qui réunit le suivi quotidien de bébé
 | Stock de lait maternel (réfrigérateur, congélateur, repères de conservation indicatifs) | |
 | Export JSON des données, suppression du compte, politique de confidentialité | |
 | Calendrier partagé, rappels dans l'application ; invitation du second parent par lien, retrait ; tâches partagées | |
-| Schéma complet (28 tables) avec RLS testée, jeu de démonstration local | |
+| Trouver un soin : pédiatres, PMI, urgences pédiatriques, à 5–30 km (données FINESS et Annuaire Santé, `npm run data:soins`) | Horaires des urgences (non publiés en données ouvertes) |
+| Schéma complet (31 tables) avec RLS testée, jeu de démonstration local | |
 
 La maquette HTML de l'application complète est dans [docs/maquette/baby360-maquette.html](docs/maquette/baby360-maquette.html) (s'ouvre directement dans un navigateur).
 
@@ -44,6 +45,7 @@ npm install
 Au choix :
 
 - **En local (gratuit, recommandé pour essayer)** : avec Docker Desktop lancé, `npm run supabase:start`. Le script démarre une pile Supabase minimale (base, Auth, API, Realtime) dans le projet Docker `baby360-local`, sur les ports 54421 (API) et 54422 (base), applique les migrations et le jeu de démonstration. `node scripts/local-keys.mjs` affiche les deux variables à mettre dans `.env.local`. Arrêt : `npm run supabase:stop`.
+- **Annuaire de soins** (page Santé › Trouver un soin) : `npm run data:soins` télécharge les fichiers publics FINESS, Annuaire Santé et communes (environ 900 Mo lus, 60 Mo gardés dans `.data-cache/`), géocode les cabinets de pédiatrie avec l'IGN et charge la pile locale. Quelques minutes la première fois ; relancer ne retélécharge rien (`-- --refresh` pour mettre à jour).
 - **En ligne** : créez un projet sur l'offre gratuite de [Supabase](https://supabase.com), puis appliquez les migrations (`npx supabase link` puis `npx supabase db push`, ou collez les fichiers dans l'éditeur SQL, dans l'ordre).
 
 Dans Supabase › Authentication › URL Configuration, ajoutez `http://localhost:3000/auth/confirm` aux URL de redirection.
@@ -72,7 +74,7 @@ Pour donner le rôle administrateur à un compte (catalogue), dans l'éditeur SQ
 | --- | --- | --- |
 | `npm test` | Tests unitaires (Vitest) : redirections, validation, navigation, fuseau de Paris, âge, saisie, statistiques | aucun |
 | `npm run test:db` | Applique les migrations dans un PostgreSQL Supabase jetable et lance 68 tests de sécurité (RLS, isolation des foyers, invitations, stocks, effacement du compte, limites de débit…) | Docker |
-| `npm run test:e2e` | Compile l'application pour la pile locale puis lance les parcours navigateur (Playwright, ordinateur et mobile) : authentification, profil bébé, saisie, modification, suppression, chronomètre, statistiques, croissance, temps réel entre deux sessions, isolation des foyers, comparateurs, promotions, favoris, administration du catalogue, stocks, liste de courses, budget, santé, envoi et ouverture de documents, calendrier, invitation entre deux navigateurs, tâches, lait maternel, photo, export, suppression du compte, en-têtes de sécurité, audit d'accessibilité axe-core (WCAG 2.1 AA) sur 21 pages | `npm run supabase:start`, Microsoft Edge |
+| `npm run test:e2e` | Compile l'application pour la pile locale puis lance les parcours navigateur (Playwright, ordinateur et mobile) : authentification, profil bébé, saisie, modification, suppression, chronomètre, statistiques, croissance, temps réel entre deux sessions, isolation des foyers, comparateurs, promotions, favoris, administration du catalogue, stocks, liste de courses, budget, santé, envoi et ouverture de documents, calendrier, invitation entre deux navigateurs, tâches, lait maternel, photo, export, suppression du compte, en-têtes de sécurité, audit d'accessibilité axe-core (WCAG 2.1 AA) sur 22 pages | `npm run supabase:start`, Microsoft Edge |
 | `npm run lint` / `npm run typecheck` | ESLint, TypeScript | aucun |
 
 Les comptes créés par les tests sont fictifs (domaine `exemple.test`) et restent dans la pile locale. `npm run types:gen` régénère `types/database.ts` depuis la base locale.

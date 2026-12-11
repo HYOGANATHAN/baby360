@@ -56,6 +56,14 @@ export default function PrivacyPage() {
         </li>
       </ul>
 
+      <h2>Recherche d&apos;un soin et position</h2>
+      <p>
+        La page « Trouver un soin » interroge un annuaire public (FINESS, Annuaire Santé) copié dans notre base : votre recherche
+        n&apos;est envoyée à aucun tiers et n&apos;est pas enregistrée dans votre dossier. Le bouton « Autour de moi » demande votre
+        position au navigateur seulement quand vous cliquez ; elle est arrondie à environ 1 km et n&apos;est pas conservée. Le lien
+        « Voir sur la carte » ouvre OpenStreetMap avec l&apos;adresse du lieu de soins, pas la vôtre.
+      </p>
+
       <h2>Cookies et stockage local</h2>
       <ul>
         <li>Cookies de session, nécessaires à la connexion.</li>

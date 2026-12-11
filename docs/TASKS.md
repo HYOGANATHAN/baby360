@@ -84,13 +84,17 @@ Reportés en phase 6 : photo du bébé (bucket `baby-photos` prêt), écran du s
 - [x] Photo du bébé (bucket privé `baby-photos`, type vérifié, lien signé de 5 min) ; stock de lait maternel (ajout, utilisation partielle, congélation, rejet, repères de conservation)
 - [x] En-têtes de sécurité (CSP, HSTS, anti-iframe, permissions) ; limitation de débit en base (invitations, documents, photos, export, suppression)
 - [x] Purge du journal d'audit (13 mois), fonction réservée au serveur
-- [x] Audit d'accessibilité axe-core (WCAG 2.1 A/AA) sur 21 pages, ordinateur et mobile : contrastes corrigés, zone défilante accessible au clavier, libellés des rendez-vous
+- [x] Audit d'accessibilité axe-core (WCAG 2.1 A/AA) sur 22 pages, ordinateur et mobile : contrastes corrigés, zone défilante accessible au clavier, libellés des rendez-vous
 - [x] Mesures de performance locales (sans bridage réseau) : premier affichage < 0,2 s, aucun décalage de mise en page, ~300 Ko de JavaScript par page (430 Ko sur Statistiques)
 - [x] Déploiement préparé : [DEPLOIEMENT.md](DEPLOIEMENT.md) — **non réalisé** (comptes et projets à créer par une personne habilitée)
 
 - [x] Console d'administration : comptes (nouveau mot de passe, blocage, rôle administrateur, suppression) et toutes les tables (parcours, recherche, modification, suppression), journalisée, sans clé secrète
 
+- [x] Trouver un soin : pédiatres libéraux (RPPS), centres de PMI et urgences pédiatriques ou générales (FINESS), recherche par ville, code postal ou position, rayon 5 / 10 / 15 / 20 / 30 km, import rejouable des données publiques (`npm run data:soins`)
+
 ### Après le MVP
+
+- [ ] Annuaire de soins : mise à jour planifiée des données (RPPS hebdomadaire), horaires et disponibilité des urgences (non publiés en données ouvertes)
 
 - [ ] Déployer (voir les bloquants de DEPLOIEMENT.md : HDS, mentions légales, envois de 10 Mo sur Vercel)
 - [ ] Envoi d'e-mails (invitation, rappels), notifications

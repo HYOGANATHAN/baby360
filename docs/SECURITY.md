@@ -62,10 +62,17 @@ Les informations de santé d'un enfant sont des données sensibles au sens du RG
 - Les fichiers (documents, photos) d'une ligne ou d'un foyer supprimés sont effacés du stockage (politique Storage réservée aux administrateurs : lecture et suppression, jamais d'envoi).
 - Testé : 31 vérifications SQL (`npm run test:db`) et 3 parcours navigateur par format d'écran.
 
+## Annuaire de soins
+
+- Données publiques (FINESS, Annuaire Santé, communes), sans lien avec les comptes. Lecture réservée aux comptes connectés, écriture réservée à l'import (`postgres`).
+- La recherche se fait dans la base : aucune requête vers un service tiers depuis l'application. Le lien « Voir sur la carte » ouvre OpenStreetMap dans un nouvel onglet (`noopener noreferrer`) avec les coordonnées du lieu, jamais celles de l'utilisateur.
+- « Autour de moi » : la position du navigateur n'est demandée qu'au clic, arrondie à 0,01° (environ 1 km) avant d'être mise dans l'adresse de la page, et n'est jamais enregistrée en base.
+- Le géocodage des cabinets (IGN) n'a lieu qu'à l'import et n'envoie que les adresses professionnelles publiques du RPPS.
+
 ## En-têtes et limites (phase 6)
 
-- CSP : `default-src 'self'`, seule origine tierce le projet Supabase (API, temps réel, images signées), `frame-ancestors 'none'`, `object-src 'none'`, `form-action 'self'`. Les scripts en ligne de Next.js sont permis par `'unsafe-inline'` : une CSP à nonce rendrait toutes les pages dynamiques. Aucune violation relevée sur les 21 pages auditées.
-- HSTS (production), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` (caméra, micro, géolocalisation, paiement coupés), en-tête `X-Powered-By` retiré.
+- CSP : `default-src 'self'`, seule origine tierce le projet Supabase (API, temps réel, images signées), `frame-ancestors 'none'`, `object-src 'none'`, `form-action 'self'`. Les scripts en ligne de Next.js sont permis par `'unsafe-inline'` : une CSP à nonce rendrait toutes les pages dynamiques. Aucune violation relevée sur les 22 pages auditées.
+- HSTS (production), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` (caméra, micro, paiement coupés ; géolocalisation permise au site seul, pour « Autour de moi »), en-tête `X-Powered-By` retiré.
 - Limitation de débit par utilisateur, comptée en base (commune à toutes les instances) : invitations 10/h, documents 30/h, photos 20/h, export 5/h, suppression 5/h.
 
 ## Reste à faire

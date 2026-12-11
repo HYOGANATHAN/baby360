@@ -7,12 +7,13 @@
 ## 1. Projet Supabase
 
 1. Créer un projet (région UE recommandée, par exemple Francfort ou Paris si disponible). Noter l'URL du projet et la clé publiable (`anon` / `publishable`). **La clé `service_role` n'est jamais utilisée par l'application** : ne la mettez dans aucune variable du site.
-2. Appliquer les migrations de `supabase/migrations/` dans l'ordre (12 fichiers, `0001` à `0012`), avec le CLI Supabase (`supabase link` puis `supabase db push`) ou dans l'éditeur SQL, fichier par fichier.
-3. **Ne pas** exécuter `supabase/seed.sql` en production. Il ne crée rien si la base contient un compte réel, mais il est inutile hors démonstration.
-4. Authentification → URL : renseigner l'URL du site (`Site URL`), et ajouter `https://<votre-domaine>/auth/confirm` aux URL de redirection autorisées.
-5. Authentification → e-mails : la confirmation d'adresse est conseillée. L'expéditeur par défaut de Supabase est limité en volume : configurer un SMTP pour un usage réel.
-6. Storage : les buckets privés `medical-documents` et `baby-photos`, ainsi que leurs politiques, sont créés par les migrations 0007 et 0010. **À vérifier sur le vrai projet** (voir section 3).
-7. Journal d'audit : planifier la purge (13 mois) avec `select public.purge_audit_logs();`, réservée à `service_role`, par exemple avec l'extension `pg_cron` si elle est activée :
+2. Appliquer les migrations de `supabase/migrations/` dans l'ordre (14 fichiers), avec le CLI Supabase (`supabase link` puis `supabase db push`) ou dans l'éditeur SQL, fichier par fichier.
+3. Annuaire de soins : lancer `npm run data:soins -- --no-load` en local, puis charger dans l'ordre `communes.csv`, `care_places.csv` et `care_sources.csv` de `supabase/deploy/care-data/` (éditeur de tables « Import data from CSV », ou `psql` avec `\copy`). À refaire à chaque mise à jour des sources (RPPS : chaque semaine ; FINESS : quelques fois par an). Sans ces données, la page « Trouver un soin » l'indique.
+4. **Ne pas** exécuter `supabase/seed.sql` en production. Il ne crée rien si la base contient un compte réel, mais il est inutile hors démonstration.
+5. Authentification → URL : renseigner l'URL du site (`Site URL`), et ajouter `https://<votre-domaine>/auth/confirm` aux URL de redirection autorisées.
+6. Authentification → e-mails : la confirmation d'adresse est conseillée. L'expéditeur par défaut de Supabase est limité en volume : configurer un SMTP pour un usage réel.
+7. Storage : les buckets privés `medical-documents` et `baby-photos`, ainsi que leurs politiques, sont créés par les migrations 0007 et 0010. **À vérifier sur le vrai projet** (voir section 3).
+8. Journal d'audit : planifier la purge (13 mois) avec `select public.purge_audit_logs();`, réservée à `service_role`, par exemple avec l'extension `pg_cron` si elle est activée :
    `select cron.schedule('purge-audit', '0 3 * * 0', 'select public.purge_audit_logs()');`
 
 ## 2. Site (Vercel ou équivalent)

@@ -53,6 +53,7 @@ const APP_PAGES = [
   "/bebe",
   "/sante",
   "/sante/documents",
+  "/sante/trouver?q=Lyon&rayon=5",
   "/calendrier",
   "/famille",
   "/comparateur",
