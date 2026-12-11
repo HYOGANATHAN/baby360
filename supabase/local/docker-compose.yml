@@ -44,6 +44,9 @@ services:
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
       GOTRUE_MAILER_AUTOCONFIRM: "true"
       GOTRUE_RATE_LIMIT_EMAIL_SENT: 1000
+      # Essai sans compte (connexion anonyme) ; limite par IP relevée pour les tests
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "true"
+      GOTRUE_RATE_LIMIT_ANONYMOUS_USERS: 1000
 
   rest:
     image: public.ecr.aws/supabase/postgrest:v16.6

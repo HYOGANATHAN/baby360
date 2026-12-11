@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { getAppContext } from "@/lib/auth/dal";
 import { DeleteAccountForm } from "./account-forms";
 import { HouseholdForm, ProfileForm } from "./settings-forms";
+import { TrialAccountForm } from "./trial-account-form";
 
 export const metadata: Metadata = { title: "Paramètres" };
 
@@ -22,10 +23,24 @@ export default async function SettingsPage() {
         )}
       </PageHeader>
       <div className="grid gap-4 lg:grid-cols-2">
+        {user.isAnonymous && (
+          <Card id="creer-mon-compte" className="scroll-mt-24 ring-2 ring-sage-strong lg:col-span-2">
+            <CardHeader>
+              <CardTitle>Créer mon compte</CardTitle>
+              <CardDescription>
+                Vous êtes en essai sans compte. Ajoutez une adresse e-mail et un mot de passe : vous retrouverez vos saisies sur tous vos
+                appareils, et vous pourrez inviter vos proches et ajouter des documents.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <TrialAccountForm />
+            </CardContent>
+          </Card>
+        )}
         <Card>
           <CardHeader>
             <CardTitle>Mon profil</CardTitle>
-            <CardDescription>{user.email}</CardDescription>
+            <CardDescription>{user.email ?? "Essai sans compte"}</CardDescription>
           </CardHeader>
           <CardContent>
             <ProfileForm displayName={profile.display_name} />

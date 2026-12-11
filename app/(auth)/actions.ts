@@ -4,6 +4,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { HOME_ROUTE, LOGIN_ROUTE, safeRedirectPath } from "@/lib/auth/routes";
 import { getSiteUrl } from "@/lib/supabase/env";
+import { revalidatePath } from "next/cache";
+import { getSessionUser } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import {
   type FormState,
@@ -12,6 +14,7 @@ import {
   signInSchema,
   signUpSchema,
   toFieldErrors,
+  trialAccountSchema,
 } from "@/lib/validation/auth";
 
 async function siteUrl() {
@@ -71,6 +74,62 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
     };
   }
   redirect(safeRedirectPath(formData.get("next")));
+}
+
+/** Essai sans compte : session anonyme Supabase, foyer créé comme pour une inscription. */
+export async function startTrial() {
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInAnonymously({ options: { data: { display_name: "Invité" } } });
+  if (error) redirect(`${LOGIN_ROUTE}?essai=indisponible`);
+  redirect(`${HOME_ROUTE}?essai=1`);
+}
+
+/**
+ * Transforme l'essai en vrai compte : même identifiant, donc toutes les données
+ * sont gardées. L'adresse est confirmée par e-mail si le projet l'exige ; le
+ * mot de passe se choisit alors après le lien.
+ */
+export async function createAccountFromTrial(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await getSessionUser();
+  if (!user?.isAnonymous) return { status: "error", message: "Votre compte est déjà créé." };
+  const parsed = trialAccountSchema.safeParse(Object.fromEntries(formData));
+  const values = { email: String(formData.get("email") ?? ""), displayName: String(formData.get("displayName") ?? "") };
+  if (!parsed.success) return { status: "error", fieldErrors: toFieldErrors(parsed.error), values };
+
+  const supabase = await createClient();
+  await supabase.from("profiles").update({ display_name: parsed.data.displayName }).eq("id", user.id);
+  const { data, error } = await supabase.auth.updateUser(
+    { email: parsed.data.email },
+    { emailRedirectTo: `${await siteUrl()}/auth/confirm?next=${encodeURIComponent("/reinitialiser-mot-de-passe")}` },
+  );
+  if (error) {
+    const message =
+      error.code === "email_exists" || error.code === "user_already_exists"
+        ? "Un compte existe déjà avec cette adresse : connectez-vous plutôt (les saisies de l'essai ne seront pas reprises)."
+        : error.code === "over_email_send_rate_limit"
+          ? "Trop de demandes : réessayez dans quelques minutes."
+          : "Le compte n'a pas pu être créé. Réessayez.";
+    return { status: "error", message, values };
+  }
+  revalidatePath("/", "layout");
+  // Confirmation d'adresse exigée : l'e-mail est en attente, le mot de passe viendra après le lien.
+  if (data.user?.email?.toLowerCase() !== parsed.data.email) {
+    return {
+      status: "success",
+      message: "Ouvrez le lien reçu par e-mail pour confirmer votre adresse : vous choisirez ensuite votre mot de passe. Vos saisies sont gardées.",
+    };
+  }
+  const pw = await supabase.auth.updateUser({ password: parsed.data.password });
+  if (pw.error) {
+    return {
+      status: "error",
+      message: pw.error.code === "weak_password" ? "Mot de passe trop faible." : "Adresse enregistrée, mais le mot de passe n'a pas pu l'être. Réessayez.",
+      values,
+    };
+  }
+  await supabase.auth.refreshSession(); // nouveau jeton : is_anonymous = false
+  revalidatePath("/", "layout");
+  redirect(`${HOME_ROUTE}?compte=cree`);
 }
 
 export async function requestPasswordReset(_prev: FormState, formData: FormData): Promise<FormState> {

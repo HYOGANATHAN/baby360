@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { CURRENT_BABY_COOKIE, getAppContext, getBabies } from "@/lib/auth/dal";
+import { TRIAL_LOCKED } from "@/lib/auth/trial";
 import { MAX_PHOTO_BYTES } from "@/lib/health";
 import { RATE_LIMIT_MESSAGE, consumeRateLimit } from "@/lib/rate-limit";
 import { checkUpload, removeFromStorage, uploadToHousehold } from "@/lib/storage";
@@ -78,7 +79,8 @@ export async function addGrowthRecord(_prev: FormState, formData: FormData): Pro
 
 /** Photo du bébé : fichier privé du foyer (bucket baby-photos), type vérifié sur le contenu. */
 export async function uploadBabyPhoto(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { household } = await getAppContext();
+  const { household, user } = await getAppContext();
+  if (user.isAnonymous) return { status: "error", message: TRIAL_LOCKED.upload };
   const babyId = z.uuid().safeParse(formData.get("baby_id"));
   if (!babyId.success) return { status: "error", message: "Bébé introuvable." };
   const baby = (await getBabies()).find((b) => b.id === babyId.data);

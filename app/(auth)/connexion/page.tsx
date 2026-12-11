@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { OrSeparator, TrialButton } from "@/components/auth/trial-button";
 import { safeRedirectPath } from "@/lib/auth/routes";
 import { SignInForm } from "./sign-in-form";
 
@@ -55,6 +56,8 @@ async function SignInWithParams({ searchParams }: Pick<PageProps<"/connexion">, 
         </p>
       )}
       <SignInForm next={safeRedirectPath(params.next)} />
+      <OrSeparator />
+      <TrialButton unavailable={params.essai === "indisponible"} />
     </>
   );
 }

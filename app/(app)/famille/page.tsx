@@ -11,6 +11,7 @@ import {
 import { RealtimeRefresh } from "@/components/tracking/realtime-refresh";
 import { HouseholdForm } from "@/app/(app)/parametres/settings-forms";
 import { getAccess, getAppContext } from "@/lib/auth/dal";
+import { TRIAL_LOCKED } from "@/lib/auth/trial";
 import { AREAS, AREA_KEYS, MAX_HOUSEHOLD_MEMBERS, RELATION_KEYS, isRelation, memberAreas, relationLabel } from "@/lib/household/roles";
 import { dueLabel, sortTasks } from "@/lib/calendar";
 import { getPendingInvitations, getTasks } from "@/lib/household/family-queries";
@@ -140,7 +141,7 @@ export default async function FamilyPage({ searchParams }: PageProps<"/famille">
                 )}
                 <InviteForm
                   isOwner={isOwner}
-                  blockedReason={canInvite ? null : `Le foyer est complet : ${MAX_HOUSEHOLD_MEMBERS} membres au maximum, invitations en attente comprises.`}
+                  blockedReason={user.isAnonymous ? TRIAL_LOCKED.invitation : canInvite ? null : `Le foyer est complet : ${MAX_HOUSEHOLD_MEMBERS} membres au maximum, invitations en attente comprises.`}
                 />
               </>
             ) : (

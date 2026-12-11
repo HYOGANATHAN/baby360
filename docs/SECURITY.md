@@ -51,6 +51,13 @@ Les informations de santé d'un enfant sont des données sensibles au sens du RG
 - **Conservation** : journal d'audit 13 mois (`purge_audit_logs`, réservée à `service_role`, à planifier), compteurs anti-abus 24 h, invitations 7 jours.
 - Pages publiques `/confidentialite` et `/mentions-legales` : elles décrivent le fonctionnement réel, ne revendiquent aucune conformité et signalent les champs à compléter.
 
+## Essai sans compte
+
+- Connexion anonyme de Supabase Auth : même RLS qu'un compte normal (un foyer à soi, invisible des autres).
+- Limites tenues par la base, pas seulement par l'interface : aucune invitation (déclencheur, 42501), aucun envoi ni remplacement de fichier (politiques restrictives sur `storage.objects`).
+- « Créer mon compte » ajoute e-mail et mot de passe au même identifiant : les saisies sont gardées. Adresse déjà utilisée : refus, sans fusion.
+- Essais sans activité depuis 30 jours effacés par `purge_anonymous_users` (service_role, à planifier). Risque d'abus (création en masse) : limite par IP de Supabase et CAPTCHA conseillé.
+
 ## Console d'administration
 
 - Rubriques « Utilisateurs » et « Données » de `/admin`, réservées aux comptes `is_admin` (404 pour les autres, refus 42501 en base).

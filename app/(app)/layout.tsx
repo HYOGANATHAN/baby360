@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { LogOutIcon, ShieldCheckIcon } from "lucide-react";
 import { signOut } from "@/app/(auth)/actions";
+import { TrialBanner } from "@/components/auth/trial-banner";
 import { Logo } from "@/components/brand/logo";
 import { BottomNav, SideNav } from "@/components/layout/app-nav";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           </div>
           <SignOutButton />
         </header>
-        <main className="mx-auto w-full max-w-6xl px-4 pt-6 pb-32 lg:px-8 lg:pb-10">{children}</main>
+        <main className="mx-auto w-full max-w-6xl px-4 pt-6 pb-32 lg:px-8 lg:pb-10">
+          <Suspense>
+            <TrialBanner />
+          </Suspense>
+          {children}
+        </main>
       </div>
 
       <Suspense>

@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getAccess, getAppContext } from "@/lib/auth/dal";
+import { getAccess, getAppContext, getSessionUser } from "@/lib/auth/dal";
+import { TRIAL_LOCKED } from "@/lib/auth/trial";
 import { RATE_LIMIT_MESSAGE, consumeRateLimit } from "@/lib/rate-limit";
 import { requestOrigin } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
@@ -41,6 +42,7 @@ export async function createInvitation(_prev: InvitationState, formData: FormDat
   const { canManage } = await getAccess();
   const values = formValues(formData);
   if (!canManage) return { status: "error", message: "Seul un membre qui gère le foyer peut inviter.", values };
+  if ((await getSessionUser())?.isAnonymous) return { status: "error", message: TRIAL_LOCKED.invitation, values };
   const parsed = invitationSchema.safeParse(memberInput(formData));
   if (!parsed.success) return { status: "error", fieldErrors: toFieldErrors(parsed.error), values };
   if (!(await consumeRateLimit("invitation"))) return { status: "error", message: RATE_LIMIT_MESSAGE, values };

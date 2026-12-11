@@ -98,7 +98,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
     searchParams,
   ]);
   const notice =
-    params.motdepasse === "modifie" ? "Votre mot de passe a été modifié." : params.bebe === "ajoute" ? "Profil bébé créé : le suivi peut commencer." : null;
+    params.compte === "cree"
+      ? "Votre compte est créé : toutes les saisies de l'essai sont gardées."
+      : params.motdepasse === "modifie" ? "Votre mot de passe a été modifié." : params.bebe === "ajoute" ? "Profil bébé créé : le suivi peut commencer." : null;
   const canTrack = areas.has("suivi");
   const canPlan = areas.has("calendrier");
 

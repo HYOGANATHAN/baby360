@@ -599,6 +599,41 @@ select tests.expect_error('anonyme : annuaire de soins refusé', 'select * from 
 select tests.expect_error('anonyme : recherche de soins refusée', 'select * from public.search_care_places(45, 5, 5, null)', array['42501']);
 select tests.expect_error('anonyme : favoris de soins refusés', 'select * from public.household_care_favorites', array['42501']);
 
+-- -----------------------------------------------------------------------------
+-- Essai sans compte (connexion anonyme Supabase) : foyer propre, ni invitation
+-- ni fichier, purge des essais inactifs réservée à service_role.
+-- -----------------------------------------------------------------------------
+reset role;
+insert into auth.users (id, email, raw_user_meta_data, aud, role, is_anonymous, created_at, last_sign_in_at) values
+  ('eeeeeeee-0000-4000-8000-000000000005', null, '{"display_name":"Invité"}', 'authenticated', 'authenticated', true, now(), now()),
+  ('eeeeeeee-0000-4000-8000-000000000006', null, '{}', 'authenticated', 'authenticated', true, now() - interval '40 days', now() - interval '40 days');
+select tests.expect('essai sans compte : profil « Invité », foyer et rôle propriétaire créés',
+  (select display_name = 'Invité' from public.profiles where id = 'eeeeeeee-0000-4000-8000-000000000005')
+  and exists (select 1 from public.household_members where user_id = 'eeeeeeee-0000-4000-8000-000000000005' and role = 'owner'));
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'eeeeeeee-0000-4000-8000-000000000005', true),
+       set_config('request.jwt.claims', json_build_object('sub', 'eeeeeeee-0000-4000-8000-000000000005', 'role', 'authenticated', 'is_anonymous', true)::text, true);
+select tests.expect('essai sans compte : reconnu par la base', public.is_anonymous_user());
+select tests.expect('essai sans compte : ne voit que son foyer',
+  (select count(*) from public.households) = 1 and (select count(*) from public.babies) = 0);
+select tests.expect_error('essai sans compte : invitation refusée',
+  $q$select public.create_household_invitation('proche@exemple.test', 'grand_mere', null, null, 'Mamie')$q$, array['42501']);
+-- (envoi de fichier : vérifié par le parcours e2e, la base de test n'a pas de schéma storage)
+select tests.expect_error('purge des essais : refusée à un utilisateur', 'select public.purge_anonymous_users(30)', array['42501']);
+select tests.login('cccccccc-0000-4000-8000-000000000003');
+select tests.expect('compte normal : pas considéré comme un essai', not public.is_anonymous_user());
+
+reset role;
+create temp table purge_check as
+  select (select count(*) from auth.users where not is_anonymous) as regular_before, public.purge_anonymous_users(30) as purged;
+select tests.expect('purge des essais : seul l''essai inactif depuis 40 jours est effacé',
+  (select purged from purge_check) = 1
+  and not exists (select 1 from auth.users where id = 'eeeeeeee-0000-4000-8000-000000000006')
+  and not exists (select 1 from public.household_members where user_id = 'eeeeeeee-0000-4000-8000-000000000006')
+  and exists (select 1 from auth.users where id = 'eeeeeeee-0000-4000-8000-000000000005')
+  and (select count(*) from auth.users where not is_anonymous) = (select regular_before from purge_check));
+
 reset role;
 \echo 'TOUS LES TESTS DE SÉCURITÉ SONT PASSÉS'
 rollback;

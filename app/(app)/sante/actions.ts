@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAppContext, getBabies } from "@/lib/auth/dal";
+import { TRIAL_LOCKED } from "@/lib/auth/trial";
 import { MAX_DOCUMENT_BYTES } from "@/lib/health";
 import { RATE_LIMIT_MESSAGE, consumeRateLimit } from "@/lib/rate-limit";
 import { checkUpload, removeFromStorage, uploadToHousehold } from "@/lib/storage";
@@ -47,7 +48,8 @@ export async function deleteMedicalRecord(id: string): Promise<{ ok: boolean }> 
 }
 
 export async function uploadDocument(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { household } = await getAppContext();
+  const { household, user } = await getAppContext();
+  if (user.isAnonymous) return { status: "error", message: TRIAL_LOCKED.upload };
   const values = formValues(formData);
   const parsed = documentSchema.safeParse(values);
   const file = await checkUpload(formData.get("file"), MAX_DOCUMENT_BYTES, ["application/pdf", "image/jpeg", "image/png", "image/webp"]);

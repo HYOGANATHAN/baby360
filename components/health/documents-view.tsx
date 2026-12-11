@@ -4,6 +4,7 @@ import { DeleteDocumentButton, UploadDocumentButton } from "@/components/health/
 import { HealthNotice } from "@/components/health/health-notice";
 import { HEALTH_TABS, SectionTabs } from "@/components/layout/section-tabs";
 import { getAppContext, getBabies, requireArea } from "@/lib/auth/dal";
+import { TRIAL_LOCKED } from "@/lib/auth/trial";
 import { DOC_SECTIONS, DOC_TYPES, type DocSection, type DocType, expiryInfo, formatBytes, isDocType } from "@/lib/health";
 import { getDocuments } from "@/lib/household/family-queries";
 import { formatDate, parisDayKey } from "@/lib/time";
@@ -14,7 +15,7 @@ export async function DocumentsView({ section, typeParam }: { section: DocSectio
   await requireArea("sante");
   const config = DOC_SECTIONS[section];
   const types: readonly DocType[] = config.types;
-  const [{ household }, babies] = await Promise.all([getAppContext(), getBabies()]);
+  const [{ household, user }, babies] = await Promise.all([getAppContext(), getBabies()]);
   const today = parisDayKey(new Date());
   const all = (await getDocuments(household.id)).filter((d) => (types as readonly string[]).includes(d.doc_type));
   const type = isDocType(typeParam) && types.includes(typeParam) ? typeParam : null;
@@ -29,7 +30,11 @@ export async function DocumentsView({ section, typeParam }: { section: DocSectio
           <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Santé et documents</h1>
           <p className="text-sm text-muted-foreground">{config.intro} Rangés dans l&apos;espace privé du foyer.</p>
         </div>
-        <UploadDocumentButton babies={babies.map((b) => ({ id: b.id, first_name: b.first_name }))} section={section} />
+        {user.isAnonymous ? (
+          <p className="max-w-sm text-sm text-muted-foreground">{TRIAL_LOCKED.upload}</p>
+        ) : (
+          <UploadDocumentButton babies={babies.map((b) => ({ id: b.id, first_name: b.first_name }))} section={section} />
+        )}
       </div>
       <SectionTabs label="Santé" current={config.href} tabs={HEALTH_TABS} />
       <HealthNotice />

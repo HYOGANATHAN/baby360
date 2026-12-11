@@ -29,6 +29,13 @@ export const signUpSchema = z.object({
   demoAccepted: z.literal("on", { error: "Merci de confirmer que vous n'utiliserez que des données fictives." }),
 });
 
+/** Essai sans compte → vrai compte (mêmes règles que l'inscription). */
+export const trialAccountSchema = z.object({
+  displayName: z.string({ error: "Prénom requis." }).trim().min(1, { error: "Prénom requis." }).max(60, { error: "60 caractères maximum." }),
+  email,
+  password: passwordRule,
+});
+
 export const resetRequestSchema = z.object({ email });
 
 export const newPasswordSchema = z

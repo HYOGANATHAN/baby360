@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getBabies, requireArea } from "@/lib/auth/dal";
+import { getBabies, getSessionUser, requireArea } from "@/lib/auth/dal";
+import { TRIAL_LOCKED } from "@/lib/auth/trial";
 import { formatAge } from "@/lib/baby/age";
 import { formatDate, parisDayKey } from "@/lib/time";
 import { BabyAvatar } from "@/components/baby/baby-avatar";
@@ -12,7 +13,8 @@ export const metadata: Metadata = { title: "Profil bébé" };
 
 export default async function BabyPage() {
   await requireArea("suivi");
-  const babies = await getBabies();
+  const [babies, user] = await Promise.all([getBabies(), getSessionUser()]);
+  const isTrial = user?.isAnonymous === true;
   const todayKey = parisDayKey(new Date());
 
   if (babies.length === 0) {
@@ -44,7 +46,11 @@ export default async function BabyPage() {
               </div>
             </CardHeader>
             <CardContent className="grid gap-6">
-              <BabyPhotoForm babyId={baby.id} firstName={baby.first_name} hasPhoto={Boolean(baby.photo_path)} />
+              {isTrial ? (
+                <p className="text-sm text-muted-foreground">{TRIAL_LOCKED.upload}</p>
+              ) : (
+                <BabyPhotoForm babyId={baby.id} firstName={baby.first_name} hasPhoto={Boolean(baby.photo_path)} />
+              )}
               <BabyForm baby={baby} todayKey={todayKey} />
             </CardContent>
           </Card>

@@ -13,14 +13,15 @@ import { LOGIN_ROUTE } from "./routes";
  * jeton est vérifié (getClaims) et les droits sont relus en base.
  */
 
-export type SessionUser = { id: string; email: string | null };
+/** isAnonymous : essai sans compte (connexion anonyme), jusqu'à la création du compte. */
+export type SessionUser = { id: string; email: string | null; isAnonymous: boolean };
 
 export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
   if (error || !data?.claims?.sub) return null;
   const email = typeof data.claims.email === "string" ? data.claims.email : null;
-  return { id: data.claims.sub, email };
+  return { id: data.claims.sub, email, isAnonymous: data.claims.is_anonymous === true };
 });
 
 export const requireUser = cache(async (): Promise<SessionUser> => {

@@ -1844,6 +1844,7 @@ export type Database = {
         Returns: string[]
       }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_anonymous_user: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_household_member: {
         Args: { p_household_id: string }
         Returns: boolean
@@ -1871,6 +1872,7 @@ export type Database = {
       my_account_blocked: { Args: Record<PropertyKey, never>; Returns: boolean }
       my_household_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
       my_household_ids_for: { Args: { p_area: string }; Returns: string[] }
+      purge_anonymous_users: { Args: { p_days?: number }; Returns: number }
       purge_audit_logs: { Args: { p_keep?: string }; Returns: number }
       remove_household_member: {
         Args: { p_user_id: string }
