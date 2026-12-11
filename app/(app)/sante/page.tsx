@@ -4,7 +4,8 @@ import { NoBabyCard } from "@/components/baby/no-baby-card";
 import { AddRecordButton, RecordActions } from "@/components/health/health-forms";
 import { HealthNotice } from "@/components/health/health-notice";
 import { HEALTH_TABS, SectionTabs } from "@/components/layout/section-tabs";
-import { getBabies, getCurrentBaby, requireArea } from "@/lib/auth/dal";
+import { ReportForm } from "@/components/stats/report-form";
+import { getAccess, getBabies, getCurrentBaby, requireArea } from "@/lib/auth/dal";
 import { MEDICAL_KINDS, MEDICAL_STATUS, type MedicalKind } from "@/lib/health";
 import { getMedicalRecords } from "@/lib/household/family-queries";
 import { formatDate, parisDayKey } from "@/lib/time";
@@ -28,14 +29,20 @@ const EMPTY: Record<MedicalKind, string> = {
 
 export default async function HealthPage() {
   await requireArea("sante");
-  const [babies, baby] = await Promise.all([getBabies(), getCurrentBaby()]);
+  const [babies, baby, { areas }] = await Promise.all([getBabies(), getCurrentBaby(), getAccess()]);
   const header = (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Santé et documents</h1>
         <p className="text-sm text-muted-foreground">Vaccins, traitements, allergies et notes{baby ? ` de ${baby.first_name}` : ""}.</p>
       </div>
-      {baby && <BabySwitcher babies={babies} currentId={baby.id} />}
+      {baby && (
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Le rapport lit le suivi : affiché seulement avec ce droit (vérifié aussi par la route). */}
+          {areas.has("suivi") && <ReportForm babyId={baby.id} idPrefix="sante" />}
+          <BabySwitcher babies={babies} currentId={baby.id} />
+        </div>
+      )}
     </div>
   );
   if (!baby) {

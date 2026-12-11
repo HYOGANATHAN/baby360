@@ -191,6 +191,26 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
       )}
 
       <div className="grid gap-5">
+        {/* Saisie rapide en premier : c'est le geste le plus fréquent. */}
+        {canTrack && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Saisie rapide</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <QuickAdd
+                babyId={baby.id}
+                runningTypes={timers.map((t) => t.type)}
+                types={["bottle", "breastfeeding", "sleep", "diaper"]}
+                compact
+              />
+              <Link href="/suivi" className="mt-3 inline-block text-sm font-semibold text-sage-strong hover:underline">
+                Toutes les activités →
+              </Link>
+            </CardContent>
+          </Card>
+        )}
+
         {canTrack && (
           <RunningTimers
             timers={timers.map((t) => ({ id: t.id, type: t.type, started_at: t.started_at, kind: t.data.kind as string | undefined }))}
@@ -321,23 +341,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
           />
           <Kpi icon={MoonIcon} tone="lavender" label="Sommeil aujourd'hui" value={formatDuration(today.sleepMin)} />
         </section>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Saisie rapide</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <QuickAdd
-              babyId={baby.id}
-              runningTypes={timers.map((t) => t.type)}
-              types={["bottle", "breastfeeding", "sleep", "diaper"]}
-              compact
-            />
-            <Link href="/suivi" className="mt-3 inline-block text-sm font-semibold text-sage-strong hover:underline">
-              Toutes les activités →
-            </Link>
-          </CardContent>
-        </Card>
 
         <section aria-labelledby="aujourdhui" className="grid gap-3">
           <div className="flex items-center justify-between">

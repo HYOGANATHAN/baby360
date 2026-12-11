@@ -101,6 +101,15 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     expect(pdf).toContain("14 jours");
     expect(pdf).toContain("(4,35 kg) Tj");
     if (process.env.REPORT_E2E_SAMPLE) await download.saveAs(process.env.REPORT_E2E_SAMPLE);
+
+    // Même rapport depuis la page Santé (7 jours par défaut)
+    await page.goto("/sante");
+    const healthReport = page.getByRole("form", { name: "Rapport de suivi en PDF" });
+    await expect(healthReport.getByLabel("Rapport PDF")).toHaveValue("7");
+    const [fromHealth] = await Promise.all([page.waitForEvent("download"), healthReport.getByRole("button", { name: "Télécharger" }).click()]);
+    expect(fromHealth.suggestedFilename()).toMatch(/^rapport-suivi-noe-/);
+    expect((await readFile(await fromHealth.path())).toString("latin1")).toContain("7 jours");
+    await page.goto("/statistiques");
     await page.getByRole("link", { name: "30 jours" }).click();
     await expect(page.getByText("Repas / jour")).toBeVisible();
   });
