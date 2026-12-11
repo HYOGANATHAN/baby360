@@ -1,12 +1,12 @@
 "use client";
 
 import { useId, useState } from "react";
-import { AREAS, AREA_KEYS, type Area, RELATIONS, type Relation, defaultAreas } from "@/lib/household/roles";
+import { AREAS, AREA_KEYS, type Area, RELATIONS, RELATION_GROUPS, type Relation, defaultAreas, isRelation } from "@/lib/household/roles";
 import { cn } from "@/lib/utils";
 
 /**
- * Rôle dans la famille : papa, maman ou autre (avec une précision libre,
- * ex. « Grand-mère », « Nounou »). Boutons radio natifs, utilisables au clavier.
+ * Rôle dans la famille : liste déroulante groupée (parents, famille, garde,
+ * autres) ; « Autre » ouvre une précision libre (ex. « Voisine »).
  */
 export function RelationFields({
   idPrefix,
@@ -22,35 +22,46 @@ export function RelationFields({
   errors?: { relation?: string[]; relation_label?: string[] };
 }) {
   const [current, setCurrent] = useState<Relation | null>(relation);
+  const roleError = errors?.relation?.[0];
   return (
     <div className="grid gap-3">
-      <fieldset className="grid gap-2">
-        <legend className="mb-1 text-sm font-medium">Rôle dans la famille</legend>
-        <div className="flex flex-wrap gap-2">
-          {(Object.keys(RELATIONS) as Relation[]).map((r) => (
-            <label
-              key={r}
-              className={cn(
-                "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border bg-white/80 px-4 text-sm font-semibold has-[:checked]:border-primary has-[:checked]:bg-sage-soft has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
-              )}
-            >
-              <input
-                type="radio"
-                name="relation"
-                value={r}
-                checked={current === r}
-                onChange={() => {
-                  setCurrent(r);
-                  onRelationChange?.(r);
-                }}
-                className="size-4 accent-[var(--primary)]"
-              />
-              {RELATIONS[r]}
-            </label>
+      <div className="grid gap-1.5">
+        <label htmlFor={`${idPrefix}-role`} className="text-sm font-medium">
+          Rôle dans la famille
+        </label>
+        <select
+          id={`${idPrefix}-role`}
+          name="relation"
+          value={current ?? ""}
+          required
+          aria-invalid={roleError ? true : undefined}
+          aria-describedby={roleError ? `${idPrefix}-role-erreur` : undefined}
+          onChange={(e) => {
+            if (!isRelation(e.target.value)) return;
+            setCurrent(e.target.value);
+            onRelationChange?.(e.target.value);
+          }}
+          className="h-11 rounded-2xl border border-input bg-white/85 px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
+        >
+          <option value="" disabled>
+            Choisir un rôle…
+          </option>
+          {RELATION_GROUPS.map((g) => (
+            <optgroup key={g.label} label={g.label}>
+              {g.relations.map((r) => (
+                <option key={r} value={r}>
+                  {r === "autre" ? "Autre (à préciser)" : RELATIONS[r]}
+                </option>
+              ))}
+            </optgroup>
           ))}
-        </div>
-        {errors?.relation?.[0] && <p className="text-xs text-low">{errors.relation[0]}</p>}
-      </fieldset>
+        </select>
+        {roleError && (
+          <p id={`${idPrefix}-role-erreur`} className="text-xs text-low">
+            {roleError}
+          </p>
+        )}
+      </div>
       {current === "autre" && (
         <div className="grid gap-1.5">
           <label htmlFor={`${idPrefix}-precision`} className="text-sm font-medium">
@@ -61,7 +72,7 @@ export function RelationFields({
             name="relation_label"
             defaultValue={label}
             maxLength={40}
-            placeholder="Ex. : Grand-mère, Nounou, Oncle"
+            placeholder="Ex. : Voisine, Cousin, Éducatrice"
             aria-describedby={errors?.relation_label?.length ? `${idPrefix}-precision-erreur` : undefined}
             className="h-11 rounded-2xl border border-input bg-white/85 px-4 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
           />

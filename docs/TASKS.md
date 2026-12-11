@@ -91,7 +91,7 @@ Reportés en phase 6 : photo du bébé (bucket `baby-photos` prêt), écran du s
 - [x] Console d'administration : comptes (nouveau mot de passe, blocage, rôle administrateur, suppression) et toutes les tables (parcours, recherche, modification, suppression), journalisée, sans clé secrète
 
 - [x] Trouver un soin : pédiatres libéraux (RPPS), centres de PMI et urgences pédiatriques ou générales (FINESS), recherche par ville, code postal ou position, rayon 5 / 10 / 15 / 20 / 30 km, import rejouable des données publiques (`npm run data:soins`) ; lieux en favori (cœur), partagés avec l'autre parent, et vue « Favoris du foyer » ; liste de villes pendant la saisie (clavier et souris)
-- [x] Foyer à plusieurs : rôles papa, maman, autre (précision libre), jusqu'à 8 membres ; droits on/off par domaine (suivi, santé, calendrier, stocks, budget, tâches, gestion) réglés depuis Famille et appliqués par la base ; menus et tableau de bord adaptés
+- [x] Foyer à plusieurs : prénom et rôle à l'invitation (parents, grands-parents, tante, oncle, frère ou sœur, marraine, parrain, nounou, baby-sitter, ami, autre à préciser), jusqu'à 8 membres ; droits on/off par domaine (suivi, santé, calendrier, stocks, budget, tâches, gestion) réglés depuis Famille et appliqués par la base ; menus et tableau de bord adaptés
 - [x] Documents de santé rangés en onglets : Ordonnances, Analyses sanguines, Radio / écho, Carte mutuelle, Documents (comptes rendus, certificats) ; ajout d'un PDF, d'une image ou d'une photo prise avec le téléphone
 
 ### Après le MVP

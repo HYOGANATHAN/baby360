@@ -195,7 +195,20 @@ select tests.expect_error('foyer complet : 9e personne refusée',
 select tests.expect('invitation : rôle et droits par défaut d''« autre » (sans santé ni budget)',
   (select relation = 'autre' and permissions = array['suivi', 'calendrier', 'stocks', 'taches']
      from public.household_invitations where email = 'invite1@exemple.test'));
+select tests.expect('rôles : nounou et grand-père sans santé ni budget ; beau-parent avec la santé',
+  public.household_default_permissions('nounou') = array['suivi', 'calendrier', 'stocks', 'taches']
+  and public.household_default_permissions('grand_pere') = array['suivi', 'calendrier', 'stocks', 'taches']
+  and 'sante' = any (public.household_default_permissions('beau_parent')));
 select public.revoke_household_invitation(id) from public.household_invitations where accepted_at is null and revoked_at is null;
+select public.create_household_invitation('nounou@exemple.test', 'nounou', null, null, '  Sophie ');
+select tests.expect('invitation d''une nounou : prénom, rôle et droits par défaut enregistrés',
+  (select relation = 'nounou' and first_name = 'Sophie' and not ('sante' = any (permissions))
+         from public.household_invitations where email = 'nounou@exemple.test' and revoked_at is null));
+select public.revoke_household_invitation(id) from public.household_invitations where accepted_at is null and revoked_at is null;
+select tests.expect_error('invitation : prénom trop long refusé',
+  format('select public.create_household_invitation(%L, %L, null, null, %L)', 'long@exemple.test', 'tante', repeat('a', 41)), array['22023']);
+select tests.expect_error('rôle hors liste refusé par la table',
+  $q$update public.household_members set relation = 'cousin' where user_id = 'aaaaaaaa-0000-4000-8000-000000000001'$q$, array['42501', '23514']);
 
 select tests.login('bbbbbbbb-0000-4000-8000-000000000002');
 select tests.expect('sans « santé » : aucune ligne de santé visible, le bébé et le suivi restent visibles',

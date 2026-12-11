@@ -12,7 +12,7 @@ PostgreSQL 17 (Supabase). Schéma dans `supabase/migrations/`, appliqué dans l'
 | `…0600_rls_policies.sql` | Privilèges, RLS, politiques, droits d'exécution des fonctions |
 | `…0700_storage_realtime.sql` | Espaces de stockage privés et publication temps réel (si présents) |
 
-Migration 0014 (`…20261216000100_care_directory.sql`) : annuaire de soins (voir plus bas). Migration 0015 (`…20261217000100_care_favorites.sql`) : lieux de soins en favori, d'abord personnels ; migration 0016 (`…20261218000100_household_care_favorites.sql`) : favoris de soins partagés par le foyer (les favoris de la 0015 y sont recopiés, puis `favorites` revient aux produits et promotions). Migration 0017 (`…20261219000100_document_imaging.sql`) : type de document `imaging` (radio, échographie), sans changer les données. Migration 0018 (`…20261220000100_household_roles.sql`) : rôles papa / maman / autre, droits on/off par domaine appliqués par RLS, foyer jusqu'à 8 membres ; les membres existants gardent tous leurs droits.
+Migration 0014 (`…20261216000100_care_directory.sql`) : annuaire de soins (voir plus bas). Migration 0015 (`…20261217000100_care_favorites.sql`) : lieux de soins en favori, d'abord personnels ; migration 0016 (`…20261218000100_household_care_favorites.sql`) : favoris de soins partagés par le foyer (les favoris de la 0015 y sont recopiés, puis `favorites` revient aux produits et promotions). Migration 0017 (`…20261219000100_document_imaging.sql`) : type de document `imaging` (radio, échographie), sans changer les données. Migration 0018 (`…20261220000100_household_roles.sql`) : rôles papa / maman / autre, droits on/off par domaine appliqués par RLS, foyer jusqu'à 8 membres ; les membres existants gardent tous leurs droits. Migration 0019 (`…20261221000100_household_relations.sql`) : liste des rôles (papa, maman, beau-parent, grands-parents, tante, oncle, frère ou sœur, marraine, parrain, nounou, baby-sitter, ami de la famille, autre) et prénom de la personne invitée.
 
 ## Tables (32)
 
@@ -70,7 +70,7 @@ Vues (`security_invoker`, donc soumises à RLS) : `offer_prices`, `inventory_lev
 npm run test:db
 ```
 
-Crée un conteneur Docker `baby360-db-test` (image Postgres de Supabase), applique les migrations, lance `supabase/tests/rls_test.sql` (137 vérifications, dans une transaction annulée). Avant les migrations, `supabase/tests/auth_compat.sql` ajoute à l'image de test les colonnes que Supabase Auth crée en vrai (`banned_until`, `email_confirmed_at`), puis supprime le conteneur. Aucune base existante n'est touchée.
+Crée un conteneur Docker `baby360-db-test` (image Postgres de Supabase), applique les migrations, lance `supabase/tests/rls_test.sql` (141 vérifications, dans une transaction annulée). Avant les migrations, `supabase/tests/auth_compat.sql` ajoute à l'image de test les colonnes que Supabase Auth crée en vrai (`banned_until`, `email_confirmed_at`), puis supprime le conteneur. Aucune base existante n'est touchée.
 
 Limite : l'image seule ne contient pas les tables de Supabase Storage ; les politiques de stockage ne sont donc testées que sur un vrai projet Supabase (local ou en ligne).
 

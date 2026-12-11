@@ -30,7 +30,7 @@ function householdError(message: string | undefined, fallback: string): string {
   return fallback;
 }
 
-export type InvitationState = FormState & { link?: string; email?: string };
+export type InvitationState = FormState & { link?: string; email?: string; firstName?: string };
 
 /**
  * Crée l'invitation (jeton aléatoire, seule son empreinte est stockée) et
@@ -44,17 +44,18 @@ export async function createInvitation(_prev: InvitationState, formData: FormDat
   const parsed = invitationSchema.safeParse(memberInput(formData));
   if (!parsed.success) return { status: "error", fieldErrors: toFieldErrors(parsed.error), values };
   if (!(await consumeRateLimit("invitation"))) return { status: "error", message: RATE_LIMIT_MESSAGE, values };
-  const { email, relation, relation_label, areas } = parsed.data;
+  const { first_name, email, relation, relation_label, areas } = parsed.data;
   const supabase = await createClient();
   const { data: token, error } = await supabase.rpc("create_household_invitation", {
     p_email: email,
     p_relation: relation,
     p_relation_label: relation === "autre" ? (relation_label ?? undefined) : undefined,
     p_permissions: areas,
+    p_first_name: first_name,
   });
   if (error || !token) return { status: "error", message: householdError(error?.message, "L'invitation n'a pas pu être créée."), values };
   revalidatePath("/famille");
-  return { status: "success", message: "Invitation créée.", link: `${await requestOrigin()}/rejoindre#${token}`, email: parsed.data.email };
+  return { status: "success", message: "Invitation créée.", link: `${await requestOrigin()}/rejoindre#${token}`, email, firstName: first_name };
 }
 
 export async function revokeInvitation(id: string): Promise<{ ok: boolean }> {

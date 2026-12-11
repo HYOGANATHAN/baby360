@@ -145,14 +145,20 @@ test.describe("santé, documents, calendrier et famille (pile Supabase locale)",
     await signUp(page, "Alix");
     await page.goto("/famille");
     const invitedEmail = `e2e-invite-${Date.now()}-${Math.floor(Math.random() * 1e6)}@exemple.test`;
+    await page.getByLabel("Prénom").fill("Charlie");
     await page.getByLabel("Adresse e-mail de la personne").fill(invitedEmail);
-    // « Autre » (grand-mère) : la santé et le budget sont coupés par défaut
-    await page.getByRole("radio", { name: "Autre" }).check();
-    await page.getByLabel("Précision (facultatif)").fill("Grand-mère");
+    // Grand-mère : la santé et le budget sont coupés par défaut
+    await page.getByLabel("Rôle dans la famille").selectOption("maman");
+    await expect(page.getByRole("switch", { name: /^Santé et documents/ })).toBeChecked();
+    await page.getByLabel("Rôle dans la famille").selectOption({ label: "Grand-mère" });
+    await expect(page.getByLabel("Précision (facultatif)")).toHaveCount(0);
     await expect(page.getByRole("switch", { name: /^Santé et documents/ })).not.toBeChecked();
     await expect(page.getByRole("switch", { name: /^Suivi du bébé/ })).toBeChecked();
     await page.getByRole("button", { name: "Créer le lien d'invitation" }).click();
+    await expect(page.getByText(`Invitation créée pour Charlie (${invitedEmail}).`)).toBeVisible();
     const link = await page.getByLabel("Lien d'invitation").inputValue();
+    await page.reload();
+    await expect(page.getByRole("list", { name: "Invitations en attente" }).getByText("Grand-mère · en attente", { exact: false })).toBeVisible();
     expect(link).toMatch(/\/rejoindre#[0-9a-f]{64}$/);
 
     // Un compte avec une autre adresse ne peut pas l'utiliser

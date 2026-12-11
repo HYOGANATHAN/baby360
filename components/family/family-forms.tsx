@@ -38,7 +38,9 @@ export function InviteForm({ blockedReason, isOwner }: { blockedReason: string |
     const link = state.link;
     return (
       <div className="grid gap-3 rounded-xl bg-ok-soft p-4" role="status">
-        <p className="text-sm font-semibold">Invitation créée pour {state.email}.</p>
+        <p className="text-sm font-semibold">
+          Invitation créée pour {state.firstName} ({state.email}).
+        </p>
         <p className="text-sm">
           Envoyez ce lien vous-même (SMS, messagerie…) : Baby 360 n&apos;envoie pas d&apos;e-mail dans cette version. Il est valable 7 jours, une
           seule fois, et seulement pour cette adresse. Il ne sera plus affiché ensuite.
@@ -72,6 +74,17 @@ export function InviteForm({ blockedReason, isOwner }: { blockedReason: string |
   const v = state.status === "error" ? state.values : undefined;
   return (
     <form action={action} className="grid gap-4" noValidate>
+      <FormField
+        id="invitation-prenom"
+        name="first_name"
+        autoComplete="off"
+        label="Prénom"
+        placeholder="Ex. : Sophie"
+        maxLength={40}
+        defaultValue={v?.first_name ?? ""}
+        errors={state.fieldErrors?.first_name}
+        required
+      />
       <FormField
         id="invitation-email"
         name="email"

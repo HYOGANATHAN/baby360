@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { RELATION_KEYS } from "@/lib/household/roles";
 import { APPOINTMENT_KINDS, REMINDER_PRESETS } from "@/lib/calendar";
 import { DOC_TYPES, MEDICAL_KINDS } from "@/lib/health";
 import { isDayKey, parisLocalToDate } from "@/lib/time";
@@ -98,9 +99,9 @@ export const taskSchema = z.object({
   due_on: optionalDay("Échéance"),
 });
 
-/** Rôle dans la famille : papa, maman, ou autre avec une précision facultative (« Grand-mère »). */
+/** Rôle dans la famille (liste RELATIONS) ; « autre » avec une précision facultative (« Voisine »). */
 const relationFields = {
-  relation: z.enum(["papa", "maman", "autre"], { error: "Choisissez un rôle." }),
+  relation: z.enum(RELATION_KEYS, { error: "Choisissez un rôle." }),
   relation_label: z
     .string()
     .trim()
@@ -112,6 +113,11 @@ const relationFields = {
 };
 
 export const invitationSchema = z.object({
+  first_name: z
+    .string({ error: "Prénom requis." })
+    .trim()
+    .min(1, { error: "Prénom requis." })
+    .max(40, { error: "40 caractères au maximum." }),
   email: z
     .string({ error: "Adresse e-mail requise." })
     .trim()

@@ -11,7 +11,7 @@ import {
 import { RealtimeRefresh } from "@/components/tracking/realtime-refresh";
 import { HouseholdForm } from "@/app/(app)/parametres/settings-forms";
 import { getAccess, getAppContext } from "@/lib/auth/dal";
-import { AREAS, AREA_KEYS, MAX_HOUSEHOLD_MEMBERS, RELATIONS, isRelation, memberAreas, relationLabel } from "@/lib/household/roles";
+import { AREAS, AREA_KEYS, MAX_HOUSEHOLD_MEMBERS, RELATION_KEYS, isRelation, memberAreas, relationLabel } from "@/lib/household/roles";
 import { dueLabel, sortTasks } from "@/lib/calendar";
 import { getPendingInvitations, getTasks } from "@/lib/household/family-queries";
 import { formatDate, parisDayKey } from "@/lib/time";
@@ -28,8 +28,8 @@ export default async function FamilyPage({ searchParams }: PageProps<"/famille">
   const today = parisDayKey(new Date());
   const memberList = members.map((m) => ({ user_id: m.user_id, name: m.profile?.display_name || "Membre" }));
   const canInvite = members.length + invitations.length < MAX_HOUSEHOLD_MEMBERS;
-  // créateur d'abord, puis papa, maman, autres
-  const order = (m: (typeof members)[number]) => (m.role === "owner" ? 0 : m.relation === "papa" || m.relation === "maman" ? 1 : 2);
+  // créateur d'abord, puis dans l'ordre de la liste des rôles (parents, famille, garde, autres)
+  const order = (m: (typeof members)[number]) => (m.role === "owner" ? -1 : isRelation(m.relation) ? RELATION_KEYS.indexOf(m.relation) : RELATION_KEYS.length);
   const sortedMembers = [...members].sort((a, b) => order(a) - order(b) || a.joined_at.localeCompare(b.joined_at));
   const sorted = sortTasks(tasks).map((t) => ({ ...t, due: dueLabel(t.due_on, today), dueText: t.due_on ? `avant le ${formatDate(t.due_on)}` : null }));
 
@@ -126,9 +126,10 @@ export default async function FamilyPage({ searchParams }: PageProps<"/famille">
                     {invitations.map((i) => (
                       <li key={i.id} className="flex flex-wrap items-center gap-3 rounded-xl border p-2 text-sm">
                         <span className="min-w-0 flex-1">
-                          <span className="font-medium break-all">{i.email}</span>
+                          <span className="font-medium">{i.first_name ?? i.email}</span>
+                          {i.first_name && <span className="block text-xs break-all text-muted-foreground">{i.email}</span>}
                           <span className="block text-xs text-muted-foreground">
-                            {i.relation === "autre" ? i.relation_label || RELATIONS.autre : isRelation(i.relation) ? RELATIONS[i.relation] : "Rôle à préciser"} · en
+                            {relationLabel({ role: "invite", relation: i.relation, relation_label: i.relation_label })} · en
                             attente · valable jusqu&apos;au {formatDate(parisDayKey(new Date(i.expires_at)))}
                           </span>
                         </span>

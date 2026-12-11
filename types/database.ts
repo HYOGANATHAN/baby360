@@ -790,6 +790,7 @@ export type Database = {
           created_at: string
           email: string
           expires_at: string
+          first_name: string | null
           household_id: string
           id: string
           invited_by: string | null
@@ -806,6 +807,7 @@ export type Database = {
           created_at?: string
           email: string
           expires_at?: string
+          first_name?: string | null
           household_id: string
           id?: string
           invited_by?: string | null
@@ -821,6 +823,7 @@ export type Database = {
           created_at?: string
           email?: string
           expires_at?: string
+          first_name?: string | null
           household_id?: string
           id?: string
           invited_by?: string | null
@@ -1812,6 +1815,7 @@ export type Database = {
       create_household_invitation: {
         Args: {
           p_email: string
+          p_first_name?: string
           p_permissions?: string[]
           p_relation?: string
           p_relation_label?: string
@@ -1827,6 +1831,10 @@ export type Database = {
       ensure_household: { Args: { p_name?: string }; Returns: string }
       household_default_permissions: {
         Args: { p_relation: string }
+        Returns: string[]
+      }
+      household_relations: {
+        Args: Record<PropertyKey, never>
         Returns: string[]
       }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
