@@ -116,3 +116,141 @@ begin
   raise notice 'Jeu de démonstration créé : demo@exemple.test';
 end
 $seed$;
+
+-- =============================================================================
+-- Catalogue fictif (phase 3) et compte administrateur de test.
+-- Marques, enseignes et prix INVENTÉS (is_demo = true) : aucune enseigne réelle.
+-- Compte : admin@exemple.test / mot de passe : Admin-demo-2026 (pile locale)
+-- Mêmes garde-fous que ci-dessus ; ne fait rien si le catalogue démo existe.
+-- =============================================================================
+do $catalog$
+declare
+  v_admin  uuid := 'de300000-0000-4000-8000-0000000000ad';
+  v_today  date := (now() at time zone 'Europe/Paris')::date;
+  v_cat    uuid;
+  v_prod   uuid;
+  v_brand  record;
+  v_size   record;
+  v_ret    record;
+  v_i      int;
+  v_base   numeric;
+  v_equip  record;
+begin
+  if exists (select 1 from auth.users where email not like '%@exemple.test') then
+    raise notice 'Catalogue démo ignoré : la base contient des comptes réels.';
+    return;
+  end if;
+  if exists (select 1 from public.brands where name = 'Petit Nuage') then
+    raise notice 'Catalogue démo déjà présent.';
+    return;
+  end if;
+
+  -- Compte administrateur de test
+  if not exists (select 1 from auth.users where id = v_admin) then
+    insert into auth.users (
+      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+      confirmation_token, recovery_token, email_change_token_new, email_change)
+    values (
+      '00000000-0000-0000-0000-000000000000', v_admin, 'authenticated', 'authenticated', 'admin@exemple.test',
+      extensions.crypt('Admin-demo-2026', extensions.gen_salt('bf')), now(),
+      '{"provider": "email", "providers": ["email"]}', '{"display_name": "Admin (démo)"}', now(), now(),
+      '', '', '', '');
+    insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+    values (v_admin::text, v_admin,
+            jsonb_build_object('sub', v_admin::text, 'email', 'admin@exemple.test', 'email_verified', true),
+            'email', now(), now(), now());
+  end if;
+  update public.profiles set is_admin = true where id = v_admin;
+
+  insert into public.brands (name) values
+    ('Petit Nuage'), ('Bulle Douce'), ('Coton Lune'), ('Roule Bébé'), ('Cocon Route'), ('Doux Rêves');
+  insert into public.retailers (name) values
+    ('Boutique Lilas'), ('Hyper Prairie'), ('Pharmacie du Parc'), ('Bébé Express');
+
+  -- Couches : 3 marques × 5 tailles, 4 enseignes (prix inventés, déterministes)
+  select id into v_cat from public.product_categories where slug = 'couches';
+  for v_brand in
+    select b.id, b.name, row_number() over (order by b.name) as n
+      from public.brands b where b.name in ('Petit Nuage', 'Bulle Douce', 'Coton Lune')
+  loop
+    for v_size in
+      select * from (values
+        ('T1', 2.0, 5.0, 44), ('T2', 3.0, 6.0, 58), ('T3', 5.0, 9.0, 52), ('T4', 8.0, 14.0, 46), ('T5', 11.0, 16.0, 40)
+      ) as s(label, wmin, wmax, units)
+    loop
+      insert into public.products (category_id, brand_id, name, range_name, size_label, weight_min_kg, weight_max_kg,
+                                   units_per_pack, source, is_demo, last_verified_at)
+      values (v_cat, v_brand.id, 'Couches ' || v_brand.name, case v_brand.n when 1 then 'Essentiel' when 2 then 'Peau sensible' else 'Nuit' end,
+              v_size.label, v_size.wmin + (v_brand.n - 2) * 0.5, v_size.wmax + (v_brand.n - 2) * 0.5,
+              v_size.units + (v_brand.n - 2) * 4, 'Données fictives de démonstration', true, now())
+      returning id into v_prod;
+
+      v_base := round((v_size.units + (v_brand.n - 2) * 4) * (0.21 + v_brand.n * 0.035), 2);
+      v_i := 0;
+      for v_ret in select id, name from public.retailers order by name loop
+        v_i := v_i + 1;
+        insert into public.product_offers (product_id, retailer_id, price_eur, promo_price_eur, shipping_eur, availability, is_demo)
+        values (
+          v_prod, v_ret.id,
+          round(v_base * (0.92 + v_i * 0.04), 2),
+          case when (v_i + v_brand.n) % 4 = 0 then round(v_base * (0.92 + v_i * 0.04) * 0.85, 2) end,
+          case v_ret.name when 'Bébé Express' then 4.90 when 'Pharmacie du Parc' then null else 0 end,
+          case when (v_i * 3 + v_brand.n + length(v_size.label)) % 11 = 0 then 'out_of_stock'
+               when (v_i + v_brand.n) % 5 = 0 then 'limited' else 'in_stock' end,
+          true);
+      end loop;
+    end loop;
+  end loop;
+
+  -- Équipements, avec leurs caractéristiques de sécurité (valeurs inventées)
+  for v_equip in
+    select * from (values
+      ('poussettes', 'Roule Bébé', 'Poussette Balade', 289.00, '[["Norme","EN 1888"],["Âge","Dès la naissance (nacelle)"],["Poids","8,9 kg"],["Pliage","Une main"],["Harnais","5 points"]]'),
+      ('poussettes', 'Cocon Route', 'Poussette Citadine', 219.00, '[["Norme","EN 1888"],["Âge","Dès 6 mois"],["Poids","6,8 kg"],["Pliage","Compact"],["Harnais","5 points"]]'),
+      ('poussettes', 'Doux Rêves', 'Poussette Tout-terrain', 359.00, '[["Norme","EN 1888"],["Âge","Dès la naissance"],["Poids","11,2 kg"],["Pliage","Deux mains"],["Harnais","5 points"]]'),
+      ('sieges-auto', 'Cocon Route', 'Siège Coquille i-Size', 179.00, '[["Norme","R129 (i-Size)"],["Taille de l''enfant","40 à 87 cm"],["Fixation","Isofix + jambe de force"],["Sens","Dos à la route"]]'),
+      ('sieges-auto', 'Roule Bébé', 'Siège Évolutif i-Size', 249.00, '[["Norme","R129 (i-Size)"],["Taille de l''enfant","40 à 105 cm"],["Fixation","Isofix"],["Sens","Dos à la route jusqu''à 105 cm"]]'),
+      ('sieges-auto', 'Doux Rêves', 'Siège Rehausseur', 89.00, '[["Norme","R129 (i-Size)"],["Taille de l''enfant","100 à 150 cm"],["Fixation","Ceinture du véhicule"],["Sens","Face à la route"]]'),
+      ('lits-bebe', 'Doux Rêves', 'Lit à barreaux 60 × 120', 199.00, '[["Norme","EN 716"],["Dimensions du matelas","60 × 120 cm"],["Hauteurs de sommier","3"],["Matériau","Hêtre massif"]]'),
+      ('lits-bebe', 'Bulle Douce', 'Lit parapluie', 79.00, '[["Norme","EN 716"],["Dimensions du matelas","60 × 120 cm"],["Hauteurs de sommier","1"],["Matériau","Aluminium et tissu"]]'),
+      ('chaises-hautes', 'Petit Nuage', 'Chaise haute évolutive', 149.00, '[["Norme","EN 14988"],["Âge","Dès 6 mois"],["Harnais","5 points"],["Réglages","7 hauteurs"]]'),
+      ('chaises-hautes', 'Coton Lune', 'Chaise haute pliante', 69.00, '[["Norme","EN 14988"],["Âge","Dès 6 mois"],["Harnais","3 points"],["Réglages","3 hauteurs"]]'),
+      ('porte-bebes', 'Bulle Douce', 'Porte-bébé physiologique', 119.00, '[["Norme","EN 13209-2"],["Poids admis","3,5 à 15 kg"],["Positions","Ventrale, dorsale"]]'),
+      ('porte-bebes', 'Coton Lune', 'Écharpe de portage', 59.00, '[["Norme","EN 13209-2"],["Poids admis","3,5 à 15 kg"],["Positions","Ventrale, hanche, dorsale"]]')
+    ) as e(slug, brand, name, price, attrs)
+  loop
+    insert into public.products (category_id, brand_id, name, source, is_demo, last_verified_at)
+    values ((select id from public.product_categories where slug = v_equip.slug),
+            (select id from public.brands where name = v_equip.brand),
+            v_equip.name, 'Données fictives de démonstration', true, now())
+    returning id into v_prod;
+    insert into public.product_attributes (product_id, key, value, sort_order)
+    select v_prod, a->>0, a->>1, (o - 1)::smallint
+      from jsonb_array_elements(v_equip.attrs::jsonb) with ordinality as t(a, o);
+    v_i := 0;
+    for v_ret in select id, name from public.retailers where name <> 'Pharmacie du Parc' order by name loop
+      v_i := v_i + 1;
+      insert into public.product_offers (product_id, retailer_id, price_eur, promo_price_eur, shipping_eur, availability, is_demo)
+      values (v_prod, v_ret.id, round(v_equip.price * (0.94 + v_i * 0.03), 2),
+              case when v_i = 2 and v_equip.price > 150 then round(v_equip.price * 0.88, 2) end,
+              case v_ret.name when 'Bébé Express' then 9.90 else 0 end, 'in_stock', true);
+    end loop;
+  end loop;
+
+  -- Promotions : en cours, une expirée et une à venir (masquées aux parents)
+  insert into public.promotions (retailer_id, product_id, title, category, original_price_eur, promo_price_eur,
+                                 starts_on, ends_on, conditions, is_demo)
+  values
+    ((select id from public.retailers where name = 'Hyper Prairie'), null, 'Couches Coton Lune : le 2e paquet à −40 %', 'diapers', 39.90, 31.92, v_today - 3, v_today + 1, 'Prix moyen par paquet pour 2 paquets achetés. Offre fictive.', true),
+    ((select id from public.retailers where name = 'Boutique Lilas'), null, 'Lingettes à l''eau, lot de 12', 'wipes', 21.60, 15.90, v_today - 1, v_today + 6, 'Offre fictive de démonstration.', true),
+    ((select id from public.retailers where name = 'Bébé Express'), (select id from public.products where name = 'Poussette Citadine'), 'Poussette Citadine Cocon Route', 'strollers', 219.00, 175.20, v_today - 5, v_today + 12, 'Livraison 9,90 €. Offre fictive.', true),
+    ((select id from public.retailers where name = 'Pharmacie du Parc'), null, 'Crème pour le change, format familial', 'hygiene', 12.50, 9.90, v_today, v_today + 20, null, true),
+    ((select id from public.retailers where name = 'Hyper Prairie'), null, 'Bodys coton bio, lot de 5', 'clothing', 29.90, 19.90, v_today - 2, v_today + 9, 'Tailles 1 à 18 mois. Offre fictive.', true),
+    ((select id from public.retailers where name = 'Boutique Lilas'), null, 'Hochets en bois, coffret de 3', 'toys', 24.00, 18.00, v_today - 10, v_today + 2, null, true),
+    ((select id from public.retailers where name = 'Hyper Prairie'), null, 'Promotion terminée (exemple)', 'diapers', 30.00, 24.00, v_today - 20, v_today - 1, null, true),
+    ((select id from public.retailers where name = 'Bébé Express'), null, 'Promotion à venir (exemple)', 'equipment', 80.00, 60.00, v_today + 5, v_today + 15, null, true);
+
+  raise notice 'Catalogue de démonstration créé (admin@exemple.test).';
+end
+$catalog$;

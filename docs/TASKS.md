@@ -38,15 +38,19 @@ Reporté :
 
 - Photo du bébé (bucket `baby-photos`) → phase 5, avec les documents
 - Alertes du tableau de bord (stock bas, rappels) → phases 4 et 5
-- Produits de démonstration `is_demo` du catalogue → phase 3, avec le comparateur
 - Courbes de référence OMS : non incluses (données de référence à sourcer et valider)
 
 ## Phase 3 — achats
 
-- [ ] Comparateur de couches (prix par couche, livré, par taille), favoris
-- [ ] Comparateur d'équipements (critères de sécurité)
-- [ ] Promotions (filtres, expiration)
-- [ ] Administration du catalogue (formulaires)
+- [x] Comparateur de couches : prix par couche et livré par couche, filtre par taille avec taille conseillée selon le dernier poids du bébé, toutes les offres en tableau, favoris
+- [x] Comparateur d'équipements : tableau de caractéristiques côte à côte, classement alphabétique et rappel des normes pour les équipements de sécurité, favoris
+- [x] Promotions : en cours seulement (RLS + date de Paris), filtres catégorie et enseigne, tri par fin ou réduction, favoris
+- [x] Administration : marques, enseignes, produits (caractéristiques), offres, promotions ; doublons refusés ; 404 pour les autres comptes
+- [x] Catalogue fictif de démonstration et compte administrateur de test (pile locale)
+- [x] Page 404 en français
+- [x] Tests : 14 unitaires, 2 en base, 10 navigateur (ordinateur et mobile)
+
+Hors périmètre : relevé automatique des prix chez de vrais marchands (aucune donnée réelle n'est collectée).
 
 ## Phase 4 — logistique
 

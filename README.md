@@ -6,15 +6,17 @@ Application web gratuite, en français, qui réunit le suivi quotidien de bébé
 
 ## État d'avancement
 
-**Phases 1 et 2 terminées** : socle technique, base sécurisée, authentification, profil bébé, suivi quotidien, statistiques et temps réel. Les modules suivants arrivent dans les phases 3 à 6 : voir [docs/TASKS.md](docs/TASKS.md).
+**Phases 1 à 3 terminées** : socle technique, base sécurisée, authentification, profil bébé, suivi quotidien, statistiques, temps réel, comparateurs, promotions et administration du catalogue. Les modules suivants arrivent dans les phases 4 à 6 : voir [docs/TASKS.md](docs/TASKS.md).
 
 | Ce qui fonctionne | Ce qui n'est pas encore là |
 | --- | --- |
-| Inscription, connexion, mot de passe oublié, déconnexion | Comparateur, promotions (phase 3) |
+| Inscription, connexion, mot de passe oublié, déconnexion | Liste de courses (phase 4) |
 | Profil bébé (plusieurs bébés par foyer) | Stocks, budget, déduction des couches (phase 4) |
 | Suivi : 10 types d'activités, chronomètres tétée et sommeil, historique modifiable | Santé, documents, photo du bébé, calendrier (phase 5) |
 | Tableau de bord du jour, statistiques 1 / 7 / 30 jours, courbes de croissance | Invitation du second parent par l'interface (phase 5) |
 | Mise à jour en temps réel entre les deux parents | Courbes de référence OMS, export RGPD |
+| Comparateur de couches (prix par couche, livré, par taille), d'équipements (sécurité d'abord), favoris | |
+| Promotions en cours (filtres, tri, expiration automatique) ; administration du catalogue | |
 | Schéma complet (28 tables) avec RLS testée, jeu de démonstration local | |
 
 La maquette HTML de l'application complète est dans [docs/maquette/baby360-maquette.html](docs/maquette/baby360-maquette.html) (s'ouvre directement dans un navigateur).
@@ -54,7 +56,7 @@ Renseignez `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` 
 npm run dev
 ```
 
-Compte de démonstration (pile locale uniquement) : `demo@exemple.test` / `Demo-bebe-2026`, avec un bébé fictif « Lou » et 14 jours d'activités.
+Comptes de démonstration (pile locale uniquement) : `demo@exemple.test` / `Demo-bebe-2026`, avec un bébé fictif « Lou » et 14 jours d'activités ; `admin@exemple.test` / `Admin-demo-2026` pour l'administration du catalogue. Le catalogue (marques, enseignes, prix, promotions) est entièrement inventé.
 
 Pour donner le rôle administrateur à un compte (catalogue), dans l'éditeur SQL de Supabase : `update public.profiles set is_admin = true where id = '<uuid du compte>';`
 
@@ -63,8 +65,8 @@ Pour donner le rôle administrateur à un compte (catalogue), dans l'éditeur SQ
 | Commande | Contenu | Prérequis |
 | --- | --- | --- |
 | `npm test` | Tests unitaires (Vitest) : redirections, validation, navigation, fuseau de Paris, âge, saisie, statistiques | aucun |
-| `npm run test:db` | Applique les migrations dans un PostgreSQL Supabase jetable et lance 52 tests de sécurité (RLS, isolation des foyers, invitations, stocks…) | Docker |
-| `npm run test:e2e` | Compile l'application pour la pile locale puis lance les parcours navigateur (Playwright, ordinateur et mobile) : authentification, profil bébé, saisie, modification, suppression, chronomètre, statistiques, croissance, temps réel entre deux sessions, isolation des foyers | `npm run supabase:start`, Microsoft Edge |
+| `npm run test:db` | Applique les migrations dans un PostgreSQL Supabase jetable et lance 54 tests de sécurité (RLS, isolation des foyers, invitations, stocks…) | Docker |
+| `npm run test:e2e` | Compile l'application pour la pile locale puis lance les parcours navigateur (Playwright, ordinateur et mobile) : authentification, profil bébé, saisie, modification, suppression, chronomètre, statistiques, croissance, temps réel entre deux sessions, isolation des foyers, comparateurs, promotions, favoris, administration du catalogue | `npm run supabase:start`, Microsoft Edge |
 | `npm run lint` / `npm run typecheck` | ESLint, TypeScript | aucun |
 
 Les comptes créés par les tests sont fictifs (domaine `exemple.test`) et restent dans la pile locale. `npm run types:gen` régénère `types/database.ts` depuis la base locale.

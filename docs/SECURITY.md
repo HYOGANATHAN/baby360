@@ -2,7 +2,7 @@
 
 > Baby 360 n'a fait l'objet d'**aucun audit** de sécurité ni de conformité RGPD. Ce document décrit les mesures en place, pas une certification.
 
-## Mesures en place (phase 1)
+## Mesures en place
 
 **Secrets**
 - Aucune clé ni mot de passe dans le code ; `.env*` est ignoré par Git (sauf `.env.example`, qui ne contient que des noms de variables).
@@ -17,7 +17,9 @@
 **Autorisations**
 - RLS sur toutes les tables ; rôle `anon` sans aucun droit ; privilèges par colonne (un utilisateur ne peut pas se donner `is_admin`, ni modifier son appartenance à un foyer).
 - Isolation des foyers renforcée par des clés étrangères composites.
-- Espace admin : rôle relu en base côté serveur (404 sinon) et écriture du catalogue refusée par RLS.
+- Espace admin : rôle relu en base côté serveur à chaque page et chaque action (page 404 sinon, sans révéler que la page existe) et écriture du catalogue refusée par RLS.
+- Favoris strictement personnels (RLS sur `user_id`).
+- Liens vers les marchands : uniquement en `https://`, ouverts dans un nouvel onglet sans transmettre de référent (`noopener noreferrer nofollow`).
 - Fonctions `SECURITY DEFINER` avec `search_path` vide ; droits d'exécution retirés par défaut puis accordés un à un.
 
 **Fichiers**
@@ -26,7 +28,7 @@
 **Traçabilité**
 - Journal d'audit des modifications et suppressions (ancienne valeur conservée), visible uniquement par le foyer concerné.
 
-**Vérification** : `npm run test:db` (52 tests), `npm test`, `npm run test:e2e`.
+**Vérification** : `npm run test:db` (54 tests), `npm test`, `npm run test:e2e`.
 
 ## Données de santé
 

@@ -45,10 +45,16 @@ Write-Host '== Migrations Baby 360'
 Invoke-Native { docker compose -f $compose exec -T db mkdir -p /tmp/baby360 }
 Invoke-Native { docker compose -f $compose cp (Join-Path $root 'supabase/migrations') db:/tmp/baby360/ }
 Invoke-Native { docker compose -f $compose cp (Join-Path $root 'supabase/seed.sql') db:/tmp/baby360/seed.sql }
+# Suivi des migrations appliquees : relancer start ne rejoue pas une migration.
+Invoke-Native { docker compose -f $compose exec -T db psql -U postgres -h localhost -v ON_ERROR_STOP=1 -q -c "create schema if not exists local_meta; create table if not exists local_meta.applied_migrations (name text primary key, applied_at timestamptz not null default now());" }
 Get-ChildItem (Join-Path $root 'supabase/migrations') -Filter *.sql | Sort-Object Name | ForEach-Object {
-  Write-Host "   $($_.Name)"
-  $file = "/tmp/baby360/migrations/$($_.Name)"
+  $name = $_.Name
+  $done = docker compose -f $compose exec -T db psql -U postgres -h localhost -tAc "select 1 from local_meta.applied_migrations where name = '$name'"
+  if ("$done".Trim() -eq '1') { Write-Host "   $name (deja appliquee)"; return }
+  Write-Host "   $name"
+  $file = "/tmp/baby360/migrations/$name"
   Invoke-Native { docker compose -f $compose exec -T -e PGCLIENTENCODING=UTF8 db psql -U postgres -h localhost -v ON_ERROR_STOP=1 -q -f $file }
+  Invoke-Native { docker compose -f $compose exec -T db psql -U postgres -h localhost -q -c "insert into local_meta.applied_migrations (name) values ('$name')" }
 }
 if (-not $NoSeed) {
   Write-Host '== Jeu de demonstration'

@@ -48,6 +48,8 @@ export type FormState = {
   message?: string;
   fieldErrors?: Record<string, string[] | undefined>;
   values?: Record<string, string>;
+  /** Numéro d'envoi (côté client) : sert de clé pour remonter le formulaire. */
+  nonce?: number;
 };
 
 export const initialFormState: FormState = { status: "idle" };

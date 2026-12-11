@@ -238,7 +238,7 @@ select tests.expect_error('un parent ne peut pas modifier le catalogue',
 select tests.login('dddddddd-0000-4000-8000-000000000004');
 insert into public.brands (id, name) values ('a2000000-0000-4000-8000-000000000001', 'Marque démo');
 insert into public.retailers (id, name) values ('a3000000-0000-4000-8000-000000000001', 'Enseigne démo');
-insert into public.product_categories (id, slug, name, kind) values ('a4000000-0000-4000-8000-000000000001', 'couches', 'Couches', 'diapers');
+insert into public.product_categories (id, slug, name, kind) values ('a4000000-0000-4000-8000-000000000001', 'test-couches', 'Couches (test)', 'diapers');
 insert into public.products (id, category_id, brand_id, name, size_label, units_per_pack)
 values ('a5000000-0000-4000-8000-000000000001', 'a4000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-000000000001', 'Couches démo', 'T3', 52);
 insert into public.product_offers (product_id, retailer_id, price_eur, promo_price_eur, shipping_eur)
@@ -247,6 +247,12 @@ select tests.expect_error('doublon de produit refusé',
   $q$insert into public.products (category_id, brand_id, name, size_label, units_per_pack)
      values ('a4000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-000000000001', 'COUCHES DÉMO', 'T3', 52)$q$,
   array['23505']);
+select tests.expect_error('couche sans taille ni conditionnement refusée',
+  $q$insert into public.products (category_id, brand_id, name)
+     values ('a4000000-0000-4000-8000-000000000001', 'a2000000-0000-4000-8000-000000000001', 'Couches sans taille')$q$,
+  array['23514']);
+select tests.expect('catégories de référence présentes (7)',
+  (select count(*) from public.product_categories where slug in ('couches', 'lingettes', 'poussettes', 'sieges-auto', 'lits-bebe', 'chaises-hautes', 'porte-bebes')) = 7);
 insert into public.promotions (retailer_id, title, category, original_price_eur, promo_price_eur, starts_on, ends_on) values
   ('a3000000-0000-4000-8000-000000000001', 'Promo en cours', 'diapers', 20, 15, current_date - 2, current_date + 5),
   ('a3000000-0000-4000-8000-000000000001', 'Promo expirée',  'diapers', 20, 15, current_date - 20, current_date - 1);

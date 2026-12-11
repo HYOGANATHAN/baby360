@@ -23,13 +23,15 @@ Toutes les requêtes à la base partent **avec la session de l'utilisateur** et 
 | Dossier | Rôle |
 | --- | --- |
 | `app/(auth)/` | Connexion, inscription, mot de passe oublié ; `actions.ts` contient les Server Actions d'authentification |
-| `app/(app)/` | Application privée : coquille (menu, barre mobile), tableau de bord, profil bébé (`bebe/`), suivi (`suivi/`), statistiques, paramètres, admin |
+| `app/(app)/` | Application privée : coquille (menu, barre mobile), tableau de bord, profil bébé (`bebe/`), suivi (`suivi/`), statistiques, comparateur (couches, `equipements/`), promotions, favoris (action), paramètres, admin (vue d'ensemble, `produits/`, `promotions/`, `marques/`) |
 | `app/auth/confirm/` | Route des liens reçus par e-mail (PKCE ou `token_hash`) |
 | `app/configuration/` | Page affichée tant que Supabase n'est pas configuré |
 | `components/ui/` | Composants shadcn/ui (Base UI), adaptés : hauteur 44 px, coins arrondis |
 | `components/forms/`, `layout/`, `brand/` | Composants propres à Baby 360 |
+| `components/catalog/` | Cartes de produit, filtres en liens, bouton favori, badges de disponibilité, liens marchands |
 | `components/baby/`, `tracking/`, `stats/` | Sélecteur de bébé ; saisie, chronomètres, historique, temps réel ; graphiques Recharts et palette validée |
 | `lib/time.ts`, `lib/baby/`, `lib/tracking/` | Fonctions pures : fuseau Europe/Paris, âge, schémas de saisie par type, agrégats statistiques ; `queries.ts` (serveur) lit les activités |
+| `lib/catalog/` | Prix par couche et livré, meilleure offre, taille conseillée, promotions (expiration, tris) ; `queries.ts` lit le catalogue |
 | `lib/auth/` | Routes publiques, redirections sûres, couche d'accès aux données |
 | `lib/supabase/` | Clients navigateur et serveur, lecture des variables publiques |
 | `lib/validation/` | Schémas Zod (messages en français) |
@@ -52,3 +54,6 @@ Toutes les requêtes à la base partent **avec la session de l'utilisateur** et 
 - **Heures** : tout est saisi et affiché en heure de Paris (`lib/time.ts`), quel que soit le fuseau du serveur ; une journée va de minuit à minuit, heure de Paris, et le sommeil qui passe minuit est réparti sur les deux jours.
 - **Saisie hors ligne rejouée** : chaque saisie porte un `client_id` ; un doublon (même foyer, même `client_id`) est traité comme un succès.
 - **Graphiques** : un axe par graphique, légende dès deux séries, vue tableau, palette vérifiée (daltonisme, contraste). Les constantes partagées entre serveur et client vivent hors des modules `"use client"`.
+- **Filtres en liens** : comparateurs et promotions filtrent par l'adresse (`?taille=T3&tri=livre`), sans JavaScript, partageables.
+- **Sécurité avant le prix** : un équipement de catégorie `is_safety_critical` est classé par ordre alphabétique, jamais « meilleur » sur le seul prix, avec un rappel des normes à vérifier.
+- **Formulaires d'administration** : remontés après chaque envoi pour reprendre la saisie (listes déroulantes comprises) après une erreur.

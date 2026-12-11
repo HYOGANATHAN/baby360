@@ -45,7 +45,10 @@ Vues (`security_invoker`, donc soumises à RLS) : `offer_prices`, `inventory_lev
 | Un change ne déduit le stock qu'une fois ; supprimer le change corrige le stock | `inventory_movements.baby_event_id` unique, `on delete cascade` |
 | Lait maternel : pas d'utilisation au-delà du restant | trigger sur `breast_milk_movements` |
 | Promotions expirées masquées | politique RLS sur les dates |
-| Prix par couche, prix livré | vue `offer_prices` |
+| Prix par couche, prix livré (livraison jamais supposée gratuite) | vue `offer_prices` ; même règle côté interface dans `lib/catalog/pricing.ts` |
+| Une couche a toujours une taille et un nombre d'unités | trigger `check_diaper_product` (migration 0008) |
+| Doublons de produit refusés ; une offre par enseigne et par produit | index unique `products_no_duplicate`, unique `(product_id, retailer_id)` |
+| Catégories de référence (couches, lingettes, 5 catégories d'équipement de sécurité) | migration `20261212000100_catalog_reference.sql` |
 | Document ≤ 10 Mo, PDF ou image, rangé dans le dossier du foyer | contraintes `medical_documents` + politiques Storage |
 | Historique des modifications et suppressions | trigger `audit_row_change` → `audit_logs` |
 
@@ -55,7 +58,7 @@ Vues (`security_invoker`, donc soumises à RLS) : `offer_prices`, `inventory_lev
 npm run test:db
 ```
 
-Crée un conteneur Docker `baby360-db-test` (image Postgres de Supabase), applique les migrations, lance `supabase/tests/rls_test.sql` (52 vérifications, dans une transaction annulée), puis supprime le conteneur. Aucune base existante n'est touchée.
+Crée un conteneur Docker `baby360-db-test` (image Postgres de Supabase), applique les migrations, lance `supabase/tests/rls_test.sql` (54 vérifications, dans une transaction annulée), puis supprime le conteneur. Aucune base existante n'est touchée.
 
 Limite : l'image seule ne contient pas les tables de Supabase Storage ; les politiques de stockage ne sont donc testées que sur un vrai projet Supabase (local ou en ligne).
 
@@ -65,8 +68,8 @@ Limite : l'image seule ne contient pas les tables de Supabase Storage ; les poli
 
 ## Pile locale
 
-`npm run supabase:start` démarre `supabase/local/docker-compose.yml` (projet Docker `baby360-local`) : PostgreSQL Supabase, GoTrue, PostgREST, Realtime et Kong, liés à 127.0.0.1 seulement (API 54421, base 54422). Le secret JWT est la valeur publique de développement du CLI Supabase : cette pile ne doit jamais être exposée ni utilisée en production. `-NoSeed` saute le jeu de démonstration.
+`npm run supabase:start` démarre `supabase/local/docker-compose.yml` (projet Docker `baby360-local`) : PostgreSQL Supabase, GoTrue, PostgREST, Realtime et Kong, liés à 127.0.0.1 seulement (API 54421, base 54422). Le secret JWT est la valeur publique de développement du CLI Supabase : cette pile ne doit jamais être exposée ni utilisée en production. `-NoSeed` saute le jeu de démonstration. Les migrations appliquées sont notées dans `local_meta.applied_migrations` : relancer `start` n'applique que les nouvelles.
 
 ## Données de démonstration
 
-`supabase/seed.sql` crée le compte `demo@exemple.test` (mot de passe de test `Demo-bebe-2026`), le foyer « Famille démo », le bébé fictif « Lou » (né il y a 75 jours), 14 jours d'activités générées et 6 mesures de croissance. Garde-fou : le script ne fait rien si la base contient un compte hors du domaine de test `exemple.test`, ni s'il a déjà été appliqué. Les produits de démonstration `is_demo` du catalogue arrivent en phase 3.
+`supabase/seed.sql` crée le compte `demo@exemple.test` (mot de passe de test `Demo-bebe-2026`), le foyer « Famille démo », le bébé fictif « Lou » (né il y a 75 jours), 14 jours d'activités générées et 6 mesures de croissance. Garde-fou : le script ne fait rien si la base contient un compte hors du domaine de test `exemple.test`, ni s'il a déjà été appliqué. Second bloc : le compte administrateur `admin@exemple.test` (mot de passe de test `Admin-demo-2026`) et un catalogue **inventé** marqué `is_demo` : 6 marques et 4 enseignes fictives, 15 paquets de couches (T1 à T5) et 12 équipements avec leurs caractéristiques, 96 offres et 8 promotions (6 en cours, 1 expirée, 1 à venir). Mêmes garde-fous.

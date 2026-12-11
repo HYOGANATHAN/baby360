@@ -1,14 +1,7 @@
 import { z } from "zod";
 import { isDayKey } from "@/lib/time";
-import { normalizeDecimal } from "./number";
+import { optionalNumber } from "./number";
 
-const optionalNumber = (min: number, max: number, label: string) =>
-  z
-    .preprocess(normalizeDecimal, z.union([z.literal(""), z.coerce.number({ error: `${label} : nombre attendu.` })]).optional())
-    .transform((v) => (v === "" || v === undefined ? null : v))
-    .refine((v) => v === null || (Number.isFinite(v) && v >= min && v <= max), {
-      error: `${label} : entre ${String(min).replace(".", ",")} et ${max}.`,
-    });
 
 const optionalDay = z
   .string()
