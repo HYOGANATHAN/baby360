@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BabyIcon, DropletsIcon, MilkIcon, MoonIcon } from "lucide-react";
+import { DropletsIcon, MilkIcon, MoonIcon } from "lucide-react";
+import { BabyAvatar } from "@/components/baby/baby-avatar";
 import { BabySwitcher } from "@/components/baby/baby-switcher";
 import { NoBabyCard } from "@/components/baby/no-baby-card";
 import { Elapsed } from "@/components/tracking/elapsed";
@@ -85,9 +86,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
       <RealtimeRefresh householdId={household.id} tables={["baby_events", "growth_records", "inventory_movements", "reminders", "appointments"]} />
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="grid size-14 place-items-center rounded-2xl bg-blush text-[#8a3a58]" aria-hidden>
-            <BabyIcon className="size-7" />
-          </span>
+          <BabyAvatar baby={baby} />
           <div>
             <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">{baby.first_name}</h1>
             <p className="text-sm text-muted-foreground">

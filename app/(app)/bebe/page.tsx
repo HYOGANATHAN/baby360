@@ -4,7 +4,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { getBabies } from "@/lib/auth/dal";
 import { formatAge } from "@/lib/baby/age";
 import { formatDate, parisDayKey } from "@/lib/time";
+import { BabyAvatar } from "@/components/baby/baby-avatar";
 import { BabyForm } from "./baby-form";
+import { BabyPhotoForm } from "./photo-form";
 
 export const metadata: Metadata = { title: "Profil bébé" };
 
@@ -31,13 +33,17 @@ export default async function BabyPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         {babies.map((baby) => (
           <Card key={baby.id}>
-            <CardHeader>
-              <CardTitle className="text-lg">{baby.first_name}</CardTitle>
-              <CardDescription>
-                {formatAge(baby.birth_date, todayKey)} · né{baby.sex === "female" ? "e" : ""} le {formatDate(baby.birth_date)}
-              </CardDescription>
+            <CardHeader className="flex flex-row items-center gap-4">
+              <BabyAvatar baby={baby} size="lg" />
+              <div className="grid gap-1">
+                <CardTitle className="text-lg">{baby.first_name}</CardTitle>
+                <CardDescription>
+                  {formatAge(baby.birth_date, todayKey)} · né{baby.sex === "female" ? "e" : ""} le {formatDate(baby.birth_date)}
+                </CardDescription>
+              </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="grid gap-6">
+              <BabyPhotoForm babyId={baby.id} firstName={baby.first_name} hasPhoto={Boolean(baby.photo_path)} />
               <BabyForm baby={baby} todayKey={todayKey} />
             </CardContent>
           </Card>

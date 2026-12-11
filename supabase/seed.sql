@@ -401,3 +401,37 @@ begin
   raise notice 'Santé, calendrier et tâches démo créés.';
 end
 $family$;
+
+-- =============================================================================
+-- Stock de lait maternel du foyer démo (phase 6), fictif.
+-- =============================================================================
+do $milk$
+declare
+  v_user   uuid := 'de300000-0000-4000-8000-000000000001';
+  v_house  uuid;
+  v_stock  uuid;
+begin
+  if exists (select 1 from auth.users where email not like '%@exemple.test') then
+    raise notice 'Lait démo ignoré : la base contient des comptes réels.';
+    return;
+  end if;
+  select household_id into v_house from public.household_members where user_id = v_user;
+  if v_house is null then
+    raise notice 'Lait démo ignoré : compte démo absent.';
+    return;
+  end if;
+  if exists (select 1 from public.breast_milk_stocks where household_id = v_house) then
+    raise notice 'Lait démo déjà présent.';
+    return;
+  end if;
+  insert into public.breast_milk_stocks (household_id, volume_ml, pumped_at, storage)
+  values (v_house, 120, now() - interval '30 hours', 'fridge') returning id into v_stock;
+  insert into public.breast_milk_movements (household_id, stock_id, kind, delta_ml, occurred_at)
+  values (v_house, v_stock, 'use', -40, now() - interval '6 hours');
+  insert into public.breast_milk_stocks (household_id, volume_ml, pumped_at, storage)
+  values (v_house, 90, now() - interval '5 hours', 'fridge'),
+         (v_house, 150, now() - interval '12 days', 'freezer'),
+         (v_house, 150, now() - interval '20 days', 'freezer');
+  raise notice 'Lait démo créé.';
+end
+$milk$;

@@ -87,3 +87,16 @@ export async function getMonthBudget(householdId: string, month: string): Promis
     .maybeSingle();
   return data ? Number(data.amount_eur) : null;
 }
+
+/** Contenants de lait maternel non vides, du plus ancien au plus récent (à utiliser en premier). */
+export async function getMilkStocks(householdId: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("breast_milk_stock_levels")
+    .select("id, pumped_at, storage, volume_ml, remaining_ml")
+    .eq("household_id", householdId)
+    .gt("remaining_ml", 0)
+    .order("pumped_at", { ascending: true });
+  if (error) throw new Error("Impossible de charger le stock de lait.");
+  return data.map((r) => ({ ...r, id: r.id!, pumped_at: r.pumped_at!, storage: r.storage!, volume_ml: r.volume_ml!, remaining_ml: r.remaining_ml! }));
+}

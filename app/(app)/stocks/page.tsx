@@ -107,7 +107,7 @@ export default async function StocksPage() {
           <h2 id="mouvements" className="mb-3 text-lg font-bold">
             Derniers mouvements
           </h2>
-          <div className="relative overflow-x-auto rounded-2xl border bg-card">
+          <div className="relative overflow-x-auto rounded-2xl border bg-card" tabIndex={0} role="region" aria-label="Tableau des stocks (défilement horizontal)">
             <table className="w-full min-w-[520px] text-left text-sm">
               <caption className="sr-only">Derniers mouvements de stock</caption>
               <thead>

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAppContext } from "@/lib/auth/dal";
+import { RATE_LIMIT_MESSAGE, consumeRateLimit } from "@/lib/rate-limit";
 import { requestOrigin } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
 import { type FormState, toFieldErrors } from "@/lib/validation/auth";
@@ -26,6 +27,7 @@ export async function createInvitation(_prev: InvitationState, formData: FormDat
   const values = formValues(formData);
   const parsed = invitationSchema.safeParse(values);
   if (!parsed.success) return { status: "error", fieldErrors: toFieldErrors(parsed.error), values };
+  if (!(await consumeRateLimit("invitation"))) return { status: "error", message: RATE_LIMIT_MESSAGE, values };
   const supabase = await createClient();
   const { data: token, error } = await supabase.rpc("create_household_invitation", { p_email: parsed.data.email });
   if (error || !token) {

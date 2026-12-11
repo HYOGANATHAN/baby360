@@ -77,7 +77,20 @@ Reportés en phase 6 : photo du bébé (bucket `baby-photos` prêt), écran du s
 
 ## Phase 6 — finition
 
-- [ ] Export et suppression du compte (RGPD), politique de confidentialité
-- [ ] Photo du bébé, stock de lait maternel
-- [ ] Audit d'accessibilité (axe), performance, en-têtes de sécurité
-- [ ] Tests e2e complets, déploiement (Vercel ou équivalent, offre gratuite)
+- [x] Export JSON des données du compte et du foyer (droit d'accès et portabilité), limité à 5 par heure
+- [x] Suppression du compte : seul parent → foyer, données et fichiers effacés ; foyer partagé → l'autre parent garde les données et devient propriétaire (migration 0012)
+- [x] Correctif base : l'effacement d'un compte échouait dès qu'il avait créé des données (déclencheurs d'auteur)
+- [x] Politique de confidentialité et mentions légales (pages publiques, champs éditeur à compléter, aucune conformité revendiquée)
+- [x] Photo du bébé (bucket privé `baby-photos`, type vérifié, lien signé de 5 min) ; stock de lait maternel (ajout, utilisation partielle, congélation, rejet, repères de conservation)
+- [x] En-têtes de sécurité (CSP, HSTS, anti-iframe, permissions) ; limitation de débit en base (invitations, documents, photos, export, suppression)
+- [x] Purge du journal d'audit (13 mois), fonction réservée au serveur
+- [x] Audit d'accessibilité axe-core (WCAG 2.1 A/AA) sur 21 pages, ordinateur et mobile : contrastes corrigés, zone défilante accessible au clavier, libellés des rendez-vous
+- [x] Mesures de performance locales (sans bridage réseau) : premier affichage < 0,2 s, aucun décalage de mise en page, ~300 Ko de JavaScript par page (430 Ko sur Statistiques)
+- [x] Déploiement préparé : [DEPLOIEMENT.md](DEPLOIEMENT.md) — **non réalisé** (comptes et projets à créer par une personne habilitée)
+
+### Après le MVP
+
+- [ ] Déployer (voir les bloquants de DEPLOIEMENT.md : HDS, mentions légales, envois de 10 Mo sur Vercel)
+- [ ] Envoi d'e-mails (invitation, rappels), notifications
+- [ ] Courbes de référence OMS
+- [ ] Audit Lighthouse sur le site déployé, chargement différé des graphiques

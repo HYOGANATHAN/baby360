@@ -303,6 +303,49 @@ select public.ensure_household('Nouveau foyer');
 select tests.expect('B dispose d''un nouveau foyer vide', (select count(*) from public.households) = 1);
 
 -- -----------------------------------------------------------------------------
+-- Limitation de débit et purge du journal
+-- -----------------------------------------------------------------------------
+select tests.login('cccccccc-0000-4000-8000-000000000003');
+select tests.expect('limite de débit : 2 essais acceptés, le 3e refusé',
+  public.consume_rate_limit('test', 2, 60) and public.consume_rate_limit('test', 2, 60) and not public.consume_rate_limit('test', 2, 60));
+select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
+select tests.expect('limite de débit : comptée par utilisateur', public.consume_rate_limit('test', 2, 60));
+select tests.expect_error('table des limites inaccessible directement', 'select * from public.rate_limit_hits', array['42501']);
+select tests.expect_error('purge du journal réservée au serveur', 'select public.purge_audit_logs()', array['42501']);
+
+-- -----------------------------------------------------------------------------
+-- Effacement du compte (RGPD) : foyer partagé puis foyer seul
+-- -----------------------------------------------------------------------------
+reset role;
+insert into auth.users (id, email, raw_user_meta_data, aud, role) values
+  ('eeeeeeee-0000-4000-8000-000000000005', 'eve@exemple.test',  '{"display_name":"Eve"}',  'authenticated', 'authenticated'),
+  ('ffffffff-0000-4000-8000-000000000006', 'fred@exemple.test', '{"display_name":"Fred"}', 'authenticated', 'authenticated');
+create temp table ctx_del as
+select (select household_id from public.household_members where user_id = 'eeeeeeee-0000-4000-8000-000000000005') as he;
+grant select on ctx_del to authenticated;
+delete from public.households where id = (select household_id from public.household_members where user_id = 'ffffffff-0000-4000-8000-000000000006');
+insert into public.household_members (household_id, user_id, role) select he, 'ffffffff-0000-4000-8000-000000000006', 'parent' from ctx_del;
+set role authenticated;
+select tests.login('eeeeeeee-0000-4000-8000-000000000005');
+insert into public.babies (household_id, first_name, birth_date) select he, 'Bébé partagé', current_date - 30 from ctx_del;
+select tests.expect('effacement en foyer partagé : le compte part, le foyer reste', public.delete_my_account() = 'left_shared');
+select tests.login('ffffffff-0000-4000-8000-000000000006');
+select tests.expect('l''autre parent garde les données et devient propriétaire',
+  (select count(*) from public.babies where first_name = 'Bébé partagé') = 1
+  and (select role from public.household_members where user_id = 'ffffffff-0000-4000-8000-000000000006') = 'owner'
+  and (select count(*) from public.household_members) = 1);
+select tests.expect('effacement du dernier parent : foyer effacé', public.delete_my_account() = 'household_deleted');
+reset role;
+select tests.expect('comptes, profils, foyer, bébé et journal effacés',
+  not exists (select 1 from auth.users where id in ('eeeeeeee-0000-4000-8000-000000000005', 'ffffffff-0000-4000-8000-000000000006'))
+  and not exists (select 1 from public.profiles where id in ('eeeeeeee-0000-4000-8000-000000000005', 'ffffffff-0000-4000-8000-000000000006'))
+  and not exists (select 1 from public.households where id = (select he from ctx_del))
+  and not exists (select 1 from public.babies where first_name = 'Bébé partagé')
+  and not exists (select 1 from public.audit_logs where household_id = (select he from ctx_del)));
+select tests.expect('les autres comptes ne sont pas touchés', (select count(*) from auth.users) = 4);
+set role authenticated;
+
+-- -----------------------------------------------------------------------------
 -- Visiteur non connecté : aucun accès
 -- -----------------------------------------------------------------------------
 reset role;
@@ -311,6 +354,7 @@ select set_config('request.jwt.claim.sub', '', true);
 select tests.expect_error('anonyme : lecture des bébés refusée', 'select * from public.babies', array['42501']);
 select tests.expect_error('anonyme : lecture du catalogue refusée', 'select * from public.products', array['42501']);
 select tests.expect_error('anonyme : appel RPC refusé', $q$select public.ensure_household('x')$q$, array['42501']);
+select tests.expect_error('anonyme : effacement de compte refusé', 'select public.delete_my_account()', array['42501']);
 
 reset role;
 \echo 'TOUS LES TESTS DE SÉCURITÉ SONT PASSÉS'

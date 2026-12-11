@@ -107,3 +107,31 @@ export const invitationSchema = z.object({
 });
 
 export const householdNameSchema = z.object({ name: requiredText("Nom du foyer", 80) });
+
+// -----------------------------------------------------------------------------
+// Lait maternel et photo
+// -----------------------------------------------------------------------------
+const intMl = (label: string) =>
+  z.coerce
+    .number({ error: `${label} invalide.` })
+    .int({ error: "En millilitres entiers." })
+    .min(1, { error: "1 ml au moins." })
+    .max(1000, { error: "1 000 ml au plus." });
+
+export const milkStockSchema = z
+  .object({
+    volume_ml: intMl("Quantité"),
+    pumped_at: parisDateTime("Date du tirage"),
+    storage: z.enum(["fridge", "freezer", "room"], { error: "Lieu de conservation invalide." }),
+  })
+  .refine((d) => d.pumped_at.getTime() <= Date.now() + 5 * 60_000, { error: "La date ne peut pas être dans le futur.", path: ["pumped_at"] });
+
+export const milkUseSchema = z.object({
+  stock_id: z.uuid({ error: "Contenant introuvable." }),
+  volume_ml: intMl("Quantité"),
+});
+
+export const milkMoveSchema = z.object({
+  stock_id: z.uuid({ error: "Contenant introuvable." }),
+  storage: z.enum(["fridge", "freezer", "room"], { error: "Lieu de conservation invalide." }),
+});

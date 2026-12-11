@@ -6,20 +6,22 @@ Application web gratuite, en français, qui réunit le suivi quotidien de bébé
 
 ## État d'avancement
 
-**Phases 1 à 5 terminées** : socle technique, base sécurisée, authentification, profil bébé, suivi quotidien, statistiques, temps réel, comparateurs, promotions, administration du catalogue, stocks, liste de courses, budget, dossier de santé, documents, calendrier, rappels, invitation du second parent et tâches partagées. La finition (RGPD, accessibilité, déploiement) arrive en phase 6 : voir [docs/TASKS.md](docs/TASKS.md).
+**Les 6 phases du MVP sont développées et testées en local** : socle technique, base sécurisée, authentification, profil bébé et photo, suivi quotidien, statistiques, temps réel, comparateurs, promotions, administration du catalogue, stocks, lait maternel, liste de courses, budget, dossier de santé, documents, calendrier, rappels, invitation du second parent, tâches partagées, export et suppression du compte, pages légales, en-têtes de sécurité, audit d'accessibilité. **L'application n'est pas déployée** et n'est pas prête pour des données réelles : voir [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md) et [docs/TASKS.md](docs/TASKS.md).
 
 | Ce qui fonctionne | Ce qui n'est pas encore là |
 | --- | --- |
-| Inscription, connexion, mot de passe oublié, déconnexion | Export et suppression du compte (RGPD), phase 6 |
-| Profil bébé (plusieurs bébés par foyer) | Photo du bébé, stock de lait maternel (schéma prêt, écrans en phase 6) |
+| Inscription, connexion, mot de passe oublié, déconnexion | Déploiement (préparé, non réalisé) |
+| Profil bébé (plusieurs bébés par foyer), photo privée | Hébergement certifié HDS : aucune donnée de santé réelle |
 | Suivi : 10 types d'activités, chronomètres tétée et sommeil, historique modifiable | Notifications (e-mail, push) : les rappels s'affichent dans l'application |
 | Tableau de bord du jour, statistiques 1 / 7 / 30 jours, courbes de croissance | Envoi de l'invitation par e-mail (le lien est à transmettre soi-même) |
-| Mise à jour en temps réel entre les deux parents | Courbes de référence OMS, export RGPD |
+| Mise à jour en temps réel entre les deux parents | Courbes de référence OMS |
 | Comparateur de couches (prix par couche, livré, par taille), d'équipements (sécurité d'abord), favoris | |
 | Promotions en cours (filtres, tri, expiration automatique) ; administration du catalogue | |
 | Stocks : déduction automatique à chaque change, autonomie en jours, alertes, recomptage | |
 | Liste de courses partagée en temps réel, alimentée depuis les alertes ; budget mensuel et dépenses | |
-| Dossier de santé (vaccins, traitements, allergies, notes) et documents privés (PDF, images, 10 Mo) | |
+| Dossier de santé (vaccins, traitements, allergies, notes) et documents privés (PDF, images, 10 Mo) | Mentions légales : champs à compléter par l'éditeur |
+| Stock de lait maternel (réfrigérateur, congélateur, repères de conservation indicatifs) | |
+| Export JSON des données, suppression du compte, politique de confidentialité | |
 | Calendrier partagé, rappels dans l'application ; invitation du second parent par lien, retrait ; tâches partagées | |
 | Schéma complet (28 tables) avec RLS testée, jeu de démonstration local | |
 
@@ -69,8 +71,8 @@ Pour donner le rôle administrateur à un compte (catalogue), dans l'éditeur SQ
 | Commande | Contenu | Prérequis |
 | --- | --- | --- |
 | `npm test` | Tests unitaires (Vitest) : redirections, validation, navigation, fuseau de Paris, âge, saisie, statistiques | aucun |
-| `npm run test:db` | Applique les migrations dans un PostgreSQL Supabase jetable et lance 58 tests de sécurité (RLS, isolation des foyers, invitations, stocks…) | Docker |
-| `npm run test:e2e` | Compile l'application pour la pile locale puis lance les parcours navigateur (Playwright, ordinateur et mobile) : authentification, profil bébé, saisie, modification, suppression, chronomètre, statistiques, croissance, temps réel entre deux sessions, isolation des foyers, comparateurs, promotions, favoris, administration du catalogue, stocks, liste de courses, budget, santé, envoi et ouverture de documents, calendrier, invitation entre deux navigateurs, tâches | `npm run supabase:start`, Microsoft Edge |
+| `npm run test:db` | Applique les migrations dans un PostgreSQL Supabase jetable et lance 68 tests de sécurité (RLS, isolation des foyers, invitations, stocks, effacement du compte, limites de débit…) | Docker |
+| `npm run test:e2e` | Compile l'application pour la pile locale puis lance les parcours navigateur (Playwright, ordinateur et mobile) : authentification, profil bébé, saisie, modification, suppression, chronomètre, statistiques, croissance, temps réel entre deux sessions, isolation des foyers, comparateurs, promotions, favoris, administration du catalogue, stocks, liste de courses, budget, santé, envoi et ouverture de documents, calendrier, invitation entre deux navigateurs, tâches, lait maternel, photo, export, suppression du compte, en-têtes de sécurité, audit d'accessibilité axe-core (WCAG 2.1 AA) sur 21 pages | `npm run supabase:start`, Microsoft Edge |
 | `npm run lint` / `npm run typecheck` | ESLint, TypeScript | aucun |
 
 Les comptes créés par les tests sont fictifs (domaine `exemple.test`) et restent dans la pile locale. `npm run types:gen` régénère `types/database.ts` depuis la base locale.
@@ -83,3 +85,4 @@ Les comptes créés par les tests sont fictifs (domaine `exemple.test`) et reste
 - [docs/DATABASE.md](docs/DATABASE.md) — schéma et règles métier en base
 - [docs/SECURITY.md](docs/SECURITY.md) — sécurité, RGPD, limites
 - [docs/TASKS.md](docs/TASKS.md) — avancement et backlog par phase
+- [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md) — mise en ligne (préparée, non réalisée) et bloquants

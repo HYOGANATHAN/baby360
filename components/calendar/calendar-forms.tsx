@@ -127,11 +127,11 @@ export function AppointmentChip({ appointment, babies, compact = false }: { appo
           kind.tone,
           compact ? "min-h-6 truncate px-1.5 py-1" : "flex min-h-11 items-center gap-2 px-3 py-2 text-sm",
         )}
-        aria-label={`${appointment.title}, ${appointment.time}, ${kind.label}`}
       >
         <span className="font-semibold tabular-nums">{appointment.time}</span> {appointment.title}
+        <span className="sr-only">, {kind.label}</span>
         {!compact && appointment.location && (
-          <span className="ml-auto inline-flex items-center gap-1 text-xs opacity-80">
+          <span className="ml-auto inline-flex items-center gap-1 text-xs">
             <MapPinIcon className="size-3" aria-hidden />
             {appointment.location}
           </span>

@@ -1336,6 +1336,25 @@ export type Database = {
           },
         ]
       }
+      rate_limit_hits: {
+        Row: {
+          action: string
+          hit_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          hit_at?: string
+          user_id: string
+        }
+        Update: {
+          action?: string
+          hit_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       reminders: {
         Row: {
           appointment_id: string | null
@@ -1576,6 +1595,10 @@ export type Database = {
         Args: { p_data: Json; p_ended_at: string; p_type: string }
         Returns: boolean
       }
+      consume_rate_limit: {
+        Args: { p_action: string; p_limit: number; p_window_seconds: number }
+        Returns: boolean
+      }
       create_household_invitation: {
         Args: { p_email: string }
         Returns: string
@@ -1584,6 +1607,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      delete_my_account: { Args: Record<PropertyKey, never>; Returns: string }
       ensure_household: { Args: { p_name?: string }; Returns: string }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_household_member: {
@@ -1610,6 +1634,7 @@ export type Database = {
         Returns: undefined
       }
       my_household_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      purge_audit_logs: { Args: { p_keep?: string }; Returns: number }
       remove_household_member: {
         Args: { p_user_id: string }
         Returns: undefined

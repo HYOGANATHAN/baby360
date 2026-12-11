@@ -38,21 +38,31 @@
 **Traçabilité**
 - Journal d'audit des modifications et suppressions (ancienne valeur conservée), visible uniquement par le foyer concerné.
 
-**Vérification** : `npm run test:db` (58 tests), `npm test`, `npm run test:e2e`.
+**Vérification** : `npm run test:db` (68 tests), `npm test`, `npm run test:e2e`.
 
 ## Données de santé
 
 Les informations de santé d'un enfant sont des données sensibles au sens du RGPD (article 9). Un usage réel imposerait notamment : hébergement certifié HDS en France, analyse d'impact (AIPD), consentement explicite, chiffrement et politique de conservation. **Ces conditions ne sont pas réunies** : l'application l'indique à l'inscription (case « données fictives » obligatoire) et sur chaque page d'authentification.
 
+## Droits RGPD (phase 6)
+
+- **Accès et portabilité** : Paramètres → « Télécharger mes données » ; JSON de toutes les tables du foyer, lu avec les droits de l'utilisateur (aucune donnée d'un autre foyer, aucune empreinte de jeton). Les fichiers ne sont pas inclus.
+- **Effacement** : Paramètres → « Supprimer mon compte » (saisie de SUPPRIMER). Seul parent : les fichiers sont effacés d'abord par l'API Storage (en cas d'échec, rien n'est supprimé), puis le foyer, ses données et son journal. Foyer partagé : le compte part, l'autre parent garde les données et devient propriétaire. Vérifié en base (10 tests) et dans le navigateur.
+- **Conservation** : journal d'audit 13 mois (`purge_audit_logs`, réservée à `service_role`, à planifier), compteurs anti-abus 24 h, invitations 7 jours.
+- Pages publiques `/confidentialite` et `/mentions-legales` : elles décrivent le fonctionnement réel, ne revendiquent aucune conformité et signalent les champs à compléter.
+
+## En-têtes et limites (phase 6)
+
+- CSP : `default-src 'self'`, seule origine tierce le projet Supabase (API, temps réel, images signées), `frame-ancestors 'none'`, `object-src 'none'`, `form-action 'self'`. Les scripts en ligne de Next.js sont permis par `'unsafe-inline'` : une CSP à nonce rendrait toutes les pages dynamiques. Aucune violation relevée sur les 21 pages auditées.
+- HSTS (production), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` (caméra, micro, géolocalisation, paiement coupés), en-tête `X-Powered-By` retiré.
+- Limitation de débit par utilisateur, comptée en base (commune à toutes les instances) : invitations 10/h, documents 30/h, photos 20/h, export 5/h, suppression 5/h.
+
 ## Reste à faire
 
 | Sujet | Phase |
 | --- | --- |
-| Export des données du foyer (droit d'accès / portabilité) | 6 |
-| Suppression du compte et des données (droit à l'effacement) | 6 |
-| Durées de conservation, purge du journal d'audit | 6 |
-| Politique de confidentialité et mentions légales | 6 |
-| En-têtes de sécurité (CSP, etc.) | 6 |
-| Limitation de débit applicative au-delà de celle de Supabase Auth | 6 |
-| Vérification des politiques Storage sur un vrai projet Supabase (vérifiées sur la pile locale) | 6 |
+| Vérification des politiques Storage sur un vrai projet Supabase (vérifiées sur la pile locale) | au déploiement |
+| Planification de la purge du journal d'audit chez l'hébergeur | au déploiement |
+| Mentions légales et responsable du traitement (champs à compléter), revue juridique, AIPD | avant ouverture |
+| CSP à nonce (supprimerait 'unsafe-inline' pour les scripts, au prix du pré-rendu) | après le MVP |
 | Hébergement de données de santé (HDS) avant toute donnée médicale réelle | hors MVP |

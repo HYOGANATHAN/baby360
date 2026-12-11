@@ -16,7 +16,7 @@ import {
 /** Nombres à la française : 1 200, 5,85. */
 const frNumber = (v: number) => v.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 
-const AXIS = { stroke: "#5c6b71", fontSize: 12, tickLine: false, axisLine: false } as const;
+const AXIS = { stroke: "#4f5d63", fontSize: 12, tickLine: false, axisLine: false } as const;
 
 type Series = { key: string; label: string; color: string; unit?: string };
 type Row = Record<string, string | number | null>;

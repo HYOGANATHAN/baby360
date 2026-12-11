@@ -96,7 +96,7 @@ test.describe("santé, documents, calendrier et famille (pile Supabase locale)",
     if (tomorrowPlus(2).slice(0, 7) !== tomorrowPlus(0).slice(0, 7)) {
       await page.getByRole("link", { name: /^Mois suivant/ }).click();
     }
-    const chip = page.getByRole("button", { name: /^Pédiatre test, 10:00/ }).filter({ visible: true });
+    const chip = page.getByRole("button", { name: /^10:00 Pédiatre test/ }).filter({ visible: true });
     await expect(chip).toBeVisible();
     const reminders = page.getByRole("region", { name: "Rappels" });
     await expect(reminders.getByText("Rappel : Pédiatre test")).toBeVisible();
@@ -111,11 +111,11 @@ test.describe("santé, documents, calendrier et famille (pile Supabase locale)",
     await expect(page.getByText("Rappel terminé.")).toBeVisible();
     await expect(reminders).toBeHidden();
 
-    await page.getByRole("button", { name: /^Pédiatre \(modifié\), 10:00/ }).filter({ visible: true }).click();
+    await page.getByRole("button", { name: /^10:00 Pédiatre \(modifié\)/ }).filter({ visible: true }).click();
     page.once("dialog", (d) => d.accept());
     await dialog(page).getByRole("button", { name: "Supprimer le rendez-vous" }).click();
     await expect(page.getByText("Rendez-vous supprimé.")).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Pédiatre \(modifié\)/ }).filter({ visible: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Pédiatre \(modifié\)/ }).filter({ visible: true })).toHaveCount(0);
   });
 
   test("famille : invitation par lien, mauvaise adresse refusée, second parent, tâche partagée, retrait", async ({ page, browser }) => {

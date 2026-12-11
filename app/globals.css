@@ -78,7 +78,7 @@
 
 :root {
   --sage: #87b5a2;
-  --sage-strong: #487d69;
+  --sage-strong: #3b6b58;
   --sage-soft: #e4f0ea;
   --cream: #faf9f6;
   --sky: #dceaf7;
@@ -87,9 +87,9 @@
   --sand: #f3e9d7;
   --ink: #263238;
 
-  --ok: #3f7a62;
+  --ok: #356a55;
   --ok-soft: #e2f1e9;
-  --warn: #9a6512;
+  --warn: #85560c;
   --warn-soft: #fbefd6;
   --low: #b23f38;
   --low-soft: #f8e0de;
@@ -105,7 +105,7 @@
   --secondary: var(--sage-soft);
   --secondary-foreground: var(--ink);
   --muted: #f3f1ec;
-  --muted-foreground: #5c6b71;
+  --muted-foreground: #4f5d63;
   --accent: var(--lavender);
   --accent-foreground: var(--ink);
   --destructive: #b23f38;

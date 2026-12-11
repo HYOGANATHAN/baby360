@@ -37,6 +37,9 @@ Toutes les requêtes à la base partent **avec la session de l'utilisateur** et 
 | `lib/time.ts`, `lib/baby/`, `lib/tracking/` | Fonctions pures : fuseau Europe/Paris, âge, schémas de saisie par type, agrégats statistiques ; `queries.ts` (serveur) lit les activités |
 | `lib/stock.ts`, `lib/budget.ts` | Autonomie, état et alertes de stock ; mois, résumé du budget, répartition par catégorie (fonctions pures testées) |
 | `lib/health.ts`, `lib/calendar.ts` | Type réel d'un fichier, tailles, échéances ; grille du mois, rappels, tri des tâches (fonctions pures testées) |
+| `lib/milk.ts`, `lib/security-headers.ts`, `lib/rate-limit.ts` | Conservation du lait (fonctions pures testées), en-têtes de sécurité, limite de débit en base |
+| `app/(legal)/` | Confidentialité et mentions légales (publiques) |
+| `app/(app)/parametres/export/` | Export JSON (route GET) |
 | `lib/storage.ts` | Envoi contrôlé, suppression et liens signés des fichiers du foyer |
 | `lib/household/queries.ts` | Lectures du foyer : niveaux de stock, mouvements, liste de courses, dépenses, budget |
 | `lib/catalog/` | Prix par couche et livré, meilleure offre, taille conseillée, promotions (expiration, tris) ; `queries.ts` lit le catalogue |

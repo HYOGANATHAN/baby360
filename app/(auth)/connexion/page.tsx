@@ -39,6 +39,11 @@ async function SignInWithParams({ searchParams }: Pick<PageProps<"/connexion">, 
   const params = await searchParams;
   return (
     <>
+      {params.compte === "supprime" && (
+        <p className="rounded-xl bg-ok-soft px-3 py-2.5 text-sm font-medium text-ok" role="status">
+          Votre compte a été supprimé.
+        </p>
+      )}
       {params.erreur === "lien" && (
         <p className="rounded-xl bg-warn-soft px-3 py-2.5 text-sm font-medium text-warn" role="alert">
           Ce lien n&apos;est plus valide. Connectez-vous ou demandez un nouveau lien.

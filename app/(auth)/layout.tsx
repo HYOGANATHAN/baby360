@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 
 export default function AuthLayout({ children }: LayoutProps<"/">) {
@@ -11,6 +12,14 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
         <p className="mt-6 text-center text-xs text-muted-foreground">
           Application de démonstration : n&apos;y enregistrez aucune donnée médicale réelle.
         </p>
+        <nav aria-label="Pages légales" className="mt-2 flex justify-center gap-4 text-xs">
+          <Link href="/confidentialite" className="font-medium text-sage-strong hover:underline">
+            Confidentialité
+          </Link>
+          <Link href="/mentions-legales" className="font-medium text-sage-strong hover:underline">
+            Mentions légales
+          </Link>
+        </nav>
       </div>
     </main>
   );

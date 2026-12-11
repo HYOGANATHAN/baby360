@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAppContext, getBabies } from "@/lib/auth/dal";
 import { MAX_DOCUMENT_BYTES } from "@/lib/health";
+import { RATE_LIMIT_MESSAGE, consumeRateLimit } from "@/lib/rate-limit";
 import { checkUpload, removeFromStorage, uploadToHousehold } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 import { type FormState, toFieldErrors } from "@/lib/validation/auth";
@@ -54,6 +55,7 @@ export async function uploadDocument(_prev: FormState, formData: FormData): Prom
   if (!file.ok) fieldErrors.file = [file.error];
   if (!parsed.success || !file.ok) return { status: "error", fieldErrors, values };
   if (!(await ownBaby(parsed.data.baby_id))) return { status: "error", message: "Bébé introuvable.", values };
+  if (!(await consumeRateLimit("document"))) return { status: "error", message: RATE_LIMIT_MESSAGE, values };
 
   const path = await uploadToHousehold("medical-documents", household.id, file);
   if (!path) return { status: "error", message: "Le fichier n'a pas pu être envoyé. Réessayez.", values };

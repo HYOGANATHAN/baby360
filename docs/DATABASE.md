@@ -49,6 +49,9 @@ Vues (`security_invoker`, donc soumises à RLS) : `offer_prices`, `inventory_lev
 | Une couche a toujours une taille et un nombre d'unités | trigger `check_diaper_product` (migration 0008) |
 | Fichiers privés rangés dans le dossier du foyer (lecture, dépôt, remplacement, suppression) | politiques `storage.objects` (migrations 0007 et 0010), vérifiées entre deux foyers |
 | Un seul foyer recréé même avec des requêtes simultanées | verrou transactionnel dans `ensure_household` (migration 0011) |
+| Effacement du compte : foyer seul effacé en entier, foyer partagé transmis à l'autre parent ; auteurs des lignes passés à NULL | `delete_my_account()` et déclencheurs d'auteur corrigés (migration 0012) |
+| Limitation de débit par utilisateur et par action | `consume_rate_limit()` sur `rate_limit_hits` (RLS sans politique : accès par la fonction seulement, migration 0012) |
+| Purge du journal d'audit | `purge_audit_logs()` réservée à `service_role` (migration 0012) |
 | Chaque change de couche retire une unité du stock suivi, une seule fois (saisie rejouée comprise) | trigger `deduct_diaper_from_stock` (migration 0009), exécuté avec les droits de l'utilisateur |
 | Un seul stock déduit automatiquement par foyer, et seulement pour des couches | index unique partiel `inventories_one_auto_deduct`, contrainte `inventories_deduct_only_diapers` |
 | Doublons de produit refusés ; une offre par enseigne et par produit | index unique `products_no_duplicate`, unique `(product_id, retailer_id)` |
@@ -62,7 +65,7 @@ Vues (`security_invoker`, donc soumises à RLS) : `offer_prices`, `inventory_lev
 npm run test:db
 ```
 
-Crée un conteneur Docker `baby360-db-test` (image Postgres de Supabase), applique les migrations, lance `supabase/tests/rls_test.sql` (58 vérifications, dans une transaction annulée), puis supprime le conteneur. Aucune base existante n'est touchée.
+Crée un conteneur Docker `baby360-db-test` (image Postgres de Supabase), applique les migrations, lance `supabase/tests/rls_test.sql` (68 vérifications, dans une transaction annulée), puis supprime le conteneur. Aucune base existante n'est touchée.
 
 Limite : l'image seule ne contient pas les tables de Supabase Storage ; les politiques de stockage ne sont donc testées que sur un vrai projet Supabase (local ou en ligne).
 
@@ -76,4 +79,4 @@ Limite : l'image seule ne contient pas les tables de Supabase Storage ; les poli
 
 ## Données de démonstration
 
-`supabase/seed.sql` crée le compte `demo@exemple.test` (mot de passe de test `Demo-bebe-2026`), le foyer « Famille démo », le bébé fictif « Lou » (né il y a 75 jours), 14 jours d'activités générées et 6 mesures de croissance. Garde-fou : le script ne fait rien si la base contient un compte hors du domaine de test `exemple.test`, ni s'il a déjà été appliqué. Second bloc : le compte administrateur `admin@exemple.test` (mot de passe de test `Admin-demo-2026`) et un catalogue **inventé** marqué `is_demo` : 6 marques et 4 enseignes fictives, 15 paquets de couches (T1 à T5) et 12 équipements avec leurs caractéristiques, 96 offres et 8 promotions (6 en cours, 1 expirée, 1 à venir). Mêmes garde-fous. Troisième bloc : pour le foyer démo, 3 stocks (couches reprenant les changes déjà générés, lingettes, lait ; deux en alerte), un budget de 250 € sur deux mois, 7 dépenses et 3 articles de courses, tous fictifs. Quatrième bloc : dossier de santé, 4 rendez-vous, 2 rappels et 3 tâches, marqués « (exemple) » ; aucune donnée médicale réelle et aucun document.
+`supabase/seed.sql` crée le compte `demo@exemple.test` (mot de passe de test `Demo-bebe-2026`), le foyer « Famille démo », le bébé fictif « Lou » (né il y a 75 jours), 14 jours d'activités générées et 6 mesures de croissance. Garde-fou : le script ne fait rien si la base contient un compte hors du domaine de test `exemple.test`, ni s'il a déjà été appliqué. Second bloc : le compte administrateur `admin@exemple.test` (mot de passe de test `Admin-demo-2026`) et un catalogue **inventé** marqué `is_demo` : 6 marques et 4 enseignes fictives, 15 paquets de couches (T1 à T5) et 12 équipements avec leurs caractéristiques, 96 offres et 8 promotions (6 en cours, 1 expirée, 1 à venir). Mêmes garde-fous. Troisième bloc : pour le foyer démo, 3 stocks (couches reprenant les changes déjà générés, lingettes, lait ; deux en alerte), un budget de 250 € sur deux mois, 7 dépenses et 3 articles de courses, tous fictifs. Cinquième bloc : 4 contenants de lait maternel. Quatrième bloc : dossier de santé, 4 rendez-vous, 2 rappels et 3 tâches, marqués « (exemple) » ; aucune donnée médicale réelle et aucun document.

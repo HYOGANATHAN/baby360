@@ -25,6 +25,7 @@ export function SectionTabs({ label, current, tabs }: { label: string; current: 
 export const STOCK_TABS = [
   { href: "/stocks", label: "Stocks" },
   { href: "/stocks/courses", label: "Liste de courses" },
+  { href: "/stocks/lait", label: "Lait maternel" },
 ];
 
 export const HEALTH_TABS = [

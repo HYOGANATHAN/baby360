@@ -1,5 +1,5 @@
 /** Pages accessibles sans être connecté. Tout le reste est privé par défaut. */
-export const PUBLIC_ROUTES = ["/connexion", "/inscription", "/mot-de-passe-oublie", "/auth/confirm", "/configuration", "/rejoindre"];
+export const PUBLIC_ROUTES = ["/connexion", "/inscription", "/mot-de-passe-oublie", "/auth/confirm", "/configuration", "/rejoindre", "/confidentialite", "/mentions-legales"];
 
 /** Pages réservées aux visiteurs non connectés (redirigés vers l'application sinon). */
 export const GUEST_ONLY_ROUTES = ["/connexion", "/inscription", "/mot-de-passe-oublie"];

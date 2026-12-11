@@ -5,6 +5,9 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { CURRENT_BABY_COOKIE, getAppContext, getBabies } from "@/lib/auth/dal";
+import { MAX_PHOTO_BYTES } from "@/lib/health";
+import { RATE_LIMIT_MESSAGE, consumeRateLimit } from "@/lib/rate-limit";
+import { checkUpload, removeFromStorage, uploadToHousehold } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 import { parisDayKey, parisLocalToDate } from "@/lib/time";
 import { babySchema, growthSchema } from "@/lib/validation/baby";
@@ -71,4 +74,39 @@ export async function addGrowthRecord(_prev: FormState, formData: FormData): Pro
   if (error) return { status: "error", message: "La mesure n'a pas pu être enregistrée." };
   revalidatePath("/statistiques");
   return { status: "success", message: "Mesure enregistrée." };
+}
+
+/** Photo du bébé : fichier privé du foyer (bucket baby-photos), type vérifié sur le contenu. */
+export async function uploadBabyPhoto(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { household } = await getAppContext();
+  const babyId = z.uuid().safeParse(formData.get("baby_id"));
+  if (!babyId.success) return { status: "error", message: "Bébé introuvable." };
+  const baby = (await getBabies()).find((b) => b.id === babyId.data);
+  if (!baby) return { status: "error", message: "Bébé introuvable." };
+  const file = await checkUpload(formData.get("photo"), MAX_PHOTO_BYTES, ["image/jpeg", "image/png", "image/webp"]);
+  if (!file.ok) return { status: "error", fieldErrors: { photo: [file.error] } };
+  if (!(await consumeRateLimit("photo"))) return { status: "error", message: RATE_LIMIT_MESSAGE };
+
+  const path = await uploadToHousehold("baby-photos", household.id, file);
+  if (!path) return { status: "error", message: "La photo n'a pas pu être envoyée." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("babies").update({ photo_path: path }).eq("id", baby.id).select("id");
+  if (error || !data?.length) {
+    await removeFromStorage("baby-photos", path);
+    return { status: "error", message: "La photo n'a pas pu être enregistrée." };
+  }
+  if (baby.photo_path) await removeFromStorage("baby-photos", baby.photo_path);
+  revalidatePath("/", "layout");
+  return { status: "success", message: "Photo enregistrée." };
+}
+
+export async function removeBabyPhoto(babyId: string): Promise<{ ok: boolean }> {
+  const baby = (await getBabies()).find((b) => b.id === babyId);
+  if (!baby?.photo_path) return { ok: false };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("babies").update({ photo_path: null }).eq("id", baby.id).select("id");
+  if (error || !data?.length) return { ok: false };
+  await removeFromStorage("baby-photos", baby.photo_path);
+  revalidatePath("/", "layout");
+  return { ok: true };
 }

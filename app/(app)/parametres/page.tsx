@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAppContext } from "@/lib/auth/dal";
+import { DeleteAccountForm } from "./account-forms";
 import { HouseholdForm, ProfileForm } from "./settings-forms";
 
 export const metadata: Metadata = { title: "Paramètres" };
@@ -64,9 +65,37 @@ export default async function SettingsPage() {
             <Link href="/reinitialiser-mot-de-passe" className="font-semibold text-sage-strong hover:underline">
               Changer mon mot de passe
             </Link>
-            <p className="text-muted-foreground">
-              Export et suppression du compte (RGPD) : prévus en phase 6, voir docs/SECURITY.md.
+            <Link href="/confidentialite" className="font-semibold text-sage-strong hover:underline">
+              Politique de confidentialité
+            </Link>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Mes données</CardTitle>
+            <CardDescription>Une copie lisible de tout ce que Baby 360 conserve pour votre compte et votre foyer.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-2 text-sm">
+            <a
+              href="/parametres/export"
+              download
+              className="inline-flex min-h-11 items-center justify-center justify-self-start rounded-xl border px-4 font-semibold hover:bg-muted"
+            >
+              Télécharger mes données (JSON)
+            </a>
+            <p className="text-xs text-muted-foreground">
+              Format JSON, réutilisable dans un autre service. Les fichiers (documents, photos) se téléchargent depuis leur page.
             </p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-destructive/40 lg:col-span-2">
+          <CardHeader>
+            <CardTitle as="h2">Supprimer mon compte</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <DeleteAccountForm shared={members.length > 1} />
           </CardContent>
         </Card>
       </div>
