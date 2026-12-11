@@ -34,7 +34,7 @@ export default async function AdminPage() {
   ];
   return (
     <>
-      <PageHeader title="Administration" description="Catalogue partagé par tous les parents : produits, offres, promotions." />
+      <PageHeader title="Administration" description="Catalogue partagé, comptes des utilisateurs et données de toutes les tables." />
       <AdminNav current="accueil" />
       <ul className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
         {stats.map((s) => (

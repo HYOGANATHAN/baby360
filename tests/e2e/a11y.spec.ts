@@ -75,4 +75,20 @@ test.describe("accessibilité (axe-core, WCAG 2.1 AA) et CSP", () => {
     await signIn(page, "demo@exemple.test", "Demo-bebe-2026");
     await auditAll(page, APP_PAGES);
   });
+
+  test("console d'administration (compte admin)", async ({ page }) => {
+    test.slow();
+    await signIn(page, "admin@exemple.test", "Admin-demo-2026");
+    await auditAll(page, ["/admin", "/admin/utilisateurs", "/admin/donnees", "/admin/donnees/babies", "/admin/donnees/household_invitations"]);
+    // Fenêtres de modification ouvertes
+    await page.goto("/admin/donnees/babies");
+    await page.getByRole("button", { name: /^Modifier la ligne/ }).first().click();
+    await page.addScriptTag({ path: AXE });
+    const dialogViolations = await page.evaluate(async () => {
+      // @ts-expect-error axe est injecté dans la page
+      const res = await window.axe.run("[role=dialog]", { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa"] } });
+      return (res.violations as { id: string; impact: string | null }[]).filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id);
+    });
+    expect(dialogViolations).toEqual([]);
+  });
 });

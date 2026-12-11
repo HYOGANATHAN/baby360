@@ -32,7 +32,9 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
     const message =
       error.code === "email_not_confirmed"
         ? "Confirmez d'abord votre adresse e-mail grâce au lien reçu."
-        : "E-mail ou mot de passe incorrect.";
+        : error.code === "user_banned"
+          ? "Ce compte est bloqué. Contactez l'administrateur du service."
+          : "E-mail ou mot de passe incorrect.";
     return { status: "error", message, values };
   }
   redirect(safeRedirectPath(formData.get("next")));

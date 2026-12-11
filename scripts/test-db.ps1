@@ -13,11 +13,11 @@ $root = Split-Path -Parent $PSScriptRoot
 $image = 'public.ecr.aws/supabase/postgres:17.12.0.006'
 $name = 'baby360-db-test'
 
-function Invoke-Psql([string]$File) {
+function Invoke-Psql([string]$File, [string]$User = 'postgres') {
   # psql ecrit les NOTICE sur stderr : on les affiche sans les traiter comme des erreurs
   $previous = $ErrorActionPreference
   $ErrorActionPreference = 'Continue'
-  docker exec -e PGCLIENTENCODING=UTF8 $name psql -U postgres -h localhost -v ON_ERROR_STOP=1 -q -t -f $File 2>&1 |
+  docker exec -e PGCLIENTENCODING=UTF8 $name psql -U $User -d postgres -h localhost -v ON_ERROR_STOP=1 -q -t -f $File 2>&1 |
     ForEach-Object { "$_" -replace '^psql:[^ ]+ NOTICE:\s+', '' } |
     Where-Object { $_.Trim() -ne '' } |
     ForEach-Object { Write-Host $_ }
@@ -42,6 +42,9 @@ try {
   docker exec $name mkdir -p /tmp/baby360 | Out-Null
   docker cp (Join-Path $root 'supabase/migrations') "${name}:/tmp/baby360/migrations" | Out-Null
   docker cp (Join-Path $root 'supabase/tests') "${name}:/tmp/baby360/tests" | Out-Null
+
+  Write-Host '== Compatibilite Auth (base de test)'
+  Invoke-Psql '/tmp/baby360/tests/auth_compat.sql' 'supabase_admin'
 
   $files = Get-ChildItem (Join-Path $root 'supabase/migrations') -Filter *.sql | Sort-Object Name
   foreach ($f in $files) {

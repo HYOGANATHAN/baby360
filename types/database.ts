@@ -1591,10 +1591,49 @@ export type Database = {
         Args: { p_token: string }
         Returns: string
       }
+      admin_delete_row: {
+        Args: { p_key: Json; p_table: string }
+        Returns: undefined
+      }
+      admin_delete_user: { Args: { p_user: string }; Returns: string }
+      admin_pk_condition: { Args: { p_meta: Json }; Returns: string }
+      admin_set_admin: {
+        Args: { p_is_admin: boolean; p_user: string }
+        Returns: undefined
+      }
+      admin_set_blocked: {
+        Args: { p_blocked: boolean; p_user: string }
+        Returns: undefined
+      }
+      admin_set_password: {
+        Args: { p_password: string; p_user: string }
+        Returns: undefined
+      }
+      admin_table_meta: { Args: { p_table: string }; Returns: Json }
+      admin_table_rows: {
+        Args: {
+          p_limit?: number
+          p_offset?: number
+          p_search?: string
+          p_table: string
+        }
+        Returns: Json
+      }
+      admin_tables: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_update_row: {
+        Args: { p_changes: Json; p_key: Json; p_table: string }
+        Returns: undefined
+      }
+      admin_users: {
+        Args: { p_limit?: number; p_offset?: number; p_search?: string }
+        Returns: Json
+      }
+      assert_admin: { Args: Record<PropertyKey, never>; Returns: string }
       baby_event_data_is_valid: {
         Args: { p_data: Json; p_ended_at: string; p_type: string }
         Returns: boolean
       }
+      close_user_sessions: { Args: { p_user: string }; Returns: undefined }
       consume_rate_limit: {
         Args: { p_action: string; p_limit: number; p_window_seconds: number }
         Returns: boolean
@@ -1607,6 +1646,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      delete_account_internal: { Args: { p_uid: string }; Returns: string }
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: string }
       ensure_household: { Args: { p_name?: string }; Returns: string }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
@@ -1615,6 +1655,7 @@ export type Database = {
         Returns: boolean
       }
       is_household_owner: { Args: { p_household_id: string }; Returns: boolean }
+      is_user_blocked: { Args: { p_user: string }; Returns: boolean }
       jsonb_num_between: {
         Args: { hi: number; j: Json; k: string; lo: number }
         Returns: boolean
@@ -1633,6 +1674,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      my_account_blocked: { Args: Record<PropertyKey, never>; Returns: boolean }
       my_household_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
       purge_audit_logs: { Args: { p_keep?: string }; Returns: number }
       remove_household_member: {

@@ -47,6 +47,10 @@ export default function PrivacyPage() {
       <ul>
         <li>L&apos;autre parent du foyer, s&apos;il a accepté votre invitation.</li>
         <li>
+          Les administrateurs du service, uniquement pour l&apos;assistance, la correction d&apos;une erreur ou une demande
+          de suppression : chacune de leurs actions est enregistrée dans un journal.
+        </li>
+        <li>
           Les prestataires techniques qui hébergent l&apos;application et la base de données (Supabase, et l&apos;hébergeur du site) : {TODO}{" "}
           (noms, région d&apos;hébergement, garanties en cas de transfert hors de l&apos;Union européenne).
         </li>

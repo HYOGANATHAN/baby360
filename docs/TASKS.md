@@ -88,6 +88,8 @@ Reportés en phase 6 : photo du bébé (bucket `baby-photos` prêt), écran du s
 - [x] Mesures de performance locales (sans bridage réseau) : premier affichage < 0,2 s, aucun décalage de mise en page, ~300 Ko de JavaScript par page (430 Ko sur Statistiques)
 - [x] Déploiement préparé : [DEPLOIEMENT.md](DEPLOIEMENT.md) — **non réalisé** (comptes et projets à créer par une personne habilitée)
 
+- [x] Console d'administration : comptes (nouveau mot de passe, blocage, rôle administrateur, suppression) et toutes les tables (parcours, recherche, modification, suppression), journalisée, sans clé secrète
+
 ### Après le MVP
 
 - [ ] Déployer (voir les bloquants de DEPLOIEMENT.md : HDS, mentions légales, envois de 10 Mo sur Vercel)

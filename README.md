@@ -62,7 +62,7 @@ Renseignez `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` 
 npm run dev
 ```
 
-Comptes de démonstration (pile locale uniquement) : `demo@exemple.test` / `Demo-bebe-2026`, avec un bébé fictif « Lou » et 14 jours d'activités ; `admin@exemple.test` / `Admin-demo-2026` pour l'administration du catalogue. Le catalogue (marques, enseignes, prix, promotions) est entièrement inventé.
+Comptes de démonstration (pile locale uniquement) : `demo@exemple.test` / `Demo-bebe-2026`, avec un bébé fictif « Lou » et 14 jours d'activités ; `admin@exemple.test` / `Admin-demo-2026` pour l'administration (catalogue, comptes des utilisateurs, données de toutes les tables). Le catalogue (marques, enseignes, prix, promotions) est entièrement inventé.
 
 Pour donner le rôle administrateur à un compte (catalogue), dans l'éditeur SQL de Supabase : `update public.profiles set is_admin = true where id = '<uuid du compte>';`
 

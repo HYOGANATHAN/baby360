@@ -6,6 +6,8 @@ const SECTIONS = [
   { key: "produits", href: "/admin/produits", label: "Produits et offres" },
   { key: "promotions", href: "/admin/promotions", label: "Promotions" },
   { key: "marques", href: "/admin/marques", label: "Marques et enseignes" },
+  { key: "utilisateurs", href: "/admin/utilisateurs", label: "Utilisateurs" },
+  { key: "donnees", href: "/admin/donnees", label: "Données" },
 ] as const;
 
 export function AdminNav({ current }: { current: (typeof SECTIONS)[number]["key"] }) {

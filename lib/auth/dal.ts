@@ -33,7 +33,13 @@ export const getAppContext = cache(async () => {
   const user = await requireUser();
   const supabase = await createClient();
 
-  let { data: householdId } = await supabase.rpc("current_household_id");
+  const [currentRes, blockedRes] = await Promise.all([supabase.rpc("current_household_id"), supabase.rpc("my_account_blocked")]);
+  if (blockedRes.data === true) {
+    // Compte bloqué par un administrateur : la base ne lui montre déjà plus rien.
+    // La déconnexion (écriture de cookies) se fait dans un gestionnaire de route.
+    redirect("/compte-bloque");
+  }
+  let householdId = currentRes.data;
   if (!householdId) {
     const created = await supabase.rpc("ensure_household", {});
     // Une requête simultanée a pu créer le foyer entre-temps : on relit.

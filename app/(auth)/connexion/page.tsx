@@ -39,6 +39,11 @@ async function SignInWithParams({ searchParams }: Pick<PageProps<"/connexion">, 
   const params = await searchParams;
   return (
     <>
+      {params.compte === "bloque" && (
+        <p className="rounded-xl bg-low-soft px-3 py-2.5 text-sm font-medium text-low" role="alert">
+          Ce compte est bloqué. Contactez l&apos;administrateur du service.
+        </p>
+      )}
       {params.compte === "supprime" && (
         <p className="rounded-xl bg-ok-soft px-3 py-2.5 text-sm font-medium text-ok" role="status">
           Votre compte a été supprimé.

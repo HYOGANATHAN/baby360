@@ -346,6 +346,100 @@ select tests.expect('les autres comptes ne sont pas touchés', (select count(*) 
 set role authenticated;
 
 -- -----------------------------------------------------------------------------
+-- Console d'administration : comptes et données
+-- -----------------------------------------------------------------------------
+select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
+reset role;
+insert into public.budgets (household_id, month, amount_eur) select ha, date '2026-01-01', 150 from ctx;
+set role authenticated;
+select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
+select tests.expect_error('admin : liste des comptes refusée à un parent', 'select public.admin_users()', array['42501']);
+select tests.expect_error('admin : tables refusées à un parent', 'select public.admin_tables()', array['42501']);
+select tests.expect_error('admin : modification de données refusée à un parent',
+  $q$select public.admin_update_row('babies', '{"id":"b0000000-0000-4000-8000-0000000000b1"}', '{"first_name":"X"}')$q$, array['42501']);
+select tests.expect_error('admin : mot de passe d''un autre refusé à un parent',
+  $q$select public.admin_set_password('cccccccc-0000-4000-8000-000000000003', 'Nouveau-2026')$q$, array['42501']);
+select tests.expect_error('admin : fonctions internes inaccessibles',
+  $q$select public.delete_account_internal('cccccccc-0000-4000-8000-000000000003')$q$, array['42501']);
+
+select tests.login('dddddddd-0000-4000-8000-000000000004');
+select tests.expect('admin : liste et recherche des comptes',
+  (public.admin_users() ->> 'total')::int = 4
+  and (public.admin_users('camille') -> 'rows' -> 0 ->> 'email') = 'camille@exemple.test'
+  and (public.admin_users('camille') -> 'rows' -> 0 ->> 'household_name') is not null);
+select tests.expect('admin : tables listées, table sans clé exclue',
+  exists (select 1 from jsonb_array_elements(public.admin_tables()) t where t ->> 'table' = 'babies' and (t ->> 'rows')::int >= 1)
+  and not exists (select 1 from jsonb_array_elements(public.admin_tables()) t where t ->> 'table' = 'rate_limit_hits'));
+select tests.expect('admin : lignes de toutes les familles, recherche',
+  (public.admin_table_rows('babies', 'LOU') ->> 'total')::int >= 1
+  and (public.admin_table_rows('babies', 'aucun-bebe-de-ce-nom') ->> 'total')::int = 0);
+select tests.expect('admin : colonne secrète masquée et non modifiable',
+  exists (select 1 from jsonb_array_elements(public.admin_table_rows('household_invitations') -> 'columns') c
+           where c ->> 'name' = 'token_hash' and (c ->> 'masked')::boolean and not (c ->> 'editable')::boolean)
+  and not exists (select 1 from jsonb_array_elements(public.admin_table_rows('household_invitations') -> 'rows') r where r ? 'token_hash'));
+select public.admin_update_row('babies', '{"id":"b0000000-0000-4000-8000-0000000000b1"}', '{"first_name":"Lou-Anne","birth_weight_kg":"3.5"}');
+select tests.expect('admin : ligne modifiée (valeurs converties au bon type)',
+  (public.admin_table_rows('babies', 'lou-anne') -> 'rows' -> 0 ->> 'birth_weight_kg')::numeric = 3.5);
+select tests.expect('admin : modification journalisée sans les valeurs',
+  exists (select 1 from public.audit_logs where action = 'admin_update' and entity = 'babies' and actor_id = 'dddddddd-0000-4000-8000-000000000004'
+           and details = '{"columns":["first_name","birth_weight_kg"]}'::jsonb));
+select tests.expect_error('admin : clé primaire non modifiable',
+  $q$select public.admin_update_row('babies', '{"id":"b0000000-0000-4000-8000-0000000000b1"}', '{"id":"b0000000-0000-4000-8000-0000000000b9"}')$q$, array['22023']);
+select tests.expect_error('admin : rôle administrateur non modifiable par l''éditeur',
+  format($q$select public.admin_update_row('profiles', '{"id":"%s"}', '{"is_admin":true}')$q$, 'aaaaaaaa-0000-4000-8000-000000000001'), array['22023']);
+select tests.expect_error('admin : contraintes de la table toujours appliquées',
+  $q$select public.admin_update_row('babies', '{"id":"b0000000-0000-4000-8000-0000000000b1"}', format('{"birth_date":"%s"}', current_date + 10)::jsonb)$q$, array['23514']);
+select tests.expect_error('admin : table inconnue refusée (pas d''injection)',
+  $q$select public.admin_table_rows('babies; drop table public.babies')$q$, array['22023']);
+select tests.expect_error('admin : table système refusée', $q$select public.admin_table_rows('pg_authid')$q$, array['22023']);
+select tests.expect_error('admin : journal non modifiable',
+  $q$select public.admin_delete_row('audit_logs', '{"id":1}')$q$, array['22023']);
+select tests.expect_error('admin : ligne introuvable signalée',
+  $q$select public.admin_delete_row('babies', '{"id":"b0000000-0000-4000-8000-0000000000ff"}')$q$, array['P0002']);
+select public.admin_delete_row('budgets', format('{"household_id":"%s","month":"2026-01-01"}', (select ha from ctx))::jsonb);
+select tests.expect('admin : suppression par clé composée',
+  (public.admin_table_rows('budgets', '2026-01-01') ->> 'total')::int = 0);
+
+select tests.expect_error('admin : mot de passe faible refusé',
+  $q$select public.admin_set_password('cccccccc-0000-4000-8000-000000000003', 'court')$q$, array['22023']);
+select tests.expect_error('admin : compte introuvable signalé',
+  $q$select public.admin_set_password('99999999-0000-4000-8000-000000000099', 'Nouveau-mdp-2026')$q$, array['P0002']);
+select public.admin_set_password('cccccccc-0000-4000-8000-000000000003', 'Nouveau-mdp-2026');
+select tests.expect_error('admin : pas de blocage de son propre compte',
+  $q$select public.admin_set_blocked('dddddddd-0000-4000-8000-000000000004', true)$q$, array['22023']);
+select tests.expect_error('admin : pas de retrait de son propre rôle',
+  $q$select public.admin_set_admin('dddddddd-0000-4000-8000-000000000004', false)$q$, array['22023']);
+select tests.expect_error('admin : pas de suppression de son propre compte ici',
+  $q$select public.admin_delete_user('dddddddd-0000-4000-8000-000000000004')$q$, array['22023']);
+select public.admin_set_blocked('cccccccc-0000-4000-8000-000000000003', true);
+reset role;
+select tests.expect('blocage : date finie (lisible par Supabase Auth), sessions fermées',
+  (select isfinite(banned_until) and banned_until > now() + interval '50 years' from auth.users where id = 'cccccccc-0000-4000-8000-000000000003'));
+set role authenticated;
+select tests.login('cccccccc-0000-4000-8000-000000000003');
+select tests.expect('compte bloqué : plus aucune donnée visible', public.my_account_blocked() and (select count(*) from public.households) = 0);
+select tests.login('dddddddd-0000-4000-8000-000000000004');
+select public.admin_set_blocked('cccccccc-0000-4000-8000-000000000003', false);
+select public.admin_set_admin('cccccccc-0000-4000-8000-000000000003', true);
+select tests.login('cccccccc-0000-4000-8000-000000000003');
+select tests.expect('compte débloqué et promu administrateur', not public.my_account_blocked() and (select count(*) from public.households) = 1 and public.is_admin());
+select tests.login('dddddddd-0000-4000-8000-000000000004');
+select public.admin_set_admin('cccccccc-0000-4000-8000-000000000003', false);
+reset role;
+select tests.expect('nouveau mot de passe enregistré (bcrypt), jamais en clair',
+  (select encrypted_password = extensions.crypt('Nouveau-mdp-2026', encrypted_password) from auth.users where id = 'cccccccc-0000-4000-8000-000000000003')
+  and not exists (select 1 from public.audit_logs where details::text like '%Nouveau-mdp%'));
+insert into auth.users (id, email, raw_user_meta_data, aud, role) values
+  ('99999999-0000-4000-8000-000000000007', 'gil@exemple.test', '{}', 'authenticated', 'authenticated');
+set role authenticated;
+select tests.login('dddddddd-0000-4000-8000-000000000004');
+select tests.expect('admin : suppression d''un compte et de son foyer',
+  public.admin_delete_user('99999999-0000-4000-8000-000000000007') = 'household_deleted');
+select tests.expect('admin : compte supprimé absent de la liste, rôle retiré à C',
+  (public.admin_users('gil@') ->> 'total')::int = 0
+  and (public.admin_users('autre@') -> 'rows' -> 0 ->> 'is_admin')::boolean = false);
+
+-- -----------------------------------------------------------------------------
 -- Visiteur non connecté : aucun accès
 -- -----------------------------------------------------------------------------
 reset role;
@@ -355,6 +449,7 @@ select tests.expect_error('anonyme : lecture des bébés refusée', 'select * fr
 select tests.expect_error('anonyme : lecture du catalogue refusée', 'select * from public.products', array['42501']);
 select tests.expect_error('anonyme : appel RPC refusé', $q$select public.ensure_household('x')$q$, array['42501']);
 select tests.expect_error('anonyme : effacement de compte refusé', 'select public.delete_my_account()', array['42501']);
+select tests.expect_error('anonyme : console d''administration refusée', 'select public.admin_users()', array['42501']);
 
 reset role;
 \echo 'TOUS LES TESTS DE SÉCURITÉ SONT PASSÉS'

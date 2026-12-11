@@ -51,6 +51,17 @@ Les informations de santé d'un enfant sont des données sensibles au sens du RG
 - **Conservation** : journal d'audit 13 mois (`purge_audit_logs`, réservée à `service_role`, à planifier), compteurs anti-abus 24 h, invitations 7 jours.
 - Pages publiques `/confidentialite` et `/mentions-legales` : elles décrivent le fonctionnement réel, ne revendiquent aucune conformité et signalent les champs à compléter.
 
+## Console d'administration
+
+- Rubriques « Utilisateurs » et « Données » de `/admin`, réservées aux comptes `is_admin` (404 pour les autres, refus 42501 en base).
+- **Aucune clé `service_role` dans l'application** : tout passe par des fonctions `admin_*` (security definer, `search_path` vide) qui vérifient `is_admin()` et écrivent dans `audit_logs` (action, table, clé, noms des colonnes ; jamais les valeurs ni les mots de passe). Les administrateurs lisent ce journal.
+- **Mots de passe** : jamais lisibles (bcrypt). L'administrateur en définit un nouveau (mêmes règles qu'à l'inscription) ; les sessions ouvertes du compte sont fermées.
+- **Blocage** : `banned_until` à +100 ans (une valeur `infinity` fait planter Supabase Auth), sessions fermées, connexion refusée par Supabase Auth ; en base, un compte bloqué ne voit plus aucune donnée (`my_household_ids`, `is_admin`) dès sa requête suivante, et l'application le déconnecte.
+- **Garde-fous** : un administrateur ne peut ni se bloquer, ni se retirer le rôle, ni se supprimer depuis la console ; suppression d'un compte confirmée par la saisie de son e-mail (fichiers du foyer effacés d'abord) ; le rôle admin ne se change pas par l'éditeur de tables ; journal d'audit et profils non supprimables par l'éditeur.
+- **Éditeur de tables** : nom de table vérifié dans le catalogue PostgreSQL (tables publiques à clé primaire), identifiants entre guillemets, valeurs converties par `jsonb_populate_record` : pas d'injection SQL (testé). Contraintes, déclencheurs et clés étrangères restent appliqués. Colonnes `token`/`hash`/`secret`/`password` jamais renvoyées. Clés primaires et colonnes d'auteur non modifiables.
+- Les fichiers (documents, photos) d'une ligne ou d'un foyer supprimés sont effacés du stockage (politique Storage réservée aux administrateurs : lecture et suppression, jamais d'envoi).
+- Testé : 31 vérifications SQL (`npm run test:db`) et 3 parcours navigateur par format d'écran.
+
 ## En-têtes et limites (phase 6)
 
 - CSP : `default-src 'self'`, seule origine tierce le projet Supabase (API, temps réel, images signées), `frame-ancestors 'none'`, `object-src 'none'`, `form-action 'self'`. Les scripts en ligne de Next.js sont permis par `'unsafe-inline'` : une CSP à nonce rendrait toutes les pages dynamiques. Aucune violation relevée sur les 21 pages auditées.
