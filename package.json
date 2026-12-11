@@ -16,6 +16,7 @@
     "supabase:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/supabase-local.ps1 stop",
     "types:gen": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/gen-types.ps1",
     "dev:local": "node scripts/dev-local.mjs",
+    "dev:reseau": "node scripts/dev-network.mjs",
     "db:bundle": "node scripts/bundle-migrations.mjs",
     "data:soins": "node scripts/import-care-data.mjs"
   },

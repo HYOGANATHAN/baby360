@@ -1,5 +1,6 @@
 "use client";
 
+import { randomId } from "@/lib/random-id";
 import { useActionState, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { saveEvent } from "@/app/(app)/suivi/actions";
@@ -70,7 +71,7 @@ export function EventForm({
   onDone: () => void;
 }) {
   const [state, action, pending] = useActionState(saveEvent, initialFormState);
-  const [clientId] = useState(() => crypto.randomUUID());
+  const [clientId] = useState(() => randomId());
   const [volume, setVolume] = useState(str(initial?.data.volume_ml) ?? (type === "bottle" ? "120" : ""));
   const uid = useId();
   const e = state.fieldErrors ?? {};

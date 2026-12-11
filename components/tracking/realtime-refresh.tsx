@@ -1,5 +1,6 @@
 "use client";
 
+import { randomId } from "@/lib/random-id";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -38,7 +39,7 @@ export function RealtimeRefresh({ householdId, tables = DEFAULT_TABLES }: { hous
       if (cancelled) return;
       // Nom unique : un canal en cours de fermeture (navigation, remontage)
       // ne doit pas être réutilisé.
-      channel = supabase.channel(`foyer-${householdId}-${crypto.randomUUID()}`);
+      channel = supabase.channel(`foyer-${householdId}-${randomId()}`);
       for (const table of key.split(",")) {
         channel.on("postgres_changes", { event: "*", schema: "public", table, filter: `household_id=eq.${householdId}` }, refresh);
       }

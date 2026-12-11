@@ -3,6 +3,8 @@ import { securityHeaders } from "./lib/security-headers";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Mode réseau (npm run dev:reseau) : autorise l'adresse Wi-Fi du PC en développement.
+  allowedDevOrigins: process.env.BABY360_DEV_HOST ? [process.env.BABY360_DEV_HOST] : [],
   async headers() {
     return [
       {

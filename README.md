@@ -68,6 +68,19 @@ Comptes de démonstration (pile locale uniquement) : `demo@exemple.test` / `Demo
 
 Pour donner le rôle administrateur à un compte (catalogue), dans l'éditeur SQL de Supabase : `update public.profiles set is_admin = true where id = '<uuid du compte>';`
 
+## Tester sur un téléphone (même Wi-Fi)
+
+```powershell
+npm run dev:reseau
+```
+
+- La commande affiche l'adresse à ouvrir sur le téléphone, par exemple `http://192.168.1.20:3200` (le PC et le téléphone sur le même Wi-Fi). Sur le PC aussi, utiliser cette adresse plutôt que `localhost` dans ce mode.
+- Arrêter d'abord `npm run dev:local` s'il tourne (même port 3200). `Ctrl+C` arrête tout.
+- La pile Supabase locale reste liée à `127.0.0.1` ; un relais l'ouvre sur l'adresse Wi-Fi (port 54421) seulement pendant la session.
+- Pare-feu Windows : autoriser Node.js sur les **réseaux privés** à la première demande (ports 3200 et 54421). Le Wi-Fi doit être déclaré « privé ».
+- **Réseau de confiance uniquement** (Wi-Fi personnel, partage de connexion du téléphone) : la pile locale utilise les clés de développement publiques de Supabase. Un Wi-Fi d'entreprise ou public isole souvent les appareils ; il ne faut de toute façon pas y exposer la pile.
+- Adresse imposée si la détection se trompe : `npm run dev:reseau -- 192.168.1.20`.
+
 ## Tests
 
 | Commande | Contenu | Prérequis |
