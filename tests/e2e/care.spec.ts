@@ -71,6 +71,28 @@ test.describe("santé : trouver un pédiatre, une PMI ou des urgences", () => {
     await page.goto("/sante/trouver?q=Zzyzxville");
     await expect(page.getByRole("status")).toContainText("Aucune commune française ne correspond");
 
+    // Liste de villes : saisie, flèche bas, Entrée (le filtre est conservé), puis choix à la souris
+    await page.goto("/sante/trouver?filtre=pmi");
+    const city = page.getByRole("combobox", { name: "Ville ou code postal" });
+    const options = page.getByRole("listbox", { name: "Communes proposées" }).getByRole("option");
+    await city.fill("Grenob");
+    await expect(options.first()).toContainText("Grenoble");
+    await expect(city).toHaveAttribute("aria-expanded", "true");
+    await city.press("ArrowDown");
+    await expect(options.first()).toHaveAttribute("aria-selected", "true");
+    await city.press("Enter");
+    await expect(page).toHaveURL(/commune=38185/);
+    await expect(page).toHaveURL(/filtre=pmi/);
+    await expect(page.getByText(/Autour de Grenoble/)).toBeVisible();
+    await city.fill("75015");
+    await options.filter({ hasText: "Paris 15e" }).click();
+    await expect(page).toHaveURL(/commune=75115/);
+    await expect(page.getByText(/Autour de Paris 15e Arrondissement/)).toBeVisible();
+    await city.fill("Lyo");
+    await expect(options.first()).toBeVisible();
+    await city.press("Escape");
+    await expect(city).toHaveAttribute("aria-expanded", "false");
+
     // « Autour de moi » : position simulée (Nantes), arrondie à 0,01°
     await context.grantPermissions(["geolocation"]);
     await context.setGeolocation({ latitude: 47.218371, longitude: -1.553621 });

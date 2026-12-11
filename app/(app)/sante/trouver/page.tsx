@@ -3,11 +3,11 @@ import { ExternalLinkIcon, MapPinIcon, PhoneIcon, SearchIcon, SirenIcon } from "
 import Link from "next/link";
 import { ChipLinks } from "@/components/catalog/chip-links";
 import { FavoriteButton } from "@/components/catalog/favorite-button";
+import { CommuneCombobox } from "@/components/care/commune-combobox";
 import { LocateButton } from "@/components/care/locate-button";
 import { PageHeader } from "@/components/layout/page-header";
 import { HEALTH_TABS, SectionTabs } from "@/components/layout/section-tabs";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   CARE_RESULT_LIMIT,
@@ -107,7 +107,7 @@ export default async function FindCarePage({ searchParams }: PageProps<"/sante/t
 
       <EmergencyNotice />
 
-      <section aria-labelledby="care-search-title" className="mb-5 rounded-[28px] glass ring-1 ring-white/70 p-4 sm:p-5">
+      <section aria-labelledby="care-search-title" className="relative z-20 mb-5 rounded-[28px] glass ring-1 ring-white/70 p-4 sm:p-5">
         <h2 id="care-search-title" className="mb-3 text-lg font-bold">
           Trouver un soin
         </h2>
@@ -116,14 +116,11 @@ export default async function FindCarePage({ searchParams }: PageProps<"/sante/t
             {filtre !== "tout" && <input type="hidden" name="filtre" value={filtre} />}
             <div className="grid min-w-[14rem] flex-1 gap-1.5">
               <Label htmlFor="care-q">Ville ou code postal</Label>
-              <Input
+              <CommuneCombobox
                 id="care-q"
-                name="q"
                 defaultValue={q || (origin?.commune ? origin.label.replace(/\s\(\d{5}\)$/, "") : "")}
-                placeholder="Ex. : Nantes, 69003"
-                autoComplete="address-level2"
-                required
-                maxLength={80}
+                filtre={filtre}
+                rayon={rayon}
               />
             </div>
             <div className="grid gap-1.5">

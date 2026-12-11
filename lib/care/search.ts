@@ -86,6 +86,21 @@ export function distanceKm(a: { lat: number; lon: number }, b: { lat: number; lo
   return Math.round(6371 * 2 * Math.asin(Math.sqrt(h)) * 10) / 10;
 }
 
+/** Nom court pour une liste : « Lyon 3e Arrondissement » → « Lyon 3e ». */
+export const communeShortName = (name: string) => name.replace(/\s+Arrondissement$/i, "");
+
+/** Codes postaux d'une commune pour une liste : celui tapé s'il y en a un, sinon le seul ou la plage. */
+export function communePostalLabel(c: { postal_codes: string[] }, query = ""): string {
+  const codes = [...c.postal_codes].sort();
+  const typed = query.trim();
+  if (/^\d{2,5}$/.test(typed)) {
+    const match = codes.find((p) => p.startsWith(typed));
+    if (match) return match;
+  }
+  if (codes.length <= 1) return codes[0] ?? "";
+  return `${codes[0]} à ${codes.at(-1)}`;
+}
+
 export const formatDistance = (km: number) =>
   km < 1 ? "à moins d'1 km" : `à ${km.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} km`;
 

@@ -3,7 +3,9 @@ import {
   CARE_FILTERS,
   careHref,
   distanceKm,
+  communePostalLabel,
   communeQuery,
+  communeShortName,
   formatDistance,
   normalizeSearch,
   parseCoordinate,
@@ -79,5 +81,20 @@ describe("annuaire de soins : liens et mise en forme", () => {
 
   it("compose un lien d'appel sans espaces", () => {
     expect(telHref("04 76 76 50 26")).toBe("tel:0476765026");
+  });
+});
+
+describe("annuaire de soins : liste de communes", () => {
+  it("raccourcit les arrondissements", () => {
+    expect(communeShortName("Lyon 3e Arrondissement")).toBe("Lyon 3e");
+    expect(communeShortName("Paris")).toBe("Paris");
+  });
+
+  it("affiche le code postal tapé, le seul, ou la plage", () => {
+    const marseille = { postal_codes: ["13016", "13001", "13008"] };
+    expect(communePostalLabel(marseille, "1300")).toBe("13001");
+    expect(communePostalLabel(marseille, "marseille")).toBe("13001 à 13016");
+    expect(communePostalLabel({ postal_codes: ["44000"] })).toBe("44000");
+    expect(communePostalLabel({ postal_codes: [] })).toBe("");
   });
 });
