@@ -23,17 +23,21 @@ Toutes les requêtes à la base partent **avec la session de l'utilisateur** et 
 | Dossier | Rôle |
 | --- | --- |
 | `app/(auth)/` | Connexion, inscription, mot de passe oublié ; `actions.ts` contient les Server Actions d'authentification |
-| `app/(app)/` | Application privée : coquille (menu, barre mobile), tableau de bord, profil bébé (`bebe/`), suivi (`suivi/`), statistiques, comparateur (couches, `equipements/`), promotions, favoris (action), stocks (`courses/`), budget, paramètres, admin (vue d'ensemble, `produits/`, `promotions/`, `marques/`) |
+| `app/(app)/` | Application privée : coquille (menu, barre mobile), tableau de bord, profil bébé (`bebe/`), suivi (`suivi/`), statistiques, comparateur (couches, `equipements/`), promotions, favoris (action), stocks (`courses/`), budget, santé (`documents/`, ouverture d'un document par route), calendrier, famille, paramètres, admin (vue d'ensemble, `produits/`, `promotions/`, `marques/`) |
 | `app/auth/confirm/` | Route des liens reçus par e-mail (PKCE ou `token_hash`) |
 | `app/configuration/` | Page affichée tant que Supabase n'est pas configuré |
 | `components/ui/` | Composants shadcn/ui (Base UI), adaptés : hauteur 44 px, coins arrondis |
 | `components/forms/`, `layout/`, `brand/` | Composants propres à Baby 360 |
+| `components/health/`, `calendar/`, `family/` | Formulaires et listes du dossier de santé, des documents, du calendrier, des invitations et des tâches |
+| `app/(auth)/rejoindre/` | Acceptation d'une invitation (publique : lit le jeton dans le fragment, le garde le temps de la connexion) |
 | `components/stock/` | Cartes de stock et formulaires (achat, recomptage), liste de courses, formulaires de dépense et de budget |
 | `components/forms/use-action-form.ts` | État partagé des formulaires : toast de succès, saisie conservée après une erreur |
 | `components/catalog/` | Cartes de produit, filtres en liens, bouton favori, badges de disponibilité, liens marchands |
 | `components/baby/`, `tracking/`, `stats/` | Sélecteur de bébé ; saisie, chronomètres, historique, temps réel ; graphiques Recharts et palette validée |
 | `lib/time.ts`, `lib/baby/`, `lib/tracking/` | Fonctions pures : fuseau Europe/Paris, âge, schémas de saisie par type, agrégats statistiques ; `queries.ts` (serveur) lit les activités |
 | `lib/stock.ts`, `lib/budget.ts` | Autonomie, état et alertes de stock ; mois, résumé du budget, répartition par catégorie (fonctions pures testées) |
+| `lib/health.ts`, `lib/calendar.ts` | Type réel d'un fichier, tailles, échéances ; grille du mois, rappels, tri des tâches (fonctions pures testées) |
+| `lib/storage.ts` | Envoi contrôlé, suppression et liens signés des fichiers du foyer |
 | `lib/household/queries.ts` | Lectures du foyer : niveaux de stock, mouvements, liste de courses, dépenses, budget |
 | `lib/catalog/` | Prix par couche et livré, meilleure offre, taille conseillée, promotions (expiration, tris) ; `queries.ts` lit le catalogue |
 | `lib/auth/` | Routes publiques, redirections sûres, couche d'accès aux données |

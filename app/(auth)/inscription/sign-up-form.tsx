@@ -6,11 +6,12 @@ import { Button } from "@/components/ui/button";
 import { initialFormState } from "@/lib/validation/auth";
 import { signUp } from "../actions";
 
-export function SignUpForm() {
+export function SignUpForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState(signUp, initialFormState);
   if (state.status === "success") return <FormMessage status="success" message={state.message} />;
   return (
     <form action={action} className="grid gap-4" noValidate>
+      <input type="hidden" name="next" value={next} />
       <FormMessage status={state.status} message={state.message} />
       <FormField
         name="displayName"

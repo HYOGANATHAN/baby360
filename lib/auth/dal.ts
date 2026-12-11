@@ -36,8 +36,9 @@ export const getAppContext = cache(async () => {
   let { data: householdId } = await supabase.rpc("current_household_id");
   if (!householdId) {
     const created = await supabase.rpc("ensure_household", {});
-    if (created.error) throw new Error("Impossible de préparer votre foyer.");
-    householdId = created.data;
+    // Une requête simultanée a pu créer le foyer entre-temps : on relit.
+    householdId = created.error ? (await supabase.rpc("current_household_id")).data : created.data;
+    if (!householdId) throw new Error("Impossible de préparer votre foyer.");
   }
 
   const [profileRes, householdRes, membersRes] = await Promise.all([

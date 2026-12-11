@@ -65,13 +65,19 @@ Note : la liste de courses est un onglet de « Stocks » (`/stocks/courses`), po
 
 ## Phase 5 — santé et famille
 
-- [ ] Dossier de santé, documents (envoi dans `medical-documents`)
-- [ ] Calendrier, rappels
-- [ ] Invitation du second parent depuis l'interface, retrait d'un membre
-- [ ] Tâches partagées
+- [x] Dossier de santé par bébé : vaccins (fait / prévu), traitements (en cours / arrêté), allergies, notes ; ajout, modification, suppression
+- [x] Documents : envoi réel dans le bucket privé `medical-documents` (service de stockage ajouté à la pile locale), type vérifié sur le contenu du fichier, 10 Mo, ouverture et téléchargement par lien de 60 s, échéance (carte de mutuelle…), suppression du fichier
+- [x] Calendrier partagé : grille du mois (ordinateur), liste (mobile), rendez-vous avec rappel prédéfini, rappels libres, rappels du jour et prochains rendez-vous sur le tableau de bord
+- [x] Invitation du second parent par lien (jeton dans le fragment `#`, jamais envoyé au serveur), réservée à l'adresse invitée, inscription puis retour sur l'invitation ; annulation ; retrait d'un parent ; quitter le foyer
+- [x] Tâches partagées : assignation à un parent, échéance, en retard, temps réel
+- [x] Correctif base : recréation du foyer sans conflit entre requêtes simultanées (migration 0011)
+- [x] Tests : 10 unitaires, 10 navigateur (ordinateur et mobile)
+
+Reportés en phase 6 : photo du bébé (bucket `baby-photos` prêt), écran du stock de lait maternel (schéma prêt), envoi d'e-mails (invitation, rappels).
 
 ## Phase 6 — finition
 
 - [ ] Export et suppression du compte (RGPD), politique de confidentialité
+- [ ] Photo du bébé, stock de lait maternel
 - [ ] Audit d'accessibilité (axe), performance, en-têtes de sécurité
 - [ ] Tests e2e complets, déploiement (Vercel ou équivalent, offre gratuite)

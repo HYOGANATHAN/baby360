@@ -339,3 +339,65 @@ begin
   raise notice 'Stocks, courses et budget démo créés.';
 end
 $stock$;
+
+-- =============================================================================
+-- Santé, calendrier et tâches du foyer démo (phase 5). Tout est FICTIF :
+-- aucune donnée médicale réelle. Pas de document (fichier) dans le jeu démo.
+-- =============================================================================
+do $family$
+declare
+  v_user   uuid := 'de300000-0000-4000-8000-000000000001';
+  v_baby   uuid := 'de300000-0000-4000-8000-0000000000b1';
+  v_house  uuid;
+  v_today  date := (now() at time zone 'Europe/Paris')::date;
+  v_rdv    uuid;
+  paris    constant text := 'Europe/Paris';
+begin
+  if exists (select 1 from auth.users where email not like '%@exemple.test') then
+    raise notice 'Santé démo ignorée : la base contient des comptes réels.';
+    return;
+  end if;
+  select household_id into v_house from public.household_members where user_id = v_user;
+  if v_house is null or not exists (select 1 from public.babies where id = v_baby) then
+    raise notice 'Santé démo ignorée : compte démo absent.';
+    return;
+  end if;
+  if exists (select 1 from public.appointments where household_id = v_house)
+     or exists (select 1 from public.medical_records where household_id = v_house) then
+    raise notice 'Santé et calendrier démo déjà présents.';
+    return;
+  end if;
+
+  insert into public.medical_records (household_id, baby_id, kind, title, details, occurred_on, status)
+  values
+    (v_house, v_baby, 'vaccination', 'Vaccins des 2 mois (exemple)', 'Saisie fictive de démonstration.', v_today - 14, 'done'),
+    (v_house, v_baby, 'vaccination', 'Vaccins des 4 mois (exemple)', null, v_today + 47, 'planned'),
+    (v_house, v_baby, 'medication', 'Vitamine D (exemple)', 'Exemple de traitement quotidien, sans valeur médicale.', v_today - 70, 'active'),
+    (v_house, v_baby, 'note', 'Questions pour le prochain rendez-vous (exemple)', 'Sommeil, reflux, diversification : exemples de questions.', v_today - 2, null);
+
+  insert into public.appointments (id, household_id, baby_id, title, kind, starts_at, location, notes)
+  values (gen_random_uuid(), v_house, v_baby, 'Visite chez le pédiatre (exemple)', 'medical',
+          ((v_today + 2 + time '10:30') at time zone paris), 'Cabinet fictif', null)
+  returning id into v_rdv;
+  insert into public.reminders (household_id, appointment_id, title, remind_at)
+  values (v_house, v_rdv, 'Rappel : Visite chez le pédiatre (exemple)', ((v_today + 1 + time '10:30') at time zone paris));
+
+  insert into public.appointments (household_id, baby_id, title, kind, starts_at, ends_at, location)
+  values
+    (v_house, v_baby, 'Pesée à la PMI (exemple)', 'pmi', ((v_today + 9 + time '14:00') at time zone paris),
+     ((v_today + 9 + time '14:30') at time zone paris), 'PMI du quartier (fictive)'),
+    (v_house, null, 'Visite de la crèche (exemple)', 'daycare', ((v_today - 5 + time '17:30') at time zone paris), null, null),
+    (v_house, v_baby, 'Vaccins des 4 mois (exemple)', 'vaccination', ((v_today + 47 + time '09:15') at time zone paris), null, 'Cabinet fictif');
+
+  insert into public.reminders (household_id, title, remind_at)
+  values (v_house, 'Commander le lait infantile (exemple)', ((v_today + time '08:00') at time zone paris));
+
+  insert into public.family_tasks (household_id, title, assigned_to, due_on, done_at)
+  values
+    (v_house, 'Préparer le sac pour la crèche', v_user, v_today + 3, null),
+    (v_house, 'Envoyer l''attestation à la mutuelle', null, v_today - 1, null),
+    (v_house, 'Ranger les vêtements de naissance', v_user, null, now() - interval '2 days');
+
+  raise notice 'Santé, calendrier et tâches démo créés.';
+end
+$family$;

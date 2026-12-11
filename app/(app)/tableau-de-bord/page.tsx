@@ -13,10 +13,13 @@ import { Timeline } from "@/components/tracking/timeline";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAppContext, getBabies, getCurrentBaby } from "@/lib/auth/dal";
 import { formatAge } from "@/lib/baby/age";
-import { addDays, formatDuration, parisDayKey } from "@/lib/time";
+import { addDays, formatDayRelative, formatDuration, formatTime, parisDayKey } from "@/lib/time";
 import { DIAPER_KINDS, summarizeEvent } from "@/lib/tracking/events";
 import { getEventsBetween, getRunningTimers } from "@/lib/tracking/queries";
 import { getStockLevels } from "@/lib/household/queries";
+import { getAppointmentsBetween, getDueReminders } from "@/lib/household/family-queries";
+import { ReminderDoneButton } from "@/components/calendar/calendar-forms";
+import { APPOINTMENT_KINDS, type AppointmentKind } from "@/lib/calendar";
 import { autonomyLabel, formatQuantity, needsAlert, stockStatus, unitFor } from "@/lib/stock";
 import { dailyStats, lastFeed } from "@/lib/tracking/stats";
 
@@ -63,6 +66,11 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
     getRunningTimers(baby.id),
     getStockLevels(household.id),
   ]);
+  const [reminders, upcoming] = await Promise.all([
+    getDueReminders(household.id, now),
+    getAppointmentsBetween(household.id, now, new Date(now.getTime() + 7 * 86_400_000)),
+  ]);
+  const dueReminders = reminders.filter((r) => parisDayKey(new Date(r.remind_at)) <= todayKey);
   const stockAlerts = stocks.map((st) => ({ ...st, status: stockStatus(st, now) })).filter((st) => needsAlert(st.status));
   const [today] = dailyStats(events, [todayKey], now);
   const feed = lastFeed(events.filter((e) => e.ended_at !== null || e.type === "bottle"));
@@ -74,7 +82,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
 
   return (
     <>
-      <RealtimeRefresh householdId={household.id} tables={["baby_events", "growth_records", "inventory_movements"]} />
+      <RealtimeRefresh householdId={household.id} tables={["baby_events", "growth_records", "inventory_movements", "reminders", "appointments"]} />
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="grid size-14 place-items-center rounded-2xl bg-blush text-[#8a3a58]" aria-hidden>
@@ -130,6 +138,51 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
                 </li>
               ))}
             </ul>
+          </section>
+        )}
+
+        {(dueReminders.length > 0 || upcoming.length > 0) && (
+          <section aria-labelledby="a-venir" className="grid gap-3 rounded-2xl border bg-card p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="a-venir" className="font-bold">
+                À venir
+              </h2>
+              <Link href="/calendrier" className="text-sm font-semibold text-sage-strong hover:underline">
+                Calendrier →
+              </Link>
+            </div>
+            {dueReminders.length > 0 && (
+              <ul aria-label="Rappels du jour" className="grid gap-2">
+                {dueReminders.map((r) => (
+                  <li key={r.id} className="flex flex-wrap items-center gap-3 rounded-xl bg-sand/60 px-3 py-2">
+                    <span className="min-w-0 flex-1 text-sm">
+                      <span className="font-semibold">{r.title}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {formatDayRelative(parisDayKey(new Date(r.remind_at)), todayKey)} à {formatTime(new Date(r.remind_at))}
+                      </span>
+                    </span>
+                    <ReminderDoneButton id={r.id} title={r.title} />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {upcoming.length > 0 && (
+              <ul aria-label="Prochains rendez-vous" className="grid gap-1.5">
+                {upcoming.slice(0, 3).map((a) => {
+                  const start = new Date(a.starts_at);
+                  const kind = APPOINTMENT_KINDS[a.kind as AppointmentKind] ?? APPOINTMENT_KINDS.other;
+                  return (
+                    <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">
+                      <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${kind.tone}`}>{kind.label}</span>
+                      <span className="min-w-0 flex-1 font-medium">{a.title}</span>
+                      <span className="w-full text-xs text-muted-foreground sm:w-auto">
+                        {formatDayRelative(parisDayKey(start), todayKey)} · {formatTime(start)}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </section>
         )}
 

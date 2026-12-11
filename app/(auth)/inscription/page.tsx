@@ -1,11 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import { safeRedirectPath } from "@/lib/auth/routes";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SignUpForm } from "./sign-up-form";
 
 export const metadata: Metadata = { title: "Créer un compte" };
 
-export default function SignUpPage() {
+async function SignUpWithParams({ searchParams }: Pick<PageProps<"/inscription">, "searchParams">) {
+  const params = await searchParams;
+  return <SignUpForm next={safeRedirectPath(params.next)} />;
+}
+
+export default function SignUpPage({ searchParams }: PageProps<"/inscription">) {
   return (
     <Card>
       <CardHeader>
@@ -13,7 +20,9 @@ export default function SignUpPage() {
         <CardDescription>Gratuit. Votre foyer est créé automatiquement ; vous pourrez inviter le second parent ensuite.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-5">
-        <SignUpForm />
+        <Suspense fallback={<div className="h-80 animate-pulse rounded-xl bg-muted" aria-hidden />}>
+          <SignUpWithParams searchParams={searchParams} />
+        </Suspense>
         <p className="text-center text-sm text-muted-foreground">
           Déjà inscrit ?{" "}
           <Link href="/connexion" className="font-semibold text-sage-strong hover:underline">

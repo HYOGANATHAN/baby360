@@ -50,10 +50,9 @@ export default async function SettingsPage() {
                 </li>
               ))}
             </ul>
-            <p className="text-xs text-muted-foreground">
-              L&apos;invitation du second parent depuis l&apos;interface arrive avec le module Famille (phase 5) ; la logique
-              sécurisée est déjà en place côté base de données.
-            </p>
+            <Link href="/famille" className="text-sm font-semibold text-sage-strong hover:underline">
+              Inviter le second parent, gérer les membres →
+            </Link>
           </CardContent>
         </Card>
 

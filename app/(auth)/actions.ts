@@ -49,7 +49,7 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
     password: parsed.data.password,
     options: {
       data: { display_name: parsed.data.displayName },
-      emailRedirectTo: `${await siteUrl()}/auth/confirm?next=${encodeURIComponent(HOME_ROUTE)}`,
+      emailRedirectTo: `${await siteUrl()}/auth/confirm?next=${encodeURIComponent(safeRedirectPath(formData.get("next")))}`,
     },
   });
   if (error) {
@@ -68,7 +68,7 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
       message: "Compte créé. Ouvrez le lien reçu par e-mail pour confirmer votre adresse, puis connectez-vous.",
     };
   }
-  redirect(HOME_ROUTE);
+  redirect(safeRedirectPath(formData.get("next")));
 }
 
 export async function requestPasswordReset(_prev: FormState, formData: FormData): Promise<FormState> {

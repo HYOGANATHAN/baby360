@@ -58,9 +58,33 @@ services:
       PGRST_JWT_SECRET: *jwt_secret
       PGRST_DB_USE_LEGACY_GUCS: "false"
 
+  # Stockage de fichiers (documents, photos) : disque du conteneur, pile jetable.
+  # Les jetons anon et service_role sont signés au démarrage par
+  # scripts/supabase-local.ps1 (variables d'environnement, jamais écrits sur disque).
+  storage:
+    image: public.ecr.aws/supabase/storage-api:v1.103.0
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: on-failure
+    environment:
+      ANON_KEY: ${BABY360_LOCAL_ANON_KEY:-}
+      SERVICE_KEY: ${BABY360_LOCAL_SERVICE_KEY:-}
+      POSTGREST_URL: http://rest:3000
+      AUTH_JWT_SECRET: *jwt_secret
+      PGRST_JWT_SECRET: *jwt_secret
+      DATABASE_URL: postgres://supabase_storage_admin:postgres@db:5432/postgres
+      FILE_SIZE_LIMIT: 10485760
+      STORAGE_BACKEND: file
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      TENANT_ID: stub
+      REGION: stub
+      GLOBAL_S3_BUCKET: stub
+      ENABLE_IMAGE_TRANSFORMATION: "false"
+
   kong:
     image: public.ecr.aws/supabase/kong:2.8.1
-    depends_on: [auth, rest]
+    depends_on: [auth, rest, storage]
     ports:
       - "127.0.0.1:54421:8000"
     environment:

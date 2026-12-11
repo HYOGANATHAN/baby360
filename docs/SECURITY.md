@@ -23,7 +23,17 @@
 - Fonctions `SECURITY DEFINER` avec `search_path` vide ; droits d'exécution retirés par défaut puis accordés un à un.
 
 **Fichiers**
-- Espaces de stockage privés ; chaque fichier est rangé sous l'identifiant du foyer et n'est accessible qu'à ses membres. Types et tailles limités.
+- Espaces de stockage privés ; chaque fichier est rangé sous l'identifiant du foyer et n'est accessible qu'à ses membres (vérifié : un autre foyer ne peut ni lire, ni déposer, ni supprimer).
+- Type réel contrôlé sur les premiers octets du fichier (PDF, JPEG, PNG, WebP), pas sur le nom ; 10 Mo au plus ; nom de fichier aléatoire.
+- Ouverture par lien signé de 60 secondes, généré après relecture de la fiche avec les droits de l'utilisateur ; aucun lien public.
+
+**Invitations**
+- Jeton de 256 bits, stocké seulement sous forme d'empreinte, valable 7 jours, une fois, pour l'adresse invitée.
+- Transmis dans le fragment de l'adresse (`#`) : il n'atteint jamais le serveur ni ses journaux ; page sans référent.
+- Le lien n'est affiché qu'une fois, à la création ; aucun e-mail n'est envoyé par l'application.
+
+**Pages santé**
+- Avertissement sur chaque page santé : hébergement certifié (HDS) non en place, ne pas y mettre de données réelles.
 
 **Traçabilité**
 - Journal d'audit des modifications et suppressions (ancienne valeur conservée), visible uniquement par le foyer concerné.
@@ -44,4 +54,5 @@ Les informations de santé d'un enfant sont des données sensibles au sens du RG
 | Politique de confidentialité et mentions légales | 6 |
 | En-têtes de sécurité (CSP, etc.) | 6 |
 | Limitation de débit applicative au-delà de celle de Supabase Auth | 6 |
-| Vérification des politiques Storage sur un vrai projet Supabase | 5 |
+| Vérification des politiques Storage sur un vrai projet Supabase (vérifiées sur la pile locale) | 6 |
+| Hébergement de données de santé (HDS) avant toute donnée médicale réelle | hors MVP |

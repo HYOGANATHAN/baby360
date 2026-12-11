@@ -16,6 +16,14 @@ export function localAnonKey() {
   return `${header}.${payload}.${signature}`;
 }
 
+/** Jeton service_role de la pile locale : utilisé uniquement par le conteneur de stockage. */
+export function localServiceKey() {
+  const header = b64url({ alg: "HS256", typ: "JWT" });
+  const payload = b64url({ iss: "supabase-local", role: "service_role", iat: 1765411200, exp: 2081030400 });
+  const signature = createHmac("sha256", LOCAL_JWT_SECRET).update(`${header}.${payload}`).digest("base64url");
+  return `${header}.${payload}.${signature}`;
+}
+
 // node scripts/local-keys.mjs  -> lignes à coller dans .env.local pour développer contre la pile locale
 if (import.meta.url === `file:///${process.argv[1]?.replaceAll("\\", "/")}`) {
   console.log(`NEXT_PUBLIC_SUPABASE_URL=${LOCAL_SUPABASE_URL}`);

@@ -10,6 +10,11 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $root = Split-Path -Parent $PSScriptRoot
 $compose = Join-Path $root 'supabase/local/docker-compose.yml'
+# Jetons de la pile locale pour le conteneur de stockage (signes avec le secret de dev public)
+Push-Location $root
+$env:BABY360_LOCAL_ANON_KEY = (node -e "import('./scripts/local-keys.mjs').then(m => console.log(m.localAnonKey()))").Trim()
+$env:BABY360_LOCAL_SERVICE_KEY = (node -e "import('./scripts/local-keys.mjs').then(m => console.log(m.localServiceKey()))").Trim()
+Pop-Location
 
 function Invoke-Native([scriptblock]$Block) {
   $previous = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
@@ -28,7 +33,7 @@ Write-Host '== Demarrage de la base'
 Invoke-Native { docker compose -f $compose up -d --wait db }
 
 # Mots de passe des roles de service (pile locale uniquement)
-$sql = "alter role authenticator with password 'postgres'; alter role supabase_auth_admin with password 'postgres'; alter role supabase_admin with password 'postgres'; create schema if not exists _realtime; alter schema _realtime owner to supabase_admin;"
+$sql = "alter role authenticator with password 'postgres'; alter role supabase_auth_admin with password 'postgres'; alter role supabase_admin with password 'postgres'; alter role supabase_storage_admin with password 'postgres'; create schema if not exists _realtime; alter schema _realtime owner to supabase_admin;"
 Invoke-Native { docker compose -f $compose exec -T db psql -U supabase_admin -h localhost -d postgres -v ON_ERROR_STOP=1 -q -c $sql }
 
 Write-Host "== Demarrage de l'authentification (migrations GoTrue)"
@@ -40,6 +45,16 @@ for ($i = 0; $i -lt 60; $i++) {
   if ($logs -match 'GoTrue API started|API started') { $ok = $true; break }
 }
 if (-not $ok) { docker compose -f $compose logs auth; throw "GoTrue ne demarre pas" }
+
+Write-Host '== Demarrage du stockage de fichiers (schema storage)'
+Invoke-Native { docker compose -f $compose up -d storage }
+$ok = $false
+for ($i = 0; $i -lt 60; $i++) {
+  Start-Sleep -Seconds 2
+  $has = docker compose -f $compose exec -T db psql -U postgres -h localhost -tAc "select to_regclass('storage.objects') is not null"
+  if ("$has".Trim() -eq 't') { $ok = $true; break }
+}
+if (-not $ok) { docker compose -f $compose logs storage; throw "Le stockage ne demarre pas" }
 
 Write-Host '== Migrations Baby 360'
 Invoke-Native { docker compose -f $compose exec -T db mkdir -p /tmp/baby360 }
@@ -62,7 +77,9 @@ if (-not $NoSeed) {
 }
 
 Write-Host "== Demarrage de l'API et de la passerelle"
-Invoke-Native { docker compose -f $compose up -d rest realtime kong }
+Invoke-Native { docker compose -f $compose up -d rest realtime storage }
+# Passerelle recreee : relit kong.yml si les routes ont change
+Invoke-Native { docker compose -f $compose up -d --force-recreate kong }
 $ok = $false
 for ($i = 0; $i -lt 40; $i++) {
   Start-Sleep -Seconds 1

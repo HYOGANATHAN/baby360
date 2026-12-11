@@ -26,3 +26,8 @@ export const STOCK_TABS = [
   { href: "/stocks", label: "Stocks" },
   { href: "/stocks/courses", label: "Liste de courses" },
 ];
+
+export const HEALTH_TABS = [
+  { href: "/sante", label: "Dossier de santé" },
+  { href: "/sante/documents", label: "Documents" },
+];

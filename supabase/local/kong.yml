@@ -29,3 +29,12 @@ services:
         paths: [/realtime/v1/]
     plugins:
       - name: cors
+
+  - name: storage
+    url: http://storage:5000/
+    routes:
+      - name: storage
+        strip_path: true
+        paths: [/storage/v1/]
+    plugins:
+      - name: cors
