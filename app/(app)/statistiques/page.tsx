@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FileDownIcon } from "lucide-react";
 import { BabySwitcher } from "@/components/baby/baby-switcher";
 import { NoBabyCard } from "@/components/baby/no-baby-card";
 import { PageHeader } from "@/components/layout/page-header";
@@ -10,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { getAppContext, getBabies, getCurrentBaby, requireArea } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatDayShort, formatDuration, parisDayKey } from "@/lib/time";
+import { REPORT_DAYS } from "@/lib/report/tracking-report";
 import { getEventsBetween } from "@/lib/tracking/queries";
 import { type Period, dailyStats, isPeriod, periodAverages, periodDays } from "@/lib/tracking/stats";
 import { cn } from "@/lib/utils";
@@ -77,7 +79,8 @@ export default async function StatsPage({ searchParams }: PageProps<"/statistiqu
         <BabySwitcher babies={babies} currentId={baby.id} />
       </PageHeader>
 
-      <nav aria-label="Période" className="mb-5 inline-flex rounded-full glass ring-1 ring-white/70 p-1">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <nav aria-label="Période" className="inline-flex rounded-full glass ring-1 ring-white/70 p-1">
         {(Object.keys(PERIOD_LABELS) as Period[]).map((p) => (
           <Link
             key={p}
@@ -92,6 +95,31 @@ export default async function StatsPage({ searchParams }: PageProps<"/statistiqu
           </Link>
         ))}
       </nav>
+      <form action="/statistiques/rapport" method="get" className="flex flex-wrap items-center gap-2" aria-label="Rapport de suivi en PDF">
+        <input type="hidden" name="bebe" value={baby.id} />
+        <label htmlFor="rapport-jours" className="text-sm font-medium">
+          Rapport PDF
+        </label>
+        <select
+          id="rapport-jours"
+          name="jours"
+          defaultValue={period === "mois" ? "30" : "7"}
+          className="h-11 rounded-xl border border-input bg-white/85 px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          {REPORT_DAYS.map((n) => (
+            <option key={n} value={n}>
+              {n} derniers jours
+            </option>
+          ))}
+        </select>
+        <button
+          type="submit"
+          className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-4 text-sm font-semibold text-white shadow-sm hover:bg-ink/90"
+        >
+          <FileDownIcon className="size-4" aria-hidden /> Télécharger
+        </button>
+      </form>
+      </div>
 
       <section aria-label="Moyennes" className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label={`Repas${perDay}`} value={fr(avg.feedsPerDay)} />

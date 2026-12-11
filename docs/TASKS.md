@@ -91,6 +91,7 @@ Reportés en phase 6 : photo du bébé (bucket `baby-photos` prêt), écran du s
 - [x] Console d'administration : comptes (nouveau mot de passe, blocage, rôle administrateur, suppression) et toutes les tables (parcours, recherche, modification, suppression), journalisée, sans clé secrète
 
 - [x] Trouver un soin : pédiatres libéraux (RPPS), centres de PMI et urgences pédiatriques ou générales (FINESS), recherche par ville, code postal ou position, rayon 5 / 10 / 15 / 20 / 30 km, import rejouable des données publiques (`npm run data:soins`) ; lieux en favori (cœur), partagés avec l'autre parent, et vue « Favoris du foyer » ; liste de villes pendant la saisie (clavier et souris)
+- [x] Rapport de suivi en PDF (Statistiques → « Rapport PDF ») : 7, 14 ou 30 jours, synthèse, jour par jour, croissance ; généré sans dépendance (`lib/pdf/writer.ts`), période limitée à la naissance
 - [x] Mode réseau (`npm run dev:reseau`) : tester depuis un téléphone sur le même Wi-Fi ; identifiant aléatoire de secours hors https
 - [x] Essai sans compte : bouton « Essayer sans compte » (connexion, inscription), bandeau d'essai, création du compte en gardant les saisies ; ni invitation ni fichier pendant l'essai ; purge à 30 jours
 - [x] Tableau de bord : tuile Couches à côté du dernier repas ; compte à rebours du prochain repas et du prochain change (écart réglable par bébé dans son profil, sinon rythme habituel du bébé, sinon repère selon l'âge)

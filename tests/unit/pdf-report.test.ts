@@ -1,0 +1,112 @@
+import { writeFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { PdfDocument, textWidth, toWinAnsi, wrapText } from "@/lib/pdf/writer";
+import { buildTrackingReport, isReportDays, reportFileName } from "@/lib/report/tracking-report";
+import { addDays } from "@/lib/time";
+import { type DayStats, periodAverages } from "@/lib/tracking/stats";
+
+const latin1 = (bytes: Uint8Array) => Array.from(bytes, (b) => String.fromCharCode(b)).join("");
+
+/** Vérifie la structure : en-tête, fin, et chaque entrée xref pointe sur « n 0 obj ». */
+function checkStructure(pdf: string) {
+  expect(pdf.startsWith("%PDF-1.4\n")).toBe(true);
+  expect(pdf.trimEnd().endsWith("%%EOF")).toBe(true);
+  const startxref = Number(/startxref\n(\d+)\n%%EOF/.exec(pdf)![1]);
+  expect(pdf.slice(startxref, startxref + 4)).toBe("xref");
+  const [, count] = /xref\n0 (\d+)\n/.exec(pdf.slice(startxref))!;
+  const entries = pdf.slice(startxref).split("\n").slice(3, 2 + Number(count));
+  entries.forEach((entry, i) => expect(pdf.slice(Number(entry.slice(0, 10)), Number(entry.slice(0, 10)) + 12)).toMatch(new RegExp(`^${i + 1} 0 obj`)));
+  for (const m of pdf.matchAll(/<< \/Length (\d+) >>\nstream\n/g)) {
+    const start = m.index! + m[0].length;
+    expect(pdf.slice(start + Number(m[1]), start + Number(m[1]) + 10)).toBe("\nendstream");
+  }
+}
+
+const day = (d: string, over: Partial<DayStats> = {}): DayStats => ({
+  day: d, bottleMl: 600, bottles: 4, breastfeeds: 2, breastfeedMin: 30, feeds: 6, sleepMin: 840, diapers: 7, wet: 4, dirty: 2, mixed: 1, ...over,
+});
+
+describe("générateur PDF", () => {
+  it("encode les accents français en WinAnsi et mesure le texte", () => {
+    expect(toWinAnsi("é à ç « » € … œ")).toEqual([0xe9, 0x20, 0xe0, 0x20, 0xe7, 0x20, 0xab, 0x20, 0xbb, 0x20, 0x80, 0x20, 0x85, 0x20, 0x9c]);
+    expect(toWinAnsi("1\u202f000")).toEqual([0x31, 0xa0, 0x30, 0x30, 0x30]); // espace fine des nombres français
+    expect(toWinAnsi("😀")).toEqual([0x3f]);
+    expect(textWidth("Biberon", 10)).toBeCloseTo(34.46, 2);
+    expect(textWidth("é", 10)).toBe(textWidth("e", 10));
+    expect(wrapText("un deux trois quatre", textWidth("un deux", 10), 10)).toEqual(["un deux", "trois", "quatre"]);
+  });
+
+  it("document minimal valide, parenthèses et barres échappées", () => {
+    const doc = new PdfDocument({ title: "Test (essai)" });
+    doc.text(40, 40, "a (b) \\ c é");
+    const pdf = latin1(doc.toBytes());
+    checkStructure(pdf);
+    expect(pdf).toContain("(a \\(b\\) \\\\ c \\351) Tj");
+    expect(pdf).toContain("/Count 1");
+  });
+});
+
+describe("rapport de suivi", () => {
+  const today = "2026-12-11";
+  const input = (n: number) => {
+    const stats = Array.from({ length: n }, (_, i) => day(addDays(today, i - (n - 1))));
+    return {
+      baby: { first_name: "Léa", birth_date: "2026-09-23", sex: "female", birth_weight_kg: 3.42, birth_length_cm: 50 },
+      stats,
+      avg: periodAverages(stats, today),
+      todayKey: today,
+      growth: [
+        { day: "2026-09-23", weight: 3.42, length: 50, head: null, birth: true },
+        { day: "2026-11-02", weight: 5.1, length: 57, head: 39.5 },
+      ],
+      generatedAt: new Date("2026-12-11T15:30:00Z"),
+    };
+  };
+
+  it("7 jours : une page, titre, synthèse, jour en cours signalé, croissance", () => {
+    const bytes = buildTrackingReport(input(7));
+    const pdf = latin1(bytes);
+    checkStructure(pdf);
+    expect(pdf).toContain("/Count 1");
+    expect(pdf).toContain("(Rapport de suivi de L\\351a) Tj");
+    expect(pdf).toContain("aujourd'hui en cours");
+    expect(pdf).toContain("\\(en cours\\)");
+    expect(pdf).toContain("(Repas par jour) Tj");
+    expect(pdf).toContain("(P\\351rim\\350tre cr\\342nien) Tj");
+    expect(pdf).toContain("\\(naissance\\)");
+    expect(pdf).toContain("(Page 1/1) Tj");
+    expect(pdf).toContain("Document de suivi personnel");
+    if (process.env.REPORT_SAMPLE) writeFileSync(process.env.REPORT_SAMPLE, bytes);
+  });
+
+  it("30 jours : le tableau continue sur une 2e page, numérotée", () => {
+    const pdf = latin1(buildTrackingReport(input(30)));
+    checkStructure(pdf);
+    expect(pdf).toContain("/Count 2");
+    expect(pdf).toContain("(Page 2/2) Tj");
+    expect(pdf.match(/\(dont selles\) Tj/g)?.length).toBe(2); // en-tête du tableau répété
+  });
+
+  it("bébé né pendant la période : « depuis la naissance », 1er du mois", () => {
+    const stats = [day("2026-12-01"), day("2026-12-02")];
+    const pdf = latin1(
+      buildTrackingReport({
+        ...input(2),
+        baby: { first_name: "Tom", birth_date: "2026-12-01", sex: "male", birth_weight_kg: null, birth_length_cm: null },
+        stats,
+        avg: periodAverages(stats, "2026-12-02"),
+        todayKey: "2026-12-02",
+        growth: [],
+      }),
+    );
+    expect(pdf).toContain("(Du 1er d\\351cembre 2026 au 2 d\\351cembre 2026 \\(2 jours, aujourd'hui en cours, depuis la naissance\\).) Tj");
+    expect(pdf).toContain("(Aucune mesure enregistr\\351e.) Tj");
+  });
+
+  it("nom de fichier et durées acceptées", () => {
+    expect(reportFileName("Léa-Rose", today)).toBe("rapport-suivi-lea-rose-2026-12-11.pdf");
+    expect(reportFileName("😀", today)).toBe("rapport-suivi-bebe-2026-12-11.pdf");
+    expect([7, 14, 30, "14"].every(isReportDays)).toBe(true);
+    expect([1, 31, "x", null].some(isReportDays)).toBe(false);
+  });
+});

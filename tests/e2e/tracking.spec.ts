@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { addBaby, dialog, signIn, signUp } from "./helpers";
 
@@ -88,6 +89,18 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     const growth = page.locator("section", { has: page.getByRole("heading", { name: "Croissance" }) });
     await growth.getByText("Voir les données en tableau").first().click();
     await expect(growth.getByRole("cell", { name: "4,35" })).toBeVisible();
+
+    // Rapport de suivi en PDF (14 jours)
+    const report = page.getByRole("form", { name: "Rapport de suivi en PDF" });
+    await report.getByLabel("Rapport PDF").selectOption("14");
+    const [download] = await Promise.all([page.waitForEvent("download"), report.getByRole("button", { name: "Télécharger" }).click()]);
+    expect(download.suggestedFilename()).toMatch(/^rapport-suivi-noe-\d{4}-\d{2}-\d{2}\.pdf$/);
+    const pdf = (await readFile(await download.path())).toString("latin1");
+    expect(pdf.startsWith("%PDF-1.4")).toBe(true);
+    expect(pdf).toContain("(Rapport de suivi de No\\351) Tj");
+    expect(pdf).toContain("14 jours");
+    expect(pdf).toContain("(4,35 kg) Tj");
+    if (process.env.REPORT_E2E_SAMPLE) await download.saveAs(process.env.REPORT_E2E_SAMPLE);
     await page.getByRole("link", { name: "30 jours" }).click();
     await expect(page.getByText("Repas / jour")).toBeVisible();
   });
