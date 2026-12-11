@@ -1,6 +1,42 @@
+import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { deflateSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
 import { addBaby, dialog, signIn, signUp } from "./helpers";
+
+/** PNG de bruit (≈ 6,5 Mo, au-delà des 5 Mo admis) : n'est accepté que réduit par le navigateur. */
+function noisePng(width: number, height: number): Buffer {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (buf: Buffer) => {
+    let c = 0xffffffff;
+    for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+    const out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc(body), body.length + 4);
+    return out;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8); // 8 bits, RVB
+  const rows = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y++) randomBytes(width * 3).copy(rows, y * (width * 3 + 1) + 1);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(rows, { level: 1 })),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
 
 test.describe("suivi de bébé (pile Supabase locale)", () => {
   test("inscription, profil bébé, saisie, modification et suppression", async ({ page }) => {
@@ -26,10 +62,29 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     await page.goto("/suivi");
     await page.getByRole("button", { name: "Couche" }).click();
     await dialog(page).getByText("Mixte").click();
+    // Photo choisie dans la galerie : réduite dans le navigateur avant l'envoi
+    const big = noisePng(1800, 1200);
+    expect(big.length).toBeGreaterThan(5 * 1024 * 1024);
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), dialog(page).getByRole("button", { name: "Galerie" }).click()]);
+    await chooser.setFiles({ name: "couche.png", mimeType: "image/png", buffer: big });
+    await expect(dialog(page).getByRole("img", { name: "Aperçu de la photo de la couche" })).toBeVisible();
     await dialog(page).getByRole("button", { name: "Enregistrer", exact: true }).click();
     await expect(page.getByText("Couche enregistrée.")).toBeVisible();
     const timeline = page.getByRole("list", { name: "Activités" });
     await expect(timeline.getByText("Mixte")).toBeVisible();
+    await timeline.getByRole("button", { name: /^Voir la photo : Couche/ }).click();
+    const viewer = dialog(page).getByRole("img", { name: /^Photo de la couche/ });
+    await expect(viewer).toBeVisible();
+    await expect.poll(() => viewer.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1600);
+    await page.keyboard.press("Escape");
+
+    // Retirer la photo de la couche
+    await timeline.getByRole("button", { name: /^Modifier : Couche/ }).click();
+    await expect(dialog(page).getByRole("img", { name: "Aperçu de la photo de la couche" })).toBeVisible();
+    await dialog(page).getByRole("button", { name: "Retirer la photo" }).click();
+    await dialog(page).getByRole("button", { name: "Enregistrer les modifications" }).click();
+    await expect(dialog(page)).toBeHidden();
+    await expect(timeline.getByRole("button", { name: /^Voir la photo/ })).toHaveCount(0);
 
     // Modifier le biberon : 150 → 180 ml
     await timeline.getByRole("button", { name: /^Modifier : Biberon/ }).click();

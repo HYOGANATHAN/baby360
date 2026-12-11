@@ -183,6 +183,7 @@ export type Database = {
           ended_at: string | null
           household_id: string
           id: string
+          photo_path: string | null
           started_at: string
           type: string
           updated_at: string
@@ -198,6 +199,7 @@ export type Database = {
           ended_at?: string | null
           household_id: string
           id?: string
+          photo_path?: string | null
           started_at: string
           type: string
           updated_at?: string
@@ -212,6 +214,7 @@ export type Database = {
           ended_at?: string | null
           household_id?: string
           id?: string
+          photo_path?: string | null
           started_at?: string
           type?: string
           updated_at?: string

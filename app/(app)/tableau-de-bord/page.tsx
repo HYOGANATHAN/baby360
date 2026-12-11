@@ -90,7 +90,7 @@ function RefusalNotice({ area }: { area: unknown }) {
 }
 
 export default async function DashboardPage({ searchParams }: PageProps<"/tableau-de-bord">) {
-  const [{ profile, household }, { areas }, babies, baby, params] = await Promise.all([
+  const [{ profile, household, user }, { areas }, babies, baby, params] = await Promise.all([
     getAppContext(),
     getAccess(),
     getBabies(),
@@ -203,6 +203,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
                 runningTypes={timers.map((t) => t.type)}
                 types={["bottle", "breastfeeding", "sleep", "diaper"]}
                 compact
+                photoAllowed={!user.isAnonymous}
               />
               <Link href="/suivi" className="mt-3 inline-block text-sm font-semibold text-sage-strong hover:underline">
                 Toutes les activités →
@@ -351,7 +352,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
               Statistiques →
             </Link>
           </div>
-          <Timeline events={todayEvents.slice(0, 6)} babyId={baby.id} emptyLabel="Rien d'enregistré aujourd'hui pour l'instant." />
+          <Timeline events={todayEvents.slice(0, 6)} babyId={baby.id} emptyLabel="Rien d'enregistré aujourd'hui pour l'instant." photoAllowed={!user.isAnonymous} />
         </section>
           </>
         )}

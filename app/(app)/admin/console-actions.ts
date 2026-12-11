@@ -171,7 +171,7 @@ export async function deleteRow(table: string, key: Record<string, unknown>, fil
   if (table === "households" && typeof key.id === "string") {
     filesOk = await removeHouseholdFiles(supabase, key.id);
   } else if (filePath && /^[0-9a-f-]{36}\/[\w.-]+$/.test(filePath)) {
-    const bucket = table === "medical_documents" ? "medical-documents" : table === "babies" ? "baby-photos" : null;
+    const bucket = table === "medical_documents" ? "medical-documents" : table === "babies" || table === "baby_events" ? "baby-photos" : null;
     if (bucket) filesOk = !(await supabase.storage.from(bucket).remove([filePath])).error;
   }
   refreshAdmin();

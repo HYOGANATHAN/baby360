@@ -16,6 +16,11 @@ test.describe("essai sans compte (connexion anonyme)", () => {
     await expect(page.getByLabel("Adresse e-mail de la personne")).toHaveCount(0);
     await page.goto("/sante/ordonnances");
     await expect(page.getByText("Créez votre compte pour ajouter des documents et des photos")).toBeVisible();
+    await page.goto("/suivi");
+    await page.getByRole("button", { name: "Couche" }).click();
+    await expect(page.getByRole("dialog").getByText("Créez votre compte pour ajouter des documents et des photos")).toBeVisible();
+    await expect(page.getByRole("dialog").getByRole("button", { name: "Prendre une photo" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
 
     // Création du compte depuis le bandeau
     await banner.getByRole("link", { name: "Créer mon compte" }).click();

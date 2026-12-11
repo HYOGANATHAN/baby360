@@ -11,11 +11,22 @@ import { type BabyEventLike, EVENT_META, summarizeEvent } from "@/lib/tracking/e
 import { EventForm } from "./event-form";
 import { EventIcon } from "./event-icon";
 
-export type TimelineItem = BabyEventLike & { id: string; author?: string | null };
+export type TimelineItem = BabyEventLike & { id: string; author?: string | null; photo_path?: string | null };
 
 /** Historique d'une journée : chaque activité peut être modifiée ou supprimée. */
-export function Timeline({ events, babyId, emptyLabel }: { events: TimelineItem[]; babyId: string; emptyLabel: string }) {
+export function Timeline({
+  events,
+  babyId,
+  emptyLabel,
+  photoAllowed = true,
+}: {
+  events: TimelineItem[];
+  babyId: string;
+  emptyLabel: string;
+  photoAllowed?: boolean;
+}) {
   const [editing, setEditing] = useState<TimelineItem | null>(null);
+  const [viewing, setViewing] = useState<TimelineItem | null>(null);
   const [pending, startTransition] = useTransition();
   const close = useCallback(() => setEditing(null), []);
 
@@ -54,6 +65,17 @@ export function Timeline({ events, babyId, emptyLabel }: { events: TimelineItem[
                 {event.author ? ` · par ${event.author}` : ""}
               </p>
             </div>
+            {event.photo_path && (
+              <button
+                type="button"
+                onClick={() => setViewing(event)}
+                className="shrink-0 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                aria-label={`Voir la photo : ${EVENT_META[event.type].label} de ${formatTime(new Date(event.started_at))}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/suivi/photo/${event.id}`} alt="" loading="lazy" className="size-11 rounded-xl object-cover ring-1 ring-black/5" />
+              </button>
+            )}
             {event.ended_at !== null || (event.type !== "sleep" && event.type !== "breastfeeding") ? (
               <Button type="button" variant="ghost" size="icon" onClick={() => setEditing(event)} aria-label={`Modifier : ${EVENT_META[event.type].label} de ${formatTime(new Date(event.started_at))}`}>
                 <PencilIcon />
@@ -83,9 +105,21 @@ export function Timeline({ events, babyId, emptyLabel }: { events: TimelineItem[
               started_at: toParisInputValue(new Date(editing.started_at)),
               ended_at: editing.ended_at ? toParisInputValue(new Date(editing.ended_at)) : undefined,
               data: editing.data,
+              hasPhoto: Boolean(editing.photo_path),
             }}
             onDone={close}
+            photoAllowed={photoAllowed}
           />
+        )}
+      </Dialog>
+      <Dialog
+        open={viewing !== null}
+        onOpenChange={(o) => !o && setViewing(null)}
+        title={viewing ? `Photo : ${EVENT_META[viewing.type].label} de ${formatTime(new Date(viewing.started_at))}` : ""}
+      >
+        {viewing && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={`/suivi/photo/${viewing.id}`} alt={`Photo de la couche de ${formatTime(new Date(viewing.started_at))}`} className="max-h-[70vh] w-full rounded-2xl object-contain" />
         )}
       </Dialog>
     </>

@@ -70,7 +70,7 @@ Vues (`security_invoker`, donc soumises à RLS) : `offer_prices`, `inventory_lev
 npm run test:db
 ```
 
-Crée un conteneur Docker `baby360-db-test` (image Postgres de Supabase), applique les migrations, lance `supabase/tests/rls_test.sql` (150 vérifications, dans une transaction annulée). Avant les migrations, `supabase/tests/auth_compat.sql` ajoute à l'image de test les colonnes que Supabase Auth crée en vrai (`banned_until`, `email_confirmed_at`), puis supprime le conteneur. Aucune base existante n'est touchée.
+Crée un conteneur Docker `baby360-db-test` (image Postgres de Supabase), applique les migrations, lance `supabase/tests/rls_test.sql` (153 vérifications, dans une transaction annulée). Avant les migrations, `supabase/tests/auth_compat.sql` ajoute à l'image de test les colonnes que Supabase Auth crée en vrai (`banned_until`, `email_confirmed_at`), puis supprime le conteneur. Aucune base existante n'est touchée.
 
 Limite : l'image seule ne contient pas les tables de Supabase Storage ; les politiques de stockage ne sont donc testées que sur un vrai projet Supabase (local ou en ligne).
 

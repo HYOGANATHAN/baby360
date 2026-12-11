@@ -108,6 +108,22 @@ select tests.expect_error('type de couche inconnu refusé',
   format($q$insert into public.baby_events (household_id, baby_id, type, started_at, data)
             values (%L, 'b0000000-0000-4000-8000-0000000000b1', 'diaper', now(), '{"kind":"x"}')$q$, (select ha from ctx)),
   array['23514']);
+insert into public.baby_events (household_id, baby_id, type, started_at, data, photo_path)
+select ha, 'b0000000-0000-4000-8000-0000000000b1', 'diaper', now() - interval '30 minutes', '{"kind":"dirty"}',
+       ha::text || '/d0000000-0000-4000-8000-000000000001.jpg' from ctx;
+select tests.expect('couche avec photo du foyer acceptée',
+  (select count(*) from public.baby_events where photo_path is not null) = 1);
+delete from public.baby_events where photo_path is not null;
+select tests.expect_error('photo de couche rangée dans un autre foyer refusée',
+  format($q$insert into public.baby_events (household_id, baby_id, type, started_at, data, photo_path)
+            values (%L, 'b0000000-0000-4000-8000-0000000000b1', 'diaper', now(), '{"kind":"wet"}', %L)$q$,
+         (select ha from ctx), (select hc::text || '/d0000000-0000-4000-8000-000000000002.jpg' from ctx)),
+  array['23514']);
+select tests.expect_error('photo sur une autre activité qu''une couche refusée',
+  format($q$insert into public.baby_events (household_id, baby_id, type, started_at, data, photo_path)
+            values (%1$L, 'b0000000-0000-4000-8000-0000000000b1', 'bottle', now(), '{"volume_ml":90}', %1$L || '/d0000000-0000-4000-8000-000000000003.jpg')$q$,
+         (select ha from ctx)),
+  array['23514']);
 select tests.expect_error('saisie rejouée (même client_id) non dupliquée',
   format($q$insert into public.baby_events (household_id, baby_id, type, started_at, data, client_id)
             values (%L, 'b0000000-0000-4000-8000-0000000000b1', 'bottle', now(), '{"volume_ml":90}', 'c1000000-0000-4000-8000-000000000001')$q$,

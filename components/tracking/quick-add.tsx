@@ -17,11 +17,13 @@ export function QuickAdd({
   runningTypes,
   types = EVENT_TYPES,
   compact = false,
+  photoAllowed = true,
 }: {
   babyId: string;
   runningTypes: EventType[];
   types?: readonly EventType[];
   compact?: boolean;
+  photoAllowed?: boolean;
 }) {
   const [open, setOpen] = useState<{ type: EventType; start: string } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -89,7 +91,7 @@ export function QuickAdd({
                   <p className="text-center text-xs text-muted-foreground">ou saisie d&apos;une période passée :</p>
                 </div>
               ))}
-            <EventForm key={open.start + open.type} type={open.type} babyId={babyId} defaultStart={open.start} onDone={close} />
+            <EventForm key={open.start + open.type} type={open.type} babyId={babyId} defaultStart={open.start} onDone={close} photoAllowed={photoAllowed} />
           </div>
         )}
       </Dialog>

@@ -8,12 +8,14 @@ import { FormField, FormMessage } from "@/components/forms/form-field";
 import { Button } from "@/components/ui/button";
 import { DIAPER_KINDS, type EventType, MILK_TYPES, PUMP_SIDES, SLEEP_KINDS } from "@/lib/tracking/events";
 import { initialFormState } from "@/lib/validation/auth";
+import { DiaperPhotoField, type PhotoChoice } from "./diaper-photo-field";
 
 export type EventFormInitial = {
   id: string;
   started_at: string; // valeur datetime-local (heure de Paris)
   ended_at?: string;
   data: Record<string, string | number | undefined>;
+  hasPhoto?: boolean;
 };
 
 const BOTTLE_PRESETS = [60, 90, 120, 150, 180, 210];
@@ -63,14 +65,18 @@ export function EventForm({
   defaultStart,
   initial,
   onDone,
+  photoAllowed = true,
 }: {
   type: EventType;
   babyId: string;
   defaultStart: string;
   initial?: EventFormInitial;
   onDone: () => void;
+  /** false pour un essai sans compte (aucun fichier enregistré). */
+  photoAllowed?: boolean;
 }) {
   const [state, action, pending] = useActionState(saveEvent, initialFormState);
+  const [photo, setPhoto] = useState<PhotoChoice>({ blob: null, removeExisting: false, busy: false });
   const [clientId] = useState(() => randomId());
   const [volume, setVolume] = useState(str(initial?.data.volume_ml) ?? (type === "bottle" ? "120" : ""));
   const uid = useId();
@@ -85,7 +91,15 @@ export function EventForm({
   }, [state, onDone]);
 
   return (
-    <form action={action} className="grid gap-4" noValidate>
+    <form
+      action={(fd) => {
+        if (photo.blob) fd.set("photo", photo.blob, photo.blob.type === "image/jpeg" ? "couche.jpg" : "couche");
+        else if (photo.removeExisting) fd.set("remove_photo", "1");
+        action(fd);
+      }}
+      className="grid gap-4"
+      noValidate
+    >
       <input type="hidden" name="type" value={type} />
       <input type="hidden" name="baby_id" value={babyId} />
       {initial ? <input type="hidden" name="id" value={initial.id} /> : <input type="hidden" name="client_id" value={clientId} />}
@@ -154,7 +168,12 @@ export function EventForm({
         </>
       )}
 
-      {type === "diaper" && <Choice name="kind" legend="Contenu" options={DIAPER_KINDS} defaultValue={d.kind as string | undefined} errors={e.kind} />}
+      {type === "diaper" && (
+        <>
+          <Choice name="kind" legend="Contenu" options={DIAPER_KINDS} defaultValue={d.kind as string | undefined} errors={e.kind} />
+          <DiaperPhotoField eventId={initial?.id} hasExisting={Boolean(initial?.hasPhoto)} allowed={photoAllowed} errors={e.photo} onChange={setPhoto} />
+        </>
+      )}
 
       {type === "temperature" && (
         <FormField name="celsius" label="Température (°C)" inputMode="decimal" placeholder="37,2" defaultValue={str(d.celsius)} errors={e.celsius} />
@@ -189,8 +208,8 @@ export function EventForm({
         <FormField name="comment" label="Commentaire (facultatif)" maxLength={500} defaultValue={str(d.comment)} errors={e.comment} />
       )}
 
-      <Button type="submit" size="lg" disabled={pending} className="w-full">
-        {pending ? "Enregistrement…" : initial ? "Enregistrer les modifications" : "Enregistrer"}
+      <Button type="submit" size="lg" disabled={pending || photo.busy} className="w-full">
+        {pending ? (photo.blob ? "Envoi de la photo…" : "Enregistrement…") : initial ? "Enregistrer les modifications" : "Enregistrer"}
       </Button>
     </form>
   );

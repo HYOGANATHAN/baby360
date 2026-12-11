@@ -3,6 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAppContext, getBabies } from "@/lib/auth/dal";
+import { TRIAL_LOCKED } from "@/lib/auth/trial";
+import { MAX_PHOTO_BYTES } from "@/lib/health";
+import { RATE_LIMIT_MESSAGE, consumeRateLimit } from "@/lib/rate-limit";
+import { checkUpload, removeFromStorage, uploadToHousehold } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 import { isTimerType, parseEventForm, savedMessage } from "@/lib/tracking/events";
 import type { FormState } from "@/lib/validation/auth";
@@ -26,32 +30,61 @@ function dbErrorMessage(error: { code?: string; message?: string }): string {
   return "L'activité n'a pas pu être enregistrée. Réessayez.";
 }
 
-/** Crée ou modifie une activité. Rejouer la même saisie (même client_id) ne crée pas de doublon. */
+/**
+ * Crée ou modifie une activité. Rejouer la même saisie (même client_id) ne crée pas de doublon.
+ * Couche : photo facultative (« photo »), retirée avec « remove_photo=1 ».
+ */
 export async function saveEvent(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { household } = await getAppContext();
+  const { household, user } = await getAppContext();
   const babyId = await assertBaby(formData.get("baby_id"));
   if (!babyId) return { status: "error", message: "Bébé introuvable." };
 
   const type = String(formData.get("type") ?? "");
   const rawId = formData.get("id");
   const rawClientId = formData.get("client_id");
-  const fields = Object.fromEntries([...formData].filter(([key]) => !["type", "baby_id", "id", "client_id"].includes(key)));
+  const fields = Object.fromEntries(
+    [...formData].filter(([key]) => !["type", "baby_id", "id", "client_id", "photo", "remove_photo"].includes(key)),
+  );
   const parsed = parseEventForm(type, fields);
   if (!parsed.success) return { status: "error", fieldErrors: parsed.fieldErrors };
   const { event } = parsed;
+
+  // Photo de couche : vérifiée (taille, type réel) avant tout enregistrement.
+  const rawPhoto = formData.get("photo");
+  const withPhoto = event.type === "diaper" && rawPhoto instanceof File && rawPhoto.size > 0;
+  const removePhoto = event.type === "diaper" && formData.get("remove_photo") === "1";
+  let photoPath: string | null = null;
+  if (withPhoto) {
+    if (user.isAnonymous) return { status: "error", fieldErrors: { photo: [TRIAL_LOCKED.upload] } };
+    const file = await checkUpload(rawPhoto, MAX_PHOTO_BYTES, ["image/jpeg", "image/png", "image/webp"]);
+    if (!file.ok) return { status: "error", fieldErrors: { photo: [file.error] } };
+    if (!(await consumeRateLimit("photo"))) return { status: "error", message: RATE_LIMIT_MESSAGE };
+    photoPath = await uploadToHousehold("baby-photos", household.id, file);
+    if (!photoPath) return { status: "error", fieldErrors: { photo: ["La photo n'a pas pu être envoyée. Réessayez."] } };
+  }
+  const discardUpload = async () => {
+    if (photoPath) await removeFromStorage("baby-photos", photoPath);
+  };
+
   const row = {
     type: event.type,
     started_at: event.started_at.toISOString(),
     ended_at: event.ended_at?.toISOString() ?? null,
     data: event.data as JsonObject,
+    ...(photoPath ? { photo_path: photoPath } : removePhoto ? { photo_path: null } : {}),
   };
 
   const supabase = await createClient();
   const id = uuid.safeParse(rawId);
   if (id.success) {
+    // Ancienne photo : effacée seulement une fois la modification enregistrée.
+    const { data: before } = await supabase.from("baby_events").select("photo_path").eq("id", id.data).eq("baby_id", babyId).maybeSingle();
     const { data, error } = await supabase.from("baby_events").update(row).eq("id", id.data).eq("baby_id", babyId).select("id");
-    if (error) return { status: "error", message: dbErrorMessage(error) };
-    if (!data.length) return { status: "error", message: "Cette activité n'existe plus." };
+    if (error || !data.length) {
+      await discardUpload();
+      return { status: "error", message: error ? dbErrorMessage(error) : "Cette activité n'existe plus." };
+    }
+    if (before?.photo_path && (photoPath || removePhoto)) await removeFromStorage("baby-photos", before.photo_path);
   } else {
     const clientId = uuid.safeParse(rawClientId);
     const { error } = await supabase.from("baby_events").insert({
@@ -61,6 +94,7 @@ export async function saveEvent(_prev: FormState, formData: FormData): Promise<F
       client_id: clientId.success ? clientId.data : null,
     });
     const replayed = error?.code === "23505" && error.message.includes("client_id");
+    if (error || replayed) await discardUpload(); // saisie rejouée : la photo est déjà enregistrée
     if (error && !replayed) return { status: "error", message: dbErrorMessage(error) };
   }
   revalidatePath("/", "layout");
@@ -72,7 +106,9 @@ export async function deleteEvent(formData: FormData): Promise<{ ok: boolean }> 
   const id = uuid.safeParse(formData.get("id"));
   if (!id.success) return { ok: false };
   const supabase = await createClient();
-  const { data, error } = await supabase.from("baby_events").delete().eq("id", id.data).select("id");
+  const { data, error } = await supabase.from("baby_events").delete().eq("id", id.data).select("id, photo_path");
+  const photo = data?.[0]?.photo_path;
+  if (!error && photo) await removeFromStorage("baby-photos", photo);
   revalidatePath("/", "layout");
   return { ok: !error && data.length > 0 };
 }

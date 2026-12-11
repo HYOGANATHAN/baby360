@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Suivi bébé" };
 
 export default async function TrackingPage({ searchParams }: PageProps<"/suivi">) {
   await requireArea("suivi");
-  const [{ household, members }, babies, baby, params] = await Promise.all([
+  const [{ household, members, user }, babies, baby, params] = await Promise.all([
     getAppContext(),
     getBabies(),
     getCurrentBaby(),
@@ -52,7 +52,7 @@ export default async function TrackingPage({ searchParams }: PageProps<"/suivi">
         <RunningTimers
           timers={timers.map((t) => ({ id: t.id, type: t.type, started_at: t.started_at, kind: t.data.kind as string | undefined }))}
         />
-        <QuickAdd babyId={baby.id} runningTypes={timers.map((t) => t.type)} />
+        <QuickAdd babyId={baby.id} runningTypes={timers.map((t) => t.type)} photoAllowed={!user.isAnonymous} />
 
         <section aria-labelledby="historique" className="grid gap-3">
           <div className="flex items-center justify-between gap-2">
@@ -83,7 +83,7 @@ export default async function TrackingPage({ searchParams }: PageProps<"/suivi">
               </Link>
             </nav>
           </div>
-          <Timeline events={dayEvents} babyId={baby.id} emptyLabel="Aucune activité enregistrée ce jour-là." />
+          <Timeline events={dayEvents} babyId={baby.id} emptyLabel="Aucune activité enregistrée ce jour-là." photoAllowed={!user.isAnonymous} />
         </section>
       </div>
     </>
