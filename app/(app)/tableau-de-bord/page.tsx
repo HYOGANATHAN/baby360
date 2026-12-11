@@ -14,7 +14,9 @@ import { Timeline } from "@/components/tracking/timeline";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAccess, getAppContext, getBabies, getCurrentBaby } from "@/lib/auth/dal";
 import { AREAS, isArea } from "@/lib/household/roles";
-import { formatAge } from "@/lib/baby/age";
+import { Countdown } from "@/components/tracking/countdown";
+import { computeAge, formatAge } from "@/lib/baby/age";
+import { nextDiaper, nextFeed } from "@/lib/tracking/rhythm";
 import { addDays, formatDayRelative, formatDuration, formatTime, parisDayKey } from "@/lib/time";
 import { DIAPER_KINDS, summarizeEvent } from "@/lib/tracking/events";
 import { getEventsBetween, getRunningTimers } from "@/lib/tracking/queries";
@@ -41,18 +43,23 @@ function Kpi({
   label,
   value,
   detail,
+  aside,
+  className,
 }: {
   icon: typeof MilkIcon;
   tone: keyof typeof KPI_STYLE;
   label: string;
   value: string;
   detail?: React.ReactNode;
+  /** Compte à rebours : à droite quand la tuile est assez large, dessous sinon. */
+  aside?: React.ReactNode;
+  className?: string;
 }) {
   const style = KPI_STYLE[tone];
   return (
     <Link
       href="/statistiques"
-      className={`group relative grid content-start gap-1.5 rounded-[28px] p-4 pb-12 ring-1 ring-white/80 shadow-[var(--glass-shadow)] transition hover:-translate-y-0.5 ${style.card}`}
+      className={`@container group relative grid content-start gap-1.5 rounded-[28px] p-4 pb-12 ring-1 ring-white/80 shadow-[var(--glass-shadow)] transition hover:-translate-y-0.5 ${style.card} ${className ?? ""}`}
     >
       <span className={`grid size-10 place-items-center rounded-2xl bg-white/75 ${style.icon}`} aria-hidden>
         <Icon className="size-5" />
@@ -60,6 +67,7 @@ function Kpi({
       <span className="mt-1 text-xs font-semibold text-muted-foreground">{label}</span>
       <span className="text-2xl font-extrabold tracking-tight">{value}</span>
       {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
+      {aside && <span className="mt-2 block @[18rem]:absolute @[18rem]:top-4 @[18rem]:right-4 @[18rem]:mt-0 @[18rem]:w-[48%]">{aside}</span>}
       <span className="absolute right-3 bottom-3 grid size-9 place-items-center rounded-full bg-white/85 text-ink shadow-sm transition group-hover:bg-ink group-hover:text-white" aria-hidden>
         <ArrowUpRightIcon className="size-4" />
       </span>
@@ -121,6 +129,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
   const dueReminders = reminders.filter((r) => parisDayKey(new Date(r.remind_at)) <= todayKey);
   const stockAlerts = stocks.map((st) => ({ ...st, status: stockStatus(st, now) })).filter((st) => needsAlert(st.status));
   const [today] = dailyStats(events, [todayKey], now);
+  const ageDays = computeAge(baby.birth_date, todayKey).totalDays;
+  const feedRhythm = nextFeed(events, ageDays);
+  const diaperRhythm = nextDiaper(events, ageDays);
   const feed = lastFeed(events.filter((e) => e.ended_at !== null || e.type === "bottle"));
   const todayEvents = events.filter((e) => e.ended_at !== null || (e.type !== "sleep" && e.type !== "breastfeeding")).filter((e) => parisDayKey(new Date(e.started_at)) === todayKey);
   const diaperDetail = (["wet", "dirty", "mixed"] as const)
@@ -260,13 +271,44 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
 
         {canTrack && (
           <>
-        <section aria-label="Aujourd'hui en chiffres" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <section aria-label="Aujourd'hui en chiffres" className="grid grid-cols-2 gap-3">
           <Kpi
             icon={MilkIcon}
             tone="sky"
             label="Dernier repas"
+            className="col-span-2 sm:col-span-1"
             value={feed ? summarizeEvent(feed, now).split(" · ")[0] : "—"}
             detail={feed ? <Elapsed from={feed.started_at} serverNow={now.toISOString()} /> : "Aucun repas aujourd'hui"}
+            aside={
+              feedRhythm.next && (
+                <Countdown
+                  label="Prochain repas"
+                  target={feedRhythm.next.toISOString()}
+                  intervalMin={feedRhythm.intervalMin}
+                  source={feedRhythm.source}
+                  serverNow={now.toISOString()}
+                />
+              )
+            }
+          />
+          <Kpi
+            icon={DropletsIcon}
+            tone="sand"
+            label="Couches aujourd'hui"
+            className="col-span-2 sm:col-span-1"
+            value={`${today.diapers}`}
+            detail={diaperDetail || undefined}
+            aside={
+              diaperRhythm.next && (
+                <Countdown
+                  label="Prochain change"
+                  target={diaperRhythm.next.toISOString()}
+                  intervalMin={diaperRhythm.intervalMin}
+                  source={diaperRhythm.source}
+                  serverNow={now.toISOString()}
+                />
+              )
+            }
           />
           <Kpi
             icon={MilkIcon}
@@ -276,7 +318,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
             detail={today.bottleMl > 0 ? `${today.bottleMl} ml au biberon` : undefined}
           />
           <Kpi icon={MoonIcon} tone="lavender" label="Sommeil aujourd'hui" value={formatDuration(today.sleepMin)} />
-          <Kpi icon={DropletsIcon} tone="sand" label="Couches aujourd'hui" value={`${today.diapers}`} detail={diaperDetail || undefined} />
         </section>
 
         <Card>

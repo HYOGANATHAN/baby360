@@ -14,6 +14,12 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     await expect(page.getByText("Biberon enregistré.")).toBeVisible();
     await expect(dialog(page)).toBeHidden();
     await expect(page.getByText("150 ml · Lait infantile")).toBeVisible();
+    // Compte à rebours du prochain repas (premier repas : repère pour l'âge)
+    const kpis = page.getByRole("region", { name: "Aujourd'hui en chiffres" });
+    await expect(kpis.getByText("Prochain repas")).toBeVisible();
+    await expect(kpis.getByText(/^dans \d+ h( \d{2})?$/)).toBeVisible();
+    await expect(kpis.getByText(/repère pour son âge/)).toBeVisible();
+    await expect(kpis.getByText("Prochain change")).toHaveCount(0); // aucune couche encore
 
     // Couche depuis la page de suivi
     await page.goto("/suivi");
