@@ -3,7 +3,7 @@
 import { HeartIcon } from "lucide-react";
 import { useOptimistic, useTransition } from "react";
 import { toast } from "sonner";
-import { setFavorite } from "@/app/(app)/favoris/actions";
+import { type FavoriteTarget, setFavorite } from "@/app/(app)/favoris/actions";
 import { cn } from "@/lib/utils";
 
 /** Cœur « favori » : mise à jour immédiate, annulée si l'enregistrement échoue. */
@@ -13,7 +13,7 @@ export function FavoriteButton({
   label,
   initial,
 }: {
-  target: "product" | "promotion";
+  target: FavoriteTarget;
   id: string;
   label: string;
   initial: boolean;

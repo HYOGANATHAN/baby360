@@ -466,6 +466,17 @@ select tests.expect_error('soins : position invalide refusée', 'select * from p
 select tests.expect_error('soins : un parent ne peut pas ajouter un lieu',
   $q$insert into public.care_places (id, kind, name, lat, lon, geo_precision, source, source_id) values ('x', 'pmi', 'x', 1, 1, 'address', 'FINESS', 'x')$q$, array['42501']);
 select tests.expect_error('soins : un parent ne peut pas modifier une commune', $q$update public.communes set name = 'x' where code = '99001'$q$, array['42501']);
+insert into public.favorites (care_place_id, care_place_label) values ('t:ped', 'Dr Test');
+select tests.expect('soins : favori ajouté pour soi', (select user_id from public.favorites where care_place_id = 't:ped') = 'aaaaaaaa-0000-4000-8000-000000000001');
+select tests.expect_error('soins : favori en double refusé', $q$insert into public.favorites (care_place_id, care_place_label) values ('t:ped', 'Dr Test')$q$, array['23505']);
+select tests.expect_error('soins : favori sans nom refusé', $q$insert into public.favorites (care_place_id) values ('t:pmi')$q$, array['23514']);
+select tests.expect_error('soins : un favori ne vise qu''une cible',
+  $q$insert into public.favorites (care_place_id, care_place_label, product_id) select 't:pmi', 'PMI Test', id from public.products limit 1$q$, array['23514']);
+select tests.expect_error('soins : favori pour un autre compte refusé',
+  $q$insert into public.favorites (user_id, care_place_id, care_place_label) values ('bbbbbbbb-0000-4000-8000-000000000002', 't:pmi', 'PMI Test')$q$, array['42501']);
+select tests.login('bbbbbbbb-0000-4000-8000-000000000002');
+select tests.expect('soins : les favoris d''un autre parent restent invisibles', (select count(*) from public.favorites where care_place_id is not null) = 0);
+select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
 
 -- -----------------------------------------------------------------------------
 -- Visiteur non connecté : aucun accès

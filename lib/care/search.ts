@@ -78,6 +78,14 @@ export function communeQuery(value: string): string {
   return /^\d{2,5}$/.test(trimmed) ? trimmed : normalizeSearch(trimmed);
 }
 
+/** Distance à vol d'oiseau en km (formule de haversine, comme en base), arrondie à 0,1 km. */
+export function distanceKm(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const h =
+    Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
+  return Math.round(6371 * 2 * Math.asin(Math.sqrt(h)) * 10) / 10;
+}
+
 export const formatDistance = (km: number) =>
   km < 1 ? "à moins d'1 km" : `à ${km.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} km`;
 
@@ -85,8 +93,17 @@ export const mapUrl = (lat: number, lon: number) => `https://www.openstreetmap.o
 
 export const telHref = (phone: string) => `tel:${phone.replace(/\s/g, "")}`;
 
-export function careHref(params: { filtre?: CareFilter; rayon?: Radius; commune?: string; q?: string; lat?: number; lon?: number }) {
+export function careHref(params: {
+  filtre?: CareFilter;
+  rayon?: Radius;
+  commune?: string;
+  q?: string;
+  lat?: number;
+  lon?: number;
+  favoris?: boolean;
+}) {
   const search = new URLSearchParams();
+  if (params.favoris) search.set("favoris", "1");
   if (params.filtre && params.filtre !== "tout") search.set("filtre", params.filtre);
   if (params.rayon && params.rayon !== DEFAULT_RADIUS) search.set("rayon", String(params.rayon));
   if (params.commune) search.set("commune", params.commune);

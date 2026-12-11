@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CARE_FILTERS,
   careHref,
+  distanceKm,
   communeQuery,
   formatDistance,
   normalizeSearch,
@@ -58,6 +59,16 @@ describe("annuaire de soins : liens et mise en forme", () => {
     expect(careHref({ filtre: "pmi", rayon: 5, commune: "75115" })).toBe("/sante/trouver?filtre=pmi&rayon=5&commune=75115");
     expect(careHref({ rayon: 30, lat: 47.2184, lon: -1.5536 })).toBe("/sante/trouver?rayon=30&lat=47.22&lon=-1.55");
     expect(careHref({ q: "Nantes" })).toBe("/sante/trouver?q=Nantes");
+  });
+
+  it("ajoute « favoris=1 » en tête de l'adresse", () => {
+    expect(careHref({ favoris: true, commune: "75115" })).toBe("/sante/trouver?favoris=1&commune=75115");
+  });
+
+  it("calcule la distance comme la base (haversine)", () => {
+    expect(distanceKm({ lat: 45, lon: 5 }, { lat: 45.02, lon: 5 })).toBe(2.2);
+    expect(distanceKm({ lat: 45, lon: 5 }, { lat: 45, lon: 5.1 })).toBe(7.9);
+    expect(distanceKm({ lat: 48.8566, lon: 2.3522 }, { lat: 45.764, lon: 4.8357 })).toBeCloseTo(392, -1);
   });
 
   it("affiche la distance en français", () => {

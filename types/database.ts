@@ -644,6 +644,8 @@ export type Database = {
       }
       favorites: {
         Row: {
+          care_place_id: string | null
+          care_place_label: string | null
           created_at: string
           id: string
           product_id: string | null
@@ -652,6 +654,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          care_place_id?: string | null
+          care_place_label?: string | null
           created_at?: string
           id?: string
           product_id?: string | null
@@ -659,6 +663,8 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          care_place_id?: string | null
+          care_place_label?: string | null
           created_at?: string
           id?: string
           product_id?: string | null

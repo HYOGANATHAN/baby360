@@ -90,7 +90,7 @@ Reportés en phase 6 : photo du bébé (bucket `baby-photos` prêt), écran du s
 
 - [x] Console d'administration : comptes (nouveau mot de passe, blocage, rôle administrateur, suppression) et toutes les tables (parcours, recherche, modification, suppression), journalisée, sans clé secrète
 
-- [x] Trouver un soin : pédiatres libéraux (RPPS), centres de PMI et urgences pédiatriques ou générales (FINESS), recherche par ville, code postal ou position, rayon 5 / 10 / 15 / 20 / 30 km, import rejouable des données publiques (`npm run data:soins`)
+- [x] Trouver un soin : pédiatres libéraux (RPPS), centres de PMI et urgences pédiatriques ou générales (FINESS), recherche par ville, code postal ou position, rayon 5 / 10 / 15 / 20 / 30 km, import rejouable des données publiques (`npm run data:soins`) ; lieux en favori (cœur) et vue « Mes favoris »
 
 ### Après le MVP
 

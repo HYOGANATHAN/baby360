@@ -2,13 +2,23 @@ import type { Metadata } from "next";
 import { ExternalLinkIcon, MapPinIcon, PhoneIcon, SearchIcon, SirenIcon } from "lucide-react";
 import Link from "next/link";
 import { ChipLinks } from "@/components/catalog/chip-links";
+import { FavoriteButton } from "@/components/catalog/favorite-button";
 import { LocateButton } from "@/components/care/locate-button";
 import { PageHeader } from "@/components/layout/page-header";
 import { HEALTH_TABS, SectionTabs } from "@/components/layout/section-tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CARE_RESULT_LIMIT, getCareSources, getCommune, searchCarePlaces, searchCommunes } from "@/lib/care/queries";
+import {
+  CARE_RESULT_LIMIT,
+  type CareFavorite,
+  getCareFavoriteIds,
+  getCareFavorites,
+  getCareSources,
+  getCommune,
+  searchCarePlaces,
+  searchCommunes,
+} from "@/lib/care/queries";
 import {
   CARE_FILTERS,
   CARE_KIND_LABEL,
@@ -54,6 +64,7 @@ export default async function FindCarePage({ searchParams }: PageProps<"/sante/t
   const communeCode = first(params.commune) ?? "";
   const lat = parseCoordinate(first(params.lat), 90);
   const lon = parseCoordinate(first(params.lon), 180);
+  const favOnly = first(params.favoris) === "1";
 
   let origin: Origin | null = null;
   let alternatives: Commune[] = [];
@@ -73,13 +84,15 @@ export default async function FindCarePage({ searchParams }: PageProps<"/sante/t
     } else unknownPlace = true;
   }
 
-  const [sources, places] = await Promise.all([
+  const [sources, favoriteIds, places, favorites] = await Promise.all([
     getCareSources(),
-    origin ? searchCarePlaces(origin.lat, origin.lon, rayon, CARE_FILTERS[filtre].kinds) : Promise.resolve(null),
+    getCareFavoriteIds(),
+    origin && !favOnly ? searchCarePlaces(origin.lat, origin.lon, rayon, CARE_FILTERS[filtre].kinds) : Promise.resolve(null),
+    favOnly ? getCareFavorites(origin) : Promise.resolve([]),
   ]);
 
   const at = { commune: origin?.commune, lat: origin?.commune ? undefined : origin?.lat, lon: origin?.commune ? undefined : origin?.lon, q };
-  const href = (change: { filtre?: CareFilter; rayon?: Radius }) => careHref({ filtre, rayon, ...at, ...change });
+  const href = (change: { filtre?: CareFilter; rayon?: Radius; favoris?: boolean }) => careHref({ filtre, rayon, ...at, ...change });
   const largerRadius = RADII.find((r) => r > rayon);
   const shown = places?.slice(0, CARE_RESULT_LIMIT) ?? [];
   const truncated = (places?.length ?? 0) > CARE_RESULT_LIMIT;
@@ -138,6 +151,13 @@ export default async function FindCarePage({ searchParams }: PageProps<"/sante/t
 
         <div className="mt-4 grid gap-3">
           <ChipLinks
+            label="Afficher"
+            items={[
+              { href: href({}), label: "Résultats de la recherche", active: !favOnly },
+              { href: href({ favoris: true }), label: "Mes favoris", active: favOnly, hint: String(favoriteIds.size) },
+            ]}
+          />
+          <ChipLinks
             label="Type"
             items={(Object.keys(CARE_FILTERS) as CareFilter[]).map((key) => ({
               href: href({ filtre: key }),
@@ -152,7 +172,9 @@ export default async function FindCarePage({ searchParams }: PageProps<"/sante/t
         </div>
       </section>
 
-      {sources.length === 0 ? (
+      {favOnly ? (
+        <FavoritesSection favorites={favorites} origin={origin} />
+      ) : sources.length === 0 ? (
         <p className="rounded-[28px] glass ring-1 ring-white/70 p-5 text-sm">
           L&apos;annuaire n&apos;est pas encore chargé dans la base. Un administrateur doit lancer l&apos;import des données
           publiques (<code>npm run data:soins</code>).
@@ -209,7 +231,7 @@ export default async function FindCarePage({ searchParams }: PageProps<"/sante/t
           ) : (
             <ul className="grid gap-3 md:grid-cols-2" aria-label="Lieux de soins">
               {shown.map((place) => (
-                <PlaceCard key={place.id} place={place} />
+                <PlaceCard key={place.id} place={place} favorite={favoriteIds.has(place.id)} />
               ))}
             </ul>
           )}
@@ -247,7 +269,47 @@ function EmergencyNotice() {
   );
 }
 
-function PlaceCard({ place }: { place: CarePlace }) {
+function FavoritesSection({ favorites, origin }: { favorites: CareFavorite[]; origin: Origin | null }) {
+  return (
+    <section aria-labelledby="care-favorites-title">
+      <div className="mb-3">
+        <h2 id="care-favorites-title" className="text-lg font-bold">
+          Mes lieux favoris
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {origin ? `Distances depuis ${origin.label}.` : "Faites une recherche pour voir les distances."} Vos favoris sont
+          personnels : l&apos;autre parent ne les voit pas.
+        </p>
+      </div>
+      {favorites.length === 0 ? (
+        <p role="status" className="rounded-[28px] glass ring-1 ring-white/70 p-5 text-sm">
+          Aucun favori pour le moment. Touchez le cœur d&apos;un pédiatre, d&apos;une PMI ou d&apos;un service d&apos;urgences pour le
+          retrouver ici.
+        </p>
+      ) : (
+        <ul className="grid gap-3 md:grid-cols-2" aria-label="Lieux favoris">
+          {favorites.map((f) =>
+            f.place ? (
+              <PlaceCard key={f.id} place={f.place} favorite />
+            ) : (
+              <li key={f.id} className="flex items-start justify-between gap-2 rounded-[24px] glass ring-1 ring-white/70 p-4">
+                <div>
+                  <h3 className="font-bold break-words">{f.label}</h3>
+                  <p className="text-sm text-muted-foreground">
+                    N&apos;est plus dans l&apos;annuaire public (fermeture, déménagement ou cessation d&apos;activité).
+                  </p>
+                </div>
+                <FavoriteButton target="care_place" id={f.id} label={f.label} initial />
+              </li>
+            ),
+          )}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function PlaceCard({ place, favorite }: { place: CarePlace; favorite: boolean }) {
   const where = [place.address, [place.postal_code, place.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   return (
     <li className="flex flex-col gap-2 rounded-[24px] glass ring-1 ring-white/70 p-4">
@@ -255,7 +317,12 @@ function PlaceCard({ place }: { place: CarePlace }) {
         <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", KIND_CLASS[place.kind])}>
           {CARE_KIND_LABEL[place.kind]}
         </span>
-        <span className="text-sm font-semibold whitespace-nowrap">{formatDistance(place.distance_km)}</span>
+        <div className="-mt-2 -mr-2 flex items-center gap-1">
+          {Number.isFinite(place.distance_km) && (
+            <span className="text-sm font-semibold whitespace-nowrap">{formatDistance(place.distance_km)}</span>
+          )}
+          <FavoriteButton target="care_place" id={place.id} label={place.name} initial={favorite} />
+        </div>
       </div>
       <h3 className="font-bold leading-snug break-words">{place.name}</h3>
       {place.structure && place.structure.toLowerCase() !== place.name.toLowerCase() && (

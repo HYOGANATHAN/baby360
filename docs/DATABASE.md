@@ -12,7 +12,7 @@ PostgreSQL 17 (Supabase). Schéma dans `supabase/migrations/`, appliqué dans l'
 | `…0600_rls_policies.sql` | Privilèges, RLS, politiques, droits d'exécution des fonctions |
 | `…0700_storage_realtime.sql` | Espaces de stockage privés et publication temps réel (si présents) |
 
-Migration 0014 (`…20261216000100_care_directory.sql`) : annuaire de soins (voir plus bas).
+Migration 0014 (`…20261216000100_care_directory.sql`) : annuaire de soins (voir plus bas). Migration 0015 (`…20261217000100_care_favorites.sql`) : lieux de soins en favori.
 
 ## Tables (31)
 
@@ -68,7 +68,7 @@ Vues (`security_invoker`, donc soumises à RLS) : `offer_prices`, `inventory_lev
 npm run test:db
 ```
 
-Crée un conteneur Docker `baby360-db-test` (image Postgres de Supabase), applique les migrations, lance `supabase/tests/rls_test.sql` (111 vérifications, dans une transaction annulée). Avant les migrations, `supabase/tests/auth_compat.sql` ajoute à l'image de test les colonnes que Supabase Auth crée en vrai (`banned_until`, `email_confirmed_at`), puis supprime le conteneur. Aucune base existante n'est touchée.
+Crée un conteneur Docker `baby360-db-test` (image Postgres de Supabase), applique les migrations, lance `supabase/tests/rls_test.sql` (117 vérifications, dans une transaction annulée). Avant les migrations, `supabase/tests/auth_compat.sql` ajoute à l'image de test les colonnes que Supabase Auth crée en vrai (`banned_until`, `email_confirmed_at`), puis supprime le conteneur. Aucune base existante n'est touchée.
 
 Limite : l'image seule ne contient pas les tables de Supabase Storage ; les politiques de stockage ne sont donc testées que sur un vrai projet Supabase (local ou en ligne).
 
@@ -97,6 +97,8 @@ Les adresses des cabinets de pédiatrie sont géocodées par lots par le géocod
 Résultat au 11/12/2026 : 3 298 pédiatres (267 au centre de leur commune), 971 PMI, 87 urgences pédiatriques, 573 urgences adultes et enfants, 35 014 communes et arrondissements.
 
 L'import écrit `supabase/deploy/care-data/*.csv` puis remplace, dans une transaction, le contenu des trois tables de la pile locale (aucune autre table touchée). Sur un projet Supabase en ligne, charger ces CSV avec l'éditeur de tables ou `psql \copy` (voir DEPLOIEMENT.md).
+
+Favoris : la table `favorites` (personnelle, `user_id = auth.uid()`) accepte aussi `care_place_id` et `care_place_label`, une seule cible par ligne. Pas de clé étrangère vers `care_places` : l'import vide cette table, et un favori doit survivre ; le nom, copié de l'annuaire par le serveur au moment de l'ajout, permet d'afficher « n'est plus dans l'annuaire » si le lieu disparaît d'une mise à jour.
 
 Recherche : `search_communes(texte)` (code postal ou début de nom normalisé, l'arrondissement avant la ville entière) et `search_care_places(lat, lon, rayon, types)`. Le rayon est limité à 5, 10, 15, 20 ou 30 km ; pré-filtre par cadre puis distance de haversine (à vol d'oiseau), sans PostGIS : environ 4 ms pour 30 km autour de Paris. Lecture pour tout compte connecté, rien pour `anon`, aucune écriture possible depuis l'application.
 
