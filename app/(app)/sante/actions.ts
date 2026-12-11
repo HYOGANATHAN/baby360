@@ -71,7 +71,7 @@ export async function uploadDocument(_prev: FormState, formData: FormData): Prom
     await removeFromStorage("medical-documents", path);
     return { status: "error", message: "Le document n'a pas pu être enregistré.", values };
   }
-  revalidatePath("/sante/documents");
+  revalidatePath("/sante", "layout");
   return { status: "success", message: "Document ajouté." };
 }
 
@@ -88,6 +88,6 @@ export async function deleteDocument(id: string): Promise<{ ok: boolean }> {
     .select("storage_path");
   if (error || !data.length) return { ok: false };
   await removeFromStorage("medical-documents", data[0].storage_path);
-  revalidatePath("/sante/documents");
+  revalidatePath("/sante", "layout");
   return { ok: true };
 }

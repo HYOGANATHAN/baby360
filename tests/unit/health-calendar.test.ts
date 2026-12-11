@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dueLabel, monthGrid, reminderAt, sortTasks } from "@/lib/calendar";
-import { detectMime, expiryInfo, formatBytes } from "@/lib/health";
+import { DOC_SECTIONS, DOC_TYPES, type DocType, detectMime, docSectionOf, expiryInfo, formatBytes, isDocType } from "@/lib/health";
 import { appointmentSchema, documentSchema, invitationSchema, medicalRecordSchema, taskSchema } from "@/lib/validation/family";
 
 const bytes = (...v: number[]) => new Uint8Array(v);
@@ -82,5 +82,23 @@ describe("formulaires santé, calendrier et famille", () => {
     const inv = invitationSchema.safeParse({ email: "  Parent2@Exemple.TEST " });
     expect(inv.success && inv.data.email).toBe("parent2@exemple.test");
     expect(invitationSchema.safeParse({ email: "pas-une-adresse" }).success).toBe(false);
+  });
+});
+
+describe("documents : onglets Ordonnances, Carte mutuelle, Documents", () => {
+  it("range chaque type dans un seul onglet", () => {
+    expect(docSectionOf("prescription")).toBe("ordonnances");
+    expect(docSectionOf("insurance_card")).toBe("mutuelle");
+    expect(docSectionOf("lab_result")).toBe("analyses");
+    expect(docSectionOf("imaging")).toBe("imagerie");
+    expect(docSectionOf("certificate")).toBe("documents");
+    expect(docSectionOf("inconnu")).toBe("documents");
+    const all = Object.values(DOC_SECTIONS).flatMap((s) => [...s.types]);
+    expect([...all].sort()).toEqual((Object.keys(DOC_TYPES) as DocType[]).sort());
+  });
+
+  it("refuse les noms hérités du prototype", () => {
+    expect(isDocType("toString")).toBe(false);
+    expect(isDocType("prescription")).toBe(true);
   });
 });

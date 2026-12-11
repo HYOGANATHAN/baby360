@@ -20,12 +20,88 @@ export const DOC_TYPES = {
   prescription: "Ordonnance",
   insurance_card: "Carte de mutuelle",
   medical_report: "Compte rendu",
-  lab_result: "Résultat d'analyse",
+  lab_result: "Analyse sanguine",
+  imaging: "Radio / échographie",
   certificate: "Certificat",
   other: "Autre",
 } as const;
 export type DocType = keyof typeof DOC_TYPES;
-export const isDocType = (v: unknown): v is DocType => typeof v === "string" && v in DOC_TYPES;
+export const isDocType = (v: unknown): v is DocType => typeof v === "string" && Object.hasOwn(DOC_TYPES, v);
+
+/** Onglets de documents : ordonnances et carte de mutuelle à part, le reste dans « Documents ». */
+export const DOC_SECTIONS = {
+  ordonnances: {
+    href: "/sante/ordonnances",
+    tab: "Ordonnances",
+    types: ["prescription"],
+    intro: "Ordonnances du pédiatre ou du médecin, en photo ou en PDF.",
+    add: "Ajouter une ordonnance",
+    empty: "Aucune ordonnance pour l'instant.",
+    titlePlaceholder: "Ordonnance du pédiatre",
+    expiryLabel: "Valable jusqu'au",
+  },
+  analyses: {
+    href: "/sante/analyses",
+    tab: "Analyses sanguines",
+    types: ["lab_result"],
+    intro: "Résultats de prises de sang et autres analyses de laboratoire.",
+    add: "Ajouter une analyse",
+    empty: "Aucune analyse pour l'instant.",
+    titlePlaceholder: "Bilan sanguin",
+    expiryLabel: "À refaire avant le",
+  },
+  imagerie: {
+    href: "/sante/imagerie",
+    tab: "Radio / écho",
+    types: ["imaging"],
+    intro: "Radiographies, échographies et leurs comptes rendus.",
+    add: "Ajouter une radio ou une écho",
+    empty: "Aucune radio ni échographie pour l'instant.",
+    titlePlaceholder: "Échographie des hanches",
+    expiryLabel: "À refaire avant le",
+  },
+  mutuelle: {
+    href: "/sante/mutuelle",
+    tab: "Carte mutuelle",
+    types: ["insurance_card"],
+    intro: "Carte de mutuelle (recto, verso) : toujours sous la main chez le médecin ou à la pharmacie.",
+    add: "Ajouter une carte de mutuelle",
+    empty: "Aucune carte de mutuelle enregistrée.",
+    titlePlaceholder: "Carte de mutuelle 2027",
+    expiryLabel: "Fin de validité",
+  },
+  documents: {
+    href: "/sante/documents",
+    tab: "Documents",
+    types: ["medical_report", "certificate", "other"],
+    intro: "Comptes rendus, certificats et autres documents.",
+    add: "Ajouter un document",
+    empty: "Aucun document pour l'instant.",
+    titlePlaceholder: "Compte rendu de consultation",
+    expiryLabel: "Expire le",
+  },
+} as const satisfies Record<
+  string,
+  {
+    href: string;
+    tab: string;
+    types: readonly DocType[];
+    intro: string;
+    add: string;
+    empty: string;
+    titlePlaceholder: string;
+    expiryLabel: string;
+  }
+>;
+export type DocSection = keyof typeof DOC_SECTIONS;
+
+/** Onglet où se range un type de document. */
+export function docSectionOf(type: string): DocSection {
+  for (const key of Object.keys(DOC_SECTIONS) as DocSection[]) {
+    if ((DOC_SECTIONS[key].types as readonly string[]).includes(type)) return key;
+  }
+  return "documents";
+}
 
 export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;

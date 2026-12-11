@@ -1,14 +1,14 @@
 "use client";
 
-import { FileUpIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import { useEffect, useState, useTransition } from "react";
+import { CameraIcon, FileUpIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { SelectField, TextareaField } from "@/components/forms/choice-fields";
 import { FormField, FormMessage } from "@/components/forms/form-field";
 import { errorMessage, useActionForm } from "@/components/forms/use-action-form";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { DOC_TYPES, MEDICAL_KINDS, MEDICAL_STATUS, type MedicalKind } from "@/lib/health";
+import { DOC_SECTIONS, DOC_TYPES, type DocSection, type DocType, MEDICAL_KINDS, MEDICAL_STATUS, type MedicalKind } from "@/lib/health";
 import type { FormState } from "@/lib/validation/auth";
 import { deleteDocument, deleteMedicalRecord, saveMedicalRecord, uploadDocument } from "@/app/(app)/sante/actions";
 
@@ -105,34 +105,85 @@ export function RecordActions({ record, babyId, today }: { record: Rec; babyId: 
 
 /* --------------------------------- Documents --------------------------------- */
 
-const DOC_OPTIONS = Object.entries(DOC_TYPES).map(([value, label]) => ({ value, label }));
 
-function UploadForm({ babies, onDone }: { babies: { id: string; first_name: string }[]; onDone: () => void }) {
+/**
+ * Fichier du document : un PDF ou une image choisis sur l'appareil, ou une photo prise sur le moment
+ * (le bouton « Prendre une photo » ouvre l'appareil photo du téléphone et remplit le même champ).
+ */
+function DocumentFilePicker({ errors }: { errors?: string[] }) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const hasError = Boolean(errors?.length);
+  return (
+    <div className="grid gap-1.5">
+      <label htmlFor="doc-fichier" className="text-sm font-medium">
+        Fichier
+      </label>
+      <input
+        ref={fileRef}
+        id="doc-fichier"
+        name="file"
+        type="file"
+        required
+        accept="application/pdf,image/jpeg,image/png,image/webp"
+        aria-describedby="doc-fichier-aide"
+        aria-invalid={hasError ? true : undefined}
+        onChange={(e) => setPicked(e.target.files?.[0]?.name ?? null)}
+        className="rounded-full border bg-white/80 p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-sage-soft file:px-3 file:py-2 file:font-semibold"
+      />
+      <label className="hidden min-h-11 w-fit cursor-pointer items-center gap-2 rounded-xl border bg-white/80 px-3 text-sm font-semibold has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50 [@media(pointer:coarse)]:inline-flex">
+        <CameraIcon aria-hidden className="size-4" /> Prendre une photo
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          capture="environment"
+          className="sr-only"
+          onChange={(e) => {
+            const files = e.target.files;
+            if (!files?.length || !fileRef.current) return;
+            fileRef.current.files = files;
+            setPicked(files[0].name);
+          }}
+        />
+      </label>
+      <p id="doc-fichier-aide" className={hasError ? "text-xs text-low" : "text-xs text-muted-foreground"}>
+        {errors?.[0] ?? "Document PDF ou image (JPEG, PNG, WebP), 10 Mo maximum. Sur téléphone, vous pouvez aussi prendre une photo."}
+      </p>
+      <p aria-live="polite" className="text-xs text-muted-foreground empty:hidden">
+        {picked && (
+          <>
+            Fichier choisi : <span className="font-medium text-foreground">{picked}</span>
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
+function UploadForm({
+  babies,
+  onDone,
+  section,
+}: {
+  babies: { id: string; first_name: string }[];
+  onDone: () => void;
+  section: DocSection;
+}) {
   const f = useActionForm(uploadDocument);
+  const config = DOC_SECTIONS[section];
+  const types: readonly DocType[] = config.types;
+  const typeOptions = types.map((t) => ({ value: t, label: DOC_TYPES[t] }));
   useCloseOnSuccess(f.state, onDone);
   return (
     <form key={f.key} action={f.formAction} className="grid gap-4" noValidate>
-      <div className="grid gap-1.5">
-        <label htmlFor="doc-fichier" className="text-sm font-medium">
-          Fichier
-        </label>
-        <input
-          id="doc-fichier"
-          name="file"
-          type="file"
-          required
-          accept="application/pdf,image/jpeg,image/png,image/webp"
-          aria-describedby="doc-fichier-aide"
-          aria-invalid={f.e.file?.length ? true : undefined}
-          className="rounded-full border bg-white/80 p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-sage-soft file:px-3 file:py-2 file:font-semibold"
-        />
-        <p id="doc-fichier-aide" className={f.e.file?.length ? "text-xs text-low" : "text-xs text-muted-foreground"}>
-          {f.e.file?.[0] ?? "PDF, JPEG, PNG ou WebP, 10 Mo maximum."}
-        </p>
-      </div>
-      <FormField id="doc-titre" name="title" label="Titre" placeholder="Ordonnance du pédiatre" defaultValue={f.pick("title", null)} errors={f.e.title} required />
+      <DocumentFilePicker errors={f.e.file} />
+      <FormField id="doc-titre" name="title" label="Titre" placeholder={config.titlePlaceholder} defaultValue={f.pick("title", null)} errors={f.e.title} required />
       <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField id="doc-type" name="doc_type" label="Type" options={DOC_OPTIONS} defaultValue={f.pick("doc_type", "prescription")} errors={f.e.doc_type} />
+        {types.length === 1 ? (
+          <input type="hidden" name="doc_type" value={types[0]} />
+        ) : (
+          <SelectField id="doc-type" name="doc_type" label="Type" options={typeOptions} defaultValue={f.pick("doc_type", types[0])} errors={f.e.doc_type} />
+        )}
         <SelectField
           id="doc-bebe"
           name="baby_id"
@@ -143,7 +194,7 @@ function UploadForm({ babies, onDone }: { babies: { id: string; first_name: stri
           errors={f.e.baby_id}
         />
         <FormField id="doc-date" name="document_date" type="date" label="Date du document" defaultValue={f.pick("document_date", null)} errors={f.e.document_date} />
-        <FormField id="doc-expiration" name="expires_on" type="date" label="Expire le" defaultValue={f.pick("expires_on", null)} errors={f.e.expires_on} />
+        <FormField id="doc-expiration" name="expires_on" type="date" label={config.expiryLabel} defaultValue={f.pick("expires_on", null)} errors={f.e.expires_on} />
       </div>
       <TextareaField id="doc-commentaire" name="comment" label="Commentaire" rows={2} defaultValue={f.pick("comment", null)} errors={f.e.comment} />
       <FormMessage status={f.state.status === "error" ? "error" : "idle"} message={errorMessage(f.state)} />
@@ -154,16 +205,17 @@ function UploadForm({ babies, onDone }: { babies: { id: string; first_name: stri
   );
 }
 
-export function UploadDocumentButton({ babies }: { babies: { id: string; first_name: string }[] }) {
+export function UploadDocumentButton({ babies, section }: { babies: { id: string; first_name: string }[]; section: DocSection }) {
+  const config = DOC_SECTIONS[section];
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   return (
     <>
       <Button onClick={() => setOpen(true)}>
-        <FileUpIcon aria-hidden /> Ajouter un document
+        <FileUpIcon aria-hidden /> {config.add}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen} title="Ajouter un document" description="Le fichier est rangé dans l'espace privé de votre foyer.">
-        <UploadForm babies={babies} onDone={close} />
+      <Dialog open={open} onOpenChange={setOpen} title={config.add} description="Le fichier est rangé dans l'espace privé de votre foyer.">
+        <UploadForm babies={babies} onDone={close} section={section} />
       </Dialog>
     </>
   );

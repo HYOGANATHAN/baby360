@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { addBaby, dialog, signIn, signUp } from "./helpers";
 
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0xff, 0xd9]);
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n");
 const tomorrowPlus = (days: number) => {
   const d = new Date(Date.now() + days * 86_400_000);
@@ -8,7 +9,7 @@ const tomorrowPlus = (days: number) => {
 };
 
 async function openUpload(page: Page) {
-  await page.getByRole("button", { name: "Ajouter un document" }).click();
+  await page.getByRole("button", { name: /^Ajouter un(e)? (document|ordonnance|carte de mutuelle|analyse|radio ou une écho)$/ }).click();
   await expect(dialog(page)).toBeVisible();
 }
 
@@ -39,8 +40,8 @@ test.describe("santé, documents, calendrier et famille (pile Supabase locale)",
 
   test("documents : envoi réel, type vérifié, ouverture privée, suppression", async ({ page, browser }) => {
     await signUp(page, "Nour");
-    await page.goto("/sante/documents");
-    await expect(page.getByText("Aucun document pour l'instant.")).toBeVisible();
+    await page.goto("/sante/ordonnances");
+    await expect(page.getByText("Aucune ordonnance pour l'instant.")).toBeVisible();
 
     // Un faux PDF (texte renommé) est refusé
     await openUpload(page);
@@ -51,11 +52,19 @@ test.describe("santé, documents, calendrier et famille (pile Supabase locale)",
 
     await dialog(page).getByLabel("Fichier").setInputFiles({ name: "ordonnance.pdf", mimeType: "application/pdf", buffer: PDF });
     await dialog(page).getByLabel("Titre").fill("Ordonnance test");
-    await dialog(page).getByLabel("Type").selectOption("prescription");
-    await dialog(page).getByLabel("Expire le").fill(tomorrowPlus(10));
+    await expect(dialog(page).getByLabel("Type")).toHaveCount(0);
+    await dialog(page).getByLabel("Valable jusqu'au").fill(tomorrowPlus(10));
     await dialog(page).getByRole("button", { name: "Ajouter le document" }).click();
     await expect(page.getByText("Document ajouté.")).toBeVisible();
-    const card = page.getByRole("list", { name: "Documents" }).getByRole("article", { name: "Ordonnance test" });
+    const card = page.getByRole("list", { name: "Ordonnances" }).getByRole("article", { name: "Ordonnance test" });
+
+    // Rangée à part : absente des onglets Carte mutuelle et Documents
+    await page.goto("/sante/mutuelle");
+    await expect(page.getByText("Aucune carte de mutuelle enregistrée.")).toBeVisible();
+    await page.goto("/sante/documents");
+    await expect(page.getByText("Aucun document pour l'instant.")).toBeVisible();
+    await page.getByRole("navigation", { name: "Santé" }).getByRole("link", { name: "Ordonnances" }).click();
+    await expect(page).toHaveURL(/\/sante\/ordonnances$/);
     await expect(card.getByText(/^Expire dans \d+ jours$/)).toBeVisible();
 
     // Ouverture : lien temporaire vers le fichier privé
@@ -76,6 +85,19 @@ test.describe("santé, documents, calendrier et famille (pile Supabase locale)",
     await card.getByRole("button", { name: "Supprimer : Ordonnance test" }).click();
     await expect(page.getByText("Document supprimé.")).toBeVisible();
     expect((await page.request.get(href!, { maxRedirects: 0 })).status()).toBe(404);
+
+    // Radio / écho : photo prise avec l'appareil (même champ « Fichier »), rangée dans son onglet
+    await page.goto("/sante/imagerie");
+    await openUpload(page);
+    await dialog(page).locator("input[capture]").setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: JPEG });
+    await expect(dialog(page).getByText("Fichier choisi : photo.jpg")).toBeVisible();
+    await dialog(page).getByLabel("Titre").fill("Écho test");
+    await dialog(page).getByRole("button", { name: "Ajouter le document" }).click();
+    await expect(page.getByText("Document ajouté.")).toBeVisible();
+    const echo = page.getByRole("list", { name: "Radio / écho" }).getByRole("article", { name: "Écho test" });
+    await expect(echo.getByText(/^Radio \/ échographie/)).toBeVisible();
+    await page.goto("/sante/analyses");
+    await expect(page.getByText("Aucune analyse pour l'instant.")).toBeVisible();
   });
 
   test("calendrier : rendez-vous avec rappel, modification, rappel fait, suppression", async ({ page }) => {

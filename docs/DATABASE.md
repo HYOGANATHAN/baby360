@@ -12,7 +12,7 @@ PostgreSQL 17 (Supabase). Schéma dans `supabase/migrations/`, appliqué dans l'
 | `…0600_rls_policies.sql` | Privilèges, RLS, politiques, droits d'exécution des fonctions |
 | `…0700_storage_realtime.sql` | Espaces de stockage privés et publication temps réel (si présents) |
 
-Migration 0014 (`…20261216000100_care_directory.sql`) : annuaire de soins (voir plus bas). Migration 0015 (`…20261217000100_care_favorites.sql`) : lieux de soins en favori, d'abord personnels ; migration 0016 (`…20261218000100_household_care_favorites.sql`) : favoris de soins partagés par le foyer (les favoris de la 0015 y sont recopiés, puis `favorites` revient aux produits et promotions).
+Migration 0014 (`…20261216000100_care_directory.sql`) : annuaire de soins (voir plus bas). Migration 0015 (`…20261217000100_care_favorites.sql`) : lieux de soins en favori, d'abord personnels ; migration 0016 (`…20261218000100_household_care_favorites.sql`) : favoris de soins partagés par le foyer (les favoris de la 0015 y sont recopiés, puis `favorites` revient aux produits et promotions). Migration 0017 (`…20261219000100_document_imaging.sql`) : type de document `imaging` (radio, échographie), sans changer les données.
 
 ## Tables (32)
 
