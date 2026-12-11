@@ -41,19 +41,21 @@ test.describe("santé : trouver un pédiatre, une PMI ou des urgences", () => {
     expect(distances).toEqual([...distances].sort((a, b) => a - b));
     expect(Math.max(...distances)).toBeLessThanOrEqual(30);
 
-    // Favori : le cœur se remplit, le lieu apparaît dans « Mes favoris », puis on le retire
+    // Favori : le cœur se remplit, le lieu apparaît dans « Favoris du foyer », puis on le retire
     const chu = results.filter({ hasText: /GRENOBLE/i }).first();
     const chuName = (await chu.getByRole("heading").innerText()).trim();
     await chu.getByRole("button", { name: `Ajouter aux favoris : ${chuName}` }).click();
     await expect(chu.getByRole("button", { name: `Retirer des favoris : ${chuName}` })).toHaveAttribute("aria-pressed", "true");
     const show = page.getByRole("navigation", { name: "Afficher" });
-    await expect(show.getByRole("link", { name: /Mes favoris/ })).toContainText("1");
-    await show.getByRole("link", { name: /Mes favoris/ }).click();
+    await expect(show.getByRole("link", { name: /Favoris du foyer/ })).toContainText("1");
+    await show.getByRole("link", { name: /Favoris du foyer/ }).click();
     await expect(page).toHaveURL(/favoris=1/);
     const favs = page.getByRole("list", { name: "Lieux favoris" }).getByRole("listitem");
     await expect(favs).toHaveCount(1);
     await expect(favs.first()).toContainText(chuName);
     await expect(favs.first()).toContainText(/à \d/);
+    await expect(favs.first()).toContainText("Ajouté aux favoris par Parent test");
+    await expect(page.getByText("Partagés avec votre foyer")).toBeVisible();
     await favs.first().getByRole("button", { name: `Retirer des favoris : ${chuName}` }).click();
     // L'action rafraîchit la page : la carte disparaît d'elle-même, et rien ne revient après rechargement.
     await expect(page.getByText("Aucun favori pour le moment")).toBeVisible();

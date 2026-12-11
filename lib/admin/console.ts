@@ -67,7 +67,11 @@ export const TABLE_LABELS: Record<string, { label: string; group: string }> = {
   product_attributes: { label: "Caractéristiques des produits", group: "Catalogue" },
   product_offers: { label: "Offres", group: "Catalogue" },
   promotions: { label: "Promotions", group: "Catalogue" },
-  favorites: { label: "Favoris", group: "Catalogue" },
+  favorites: { label: "Favoris (produits et promotions)", group: "Catalogue" },
+  household_care_favorites: { label: "Lieux de soins favoris des foyers", group: "Santé et calendrier" },
+  communes: { label: "Communes (données publiques)", group: "Annuaire de soins" },
+  care_places: { label: "Pédiatres, PMI et urgences (données publiques)", group: "Annuaire de soins" },
+  care_sources: { label: "Sources de l'annuaire", group: "Annuaire de soins" },
 };
 
 export const tableLabel = (table: string) => TABLE_LABELS[table]?.label ?? table;

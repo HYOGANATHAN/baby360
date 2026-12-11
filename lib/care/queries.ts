@@ -39,35 +39,32 @@ export async function searchCarePlaces(lat: number, lon: number, radius: Radius,
   return (data ?? []) as CarePlace[];
 }
 
-/** Lieux mis en favori par le compte connecté (RLS), du plus proche au plus éloigné si une position est connue. */
+/** Lieux mis en favori par le foyer (partagés entre les parents, RLS). */
 export const getCareFavoriteIds = cache(async (): Promise<Set<string>> => {
   const supabase = await createClient();
-  const { data } = await supabase.from("favorites").select("care_place_id").not("care_place_id", "is", null);
-  return new Set((data ?? []).flatMap((f) => (f.care_place_id ? [f.care_place_id] : [])));
+  const { data } = await supabase.from("household_care_favorites").select("care_place_id");
+  return new Set((data ?? []).map((f) => f.care_place_id));
 });
 
-export type CareFavorite = { id: string; label: string; place: CarePlace | null };
+export type CareFavorite = { id: string; label: string; addedBy: string | null; place: CarePlace | null };
 
+/** Favoris du foyer, du plus proche au plus éloigné si une position est connue, sinon par nom. */
 export async function getCareFavorites(origin: { lat: number; lon: number } | null): Promise<CareFavorite[]> {
   const supabase = await createClient();
   const { data: favs } = await supabase
-    .from("favorites")
-    .select("care_place_id, care_place_label")
-    .not("care_place_id", "is", null);
-  const ids = (favs ?? []).flatMap((f) => (f.care_place_id ? [f.care_place_id] : []));
+    .from("household_care_favorites")
+    .select("care_place_id, care_place_label, author:profiles(display_name)");
+  const ids = (favs ?? []).map((f) => f.care_place_id);
   if (ids.length === 0) return [];
   const { data: places } = await supabase
     .from("care_places")
     .select("id, kind, name, structure, address, postal_code, city, phone, lat, lon, geo_precision, source")
     .in("id", ids);
   const byId = new Map((places ?? []).map((p) => [p.id, p]));
-  const list: CareFavorite[] = (favs ?? []).flatMap((f) => {
-    if (!f.care_place_id) return [];
+  const list: CareFavorite[] = (favs ?? []).map((f) => {
     const p = byId.get(f.care_place_id);
-    const place = p
-      ? ({ ...p, distance_km: origin ? distanceKm(origin, p) : Number.NaN } as CarePlace)
-      : null;
-    return [{ id: f.care_place_id, label: f.care_place_label ?? f.care_place_id, place }];
+    const place = p ? ({ ...p, distance_km: origin ? distanceKm(origin, p) : Number.NaN } as CarePlace) : null;
+    return { id: f.care_place_id, label: f.care_place_label, addedBy: f.author?.display_name ?? null, place };
   });
   return list.sort((a, b) => {
     if (!a.place || !b.place) return a.place ? -1 : b.place ? 1 : a.label.localeCompare(b.label, "fr");

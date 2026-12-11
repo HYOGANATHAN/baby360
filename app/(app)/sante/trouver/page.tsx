@@ -154,7 +154,7 @@ export default async function FindCarePage({ searchParams }: PageProps<"/sante/t
             label="Afficher"
             items={[
               { href: href({}), label: "Résultats de la recherche", active: !favOnly },
-              { href: href({ favoris: true }), label: "Mes favoris", active: favOnly, hint: String(favoriteIds.size) },
+              { href: href({ favoris: true }), label: "Favoris du foyer", active: favOnly, hint: String(favoriteIds.size) },
             ]}
           />
           <ChipLinks
@@ -274,11 +274,11 @@ function FavoritesSection({ favorites, origin }: { favorites: CareFavorite[]; or
     <section aria-labelledby="care-favorites-title">
       <div className="mb-3">
         <h2 id="care-favorites-title" className="text-lg font-bold">
-          Mes lieux favoris
+          Favoris du foyer
         </h2>
         <p className="text-sm text-muted-foreground">
-          {origin ? `Distances depuis ${origin.label}.` : "Faites une recherche pour voir les distances."} Vos favoris sont
-          personnels : l&apos;autre parent ne les voit pas.
+          {origin ? `Distances depuis ${origin.label}.` : "Faites une recherche pour voir les distances."} Partagés avec
+          votre foyer : l&apos;autre parent les voit et peut les retirer.
         </p>
       </div>
       {favorites.length === 0 ? (
@@ -290,7 +290,7 @@ function FavoritesSection({ favorites, origin }: { favorites: CareFavorite[]; or
         <ul className="grid gap-3 md:grid-cols-2" aria-label="Lieux favoris">
           {favorites.map((f) =>
             f.place ? (
-              <PlaceCard key={f.id} place={f.place} favorite />
+              <PlaceCard key={f.id} place={f.place} favorite addedBy={f.addedBy} />
             ) : (
               <li key={f.id} className="flex items-start justify-between gap-2 rounded-[24px] glass ring-1 ring-white/70 p-4">
                 <div>
@@ -298,6 +298,7 @@ function FavoritesSection({ favorites, origin }: { favorites: CareFavorite[]; or
                   <p className="text-sm text-muted-foreground">
                     N&apos;est plus dans l&apos;annuaire public (fermeture, déménagement ou cessation d&apos;activité).
                   </p>
+                  {f.addedBy && <p className="mt-1 text-xs text-muted-foreground">Ajouté par {f.addedBy}</p>}
                 </div>
                 <FavoriteButton target="care_place" id={f.id} label={f.label} initial />
               </li>
@@ -309,7 +310,7 @@ function FavoritesSection({ favorites, origin }: { favorites: CareFavorite[]; or
   );
 }
 
-function PlaceCard({ place, favorite }: { place: CarePlace; favorite: boolean }) {
+function PlaceCard({ place, favorite, addedBy }: { place: CarePlace; favorite: boolean; addedBy?: string | null }) {
   const where = [place.address, [place.postal_code, place.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   return (
     <li className="flex flex-col gap-2 rounded-[24px] glass ring-1 ring-white/70 p-4">
@@ -339,6 +340,7 @@ function PlaceCard({ place, favorite }: { place: CarePlace; favorite: boolean })
           </span>
         </p>
       )}
+      {addedBy && <p className="text-xs text-muted-foreground">Ajouté aux favoris par {addedBy}</p>}
       <div className="mt-auto flex flex-wrap gap-2 pt-1">
         {place.phone && (
           <a

@@ -29,6 +29,7 @@ const TABLES: { table: string; columns?: string; order: string }[] = [
   { table: "expenses", order: "id" },
   { table: "budgets", order: "month" },
   { table: "favorites", order: "id" },
+  { table: "household_care_favorites", order: "id" },
   { table: "audit_logs", order: "id" },
 ];
 const PAGE = 1000;

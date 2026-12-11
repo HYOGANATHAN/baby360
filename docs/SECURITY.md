@@ -67,7 +67,7 @@ Les informations de santé d'un enfant sont des données sensibles au sens du RG
 - Données publiques (FINESS, Annuaire Santé, communes), sans lien avec les comptes. Lecture réservée aux comptes connectés, écriture réservée à l'import (`postgres`).
 - La recherche se fait dans la base : aucune requête vers un service tiers depuis l'application. Le lien « Voir sur la carte » ouvre OpenStreetMap dans un nouvel onglet (`noopener noreferrer`) avec les coordonnées du lieu, jamais celles de l'utilisateur.
 - « Autour de moi » : la position du navigateur n'est demandée qu'au clic, arrondie à 0,01° (environ 1 km) avant d'être mise dans l'adresse de la page, et n'est jamais enregistrée en base.
-- Favoris de lieux de soins : personnels (politique `favorites_own`), le nom enregistré est lu dans l'annuaire par le serveur, jamais fourni par le navigateur ; identifiant vérifié (format et existence) avant l'ajout.
+- Favoris de lieux de soins : partagés par le foyer (mêmes règles que les autres tables du foyer, `my_household_ids()`), auteur imposé par la base, le nom enregistré est lu dans l'annuaire par le serveur, jamais fourni par le navigateur ; identifiant vérifié (format et existence) avant l'ajout.
 - Le géocodage des cabinets (IGN) n'a lieu qu'à l'import et n'envoie que les adresses professionnelles publiques du RPPS.
 
 ## En-têtes et limites (phase 6)

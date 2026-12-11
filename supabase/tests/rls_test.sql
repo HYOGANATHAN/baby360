@@ -466,17 +466,36 @@ select tests.expect_error('soins : position invalide refusée', 'select * from p
 select tests.expect_error('soins : un parent ne peut pas ajouter un lieu',
   $q$insert into public.care_places (id, kind, name, lat, lon, geo_precision, source, source_id) values ('x', 'pmi', 'x', 1, 1, 'address', 'FINESS', 'x')$q$, array['42501']);
 select tests.expect_error('soins : un parent ne peut pas modifier une commune', $q$update public.communes set name = 'x' where code = '99001'$q$, array['42501']);
-insert into public.favorites (care_place_id, care_place_label) values ('t:ped', 'Dr Test');
-select tests.expect('soins : favori ajouté pour soi', (select user_id from public.favorites where care_place_id = 't:ped') = 'aaaaaaaa-0000-4000-8000-000000000001');
-select tests.expect_error('soins : favori en double refusé', $q$insert into public.favorites (care_place_id, care_place_label) values ('t:ped', 'Dr Test')$q$, array['23505']);
-select tests.expect_error('soins : favori sans nom refusé', $q$insert into public.favorites (care_place_id) values ('t:pmi')$q$, array['23514']);
-select tests.expect_error('soins : un favori ne vise qu''une cible',
-  $q$insert into public.favorites (care_place_id, care_place_label, product_id) select 't:pmi', 'PMI Test', id from public.products limit 1$q$, array['23514']);
-select tests.expect_error('soins : favori pour un autre compte refusé',
-  $q$insert into public.favorites (user_id, care_place_id, care_place_label) values ('bbbbbbbb-0000-4000-8000-000000000002', 't:pmi', 'PMI Test')$q$, array['42501']);
-select tests.login('bbbbbbbb-0000-4000-8000-000000000002');
-select tests.expect('soins : les favoris d''un autre parent restent invisibles', (select count(*) from public.favorites where care_place_id is not null) = 0);
+-- Favoris de soins : partagés par le foyer. B revient dans le foyer de A ; C a son propre foyer.
+reset role;
+delete from public.households where id = (select household_id from public.household_members where user_id = 'bbbbbbbb-0000-4000-8000-000000000002');
+insert into public.household_members (household_id, user_id, role) select ha, 'bbbbbbbb-0000-4000-8000-000000000002', 'parent' from ctx;
 select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
+set role authenticated;
+insert into public.household_care_favorites (household_id, care_place_id, care_place_label, created_by)
+  select ha, 't:ped', 'Dr Test', 'cccccccc-0000-4000-8000-000000000003' from ctx;
+select tests.expect('soins : favori ajouté au foyer, auteur imposé par la base',
+  (select created_by from public.household_care_favorites where care_place_id = 't:ped') = 'aaaaaaaa-0000-4000-8000-000000000001');
+select tests.expect_error('soins : favori en double refusé',
+  $q$insert into public.household_care_favorites (household_id, care_place_id, care_place_label) select ha, 't:ped', 'Dr Test' from ctx$q$, array['23505']);
+select tests.expect_error('soins : favori sans nom refusé',
+  $q$insert into public.household_care_favorites (household_id, care_place_id) select ha, 't:pmi' from ctx$q$, array['23502']);
+select tests.expect_error('soins : favori dans un autre foyer refusé',
+  $q$insert into public.household_care_favorites (household_id, care_place_id, care_place_label) select hc, 't:pmi', 'PMI Test' from ctx$q$, array['42501']);
+select tests.expect_error('soins : un favori ne se modifie pas',
+  $q$update public.household_care_favorites set care_place_label = 'Autre'$q$, array['42501']);
+select tests.login('bbbbbbbb-0000-4000-8000-000000000002');
+select tests.expect('soins : l''autre parent voit le favori du foyer',
+  (select array_agg(care_place_id) from public.household_care_favorites) = array['t:ped']);
+delete from public.household_care_favorites where care_place_id = 't:ped';
+select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
+select tests.expect('soins : l''autre parent peut le retirer', (select count(*) from public.household_care_favorites) = 0);
+insert into public.household_care_favorites (household_id, care_place_id, care_place_label) select ha, 't:pmi', 'PMI Test' from ctx;
+select tests.login('cccccccc-0000-4000-8000-000000000003');
+select tests.expect('soins : un autre foyer ne voit pas ces favoris', (select count(*) from public.household_care_favorites) = 0);
+delete from public.household_care_favorites;
+select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
+select tests.expect('soins : un autre foyer ne peut pas les retirer', (select count(*) from public.household_care_favorites) = 1);
 
 -- -----------------------------------------------------------------------------
 -- Visiteur non connecté : aucun accès
@@ -491,6 +510,7 @@ select tests.expect_error('anonyme : effacement de compte refusé', 'select publ
 select tests.expect_error('anonyme : console d''administration refusée', 'select public.admin_users()', array['42501']);
 select tests.expect_error('anonyme : annuaire de soins refusé', 'select * from public.care_places', array['42501']);
 select tests.expect_error('anonyme : recherche de soins refusée', 'select * from public.search_care_places(45, 5, 5, null)', array['42501']);
+select tests.expect_error('anonyme : favoris de soins refusés', 'select * from public.household_care_favorites', array['42501']);
 
 reset role;
 \echo 'TOUS LES TESTS DE SÉCURITÉ SONT PASSÉS'

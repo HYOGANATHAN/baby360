@@ -644,8 +644,6 @@ export type Database = {
       }
       favorites: {
         Row: {
-          care_place_id: string | null
-          care_place_label: string | null
           created_at: string
           id: string
           product_id: string | null
@@ -654,8 +652,6 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          care_place_id?: string | null
-          care_place_label?: string | null
           created_at?: string
           id?: string
           product_id?: string | null
@@ -663,8 +659,6 @@ export type Database = {
           user_id?: string
         }
         Update: {
-          care_place_id?: string | null
-          care_place_label?: string | null
           created_at?: string
           id?: string
           product_id?: string | null
@@ -744,6 +738,47 @@ export type Database = {
             foreignKeyName: "growth_records_created_by_fkey"
             columns: ["created_by"]
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      household_care_favorites: {
+        Row: {
+          care_place_id: string
+          care_place_label: string
+          created_at: string
+          created_by: string | null
+          household_id: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          care_place_id: string
+          care_place_label: string
+          created_at?: string
+          created_by?: string | null
+          household_id: string
+          id?: string
+        }
+        Update: {
+          care_place_id?: string
+          care_place_label?: string
+          created_at?: string
+          created_by?: string | null
+          household_id?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "household_care_favorites_created_by_fkey"
+            columns: ["created_by"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "household_care_favorites_household_id_fkey"
+            columns: ["household_id"]
+            referencedRelation: "households"
             referencedColumns: ["id"]
           },
         ]
