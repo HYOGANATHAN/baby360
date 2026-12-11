@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { LogOutIcon } from "lucide-react";
+import Link from "next/link";
+import { LogOutIcon, ShieldCheckIcon } from "lucide-react";
 import { signOut } from "@/app/(auth)/actions";
 import { Logo } from "@/components/brand/logo";
 import { BottomNav, SideNav } from "@/components/layout/app-nav";
@@ -28,7 +29,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 
       <div className="min-w-0">
         <header className="sticky top-0 z-30 flex items-center justify-between bg-white/45 px-4 py-3 backdrop-blur-xl lg:hidden">
-          <Logo />
+          <div className="flex items-center gap-2">
+            <Logo />
+            <Suspense>
+              <MobileAdminLink />
+            </Suspense>
+          </div>
           <SignOutButton />
         </header>
         <main className="mx-auto w-full max-w-6xl px-4 pt-6 pb-32 lg:px-8 lg:pb-10">{children}</main>
@@ -64,6 +70,20 @@ async function SidebarContent() {
         <SignOutButton />
       </div>
     </>
+  );
+}
+
+/** Sur mobile, la barre du bas n'a que 5 rubriques : l'administration passe dans l'en-tête. */
+async function MobileAdminLink() {
+  const { profile } = await getAppContext();
+  if (!profile.is_admin) return null;
+  return (
+    <Link
+      href="/admin"
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ink px-3.5 text-sm font-semibold text-white shadow-sm"
+    >
+      <ShieldCheckIcon className="size-4" aria-hidden /> Admin
+    </Link>
   );
 }
 

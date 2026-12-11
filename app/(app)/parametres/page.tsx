@@ -14,7 +14,13 @@ export default async function SettingsPage() {
   const me = members.find((m) => m.user_id === user.id);
   return (
     <>
-      <PageHeader title="Paramètres" description="Votre profil, votre foyer et la sécurité du compte." />
+      <PageHeader title="Paramètres" description="Votre profil, votre foyer et la sécurité du compte.">
+        {profile.is_admin && (
+          <Link href="/admin" className="inline-flex min-h-11 items-center rounded-full bg-ink px-4 text-sm font-semibold text-white shadow-sm">
+            Administration
+          </Link>
+        )}
+      </PageHeader>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
