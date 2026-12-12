@@ -564,3 +564,18 @@ export function parseVoiceAll(input: string, now: Date): VoiceMultiResult {
   if (!drafts.length) return { ok: false, message: "Je n'ai pas reconnu l'activité. Dites par exemple « biberon de 120 ml » ou « couche pipi »." };
   return { ok: true, drafts };
 }
+
+/** Morceau de la phrase d'origine qui suit le mot-clé, jusqu'à un mot d'arrêt. */
+export function textAfter(original: string, keyword: RegExp, stop: RegExp, max: number): string {
+  const flat = ` ${flatten(original)} `;
+  const m = keyword.exec(flat);
+  if (!m) return "";
+  const from = m.index + m[0].length - 1; // positions du texte aplati = positions d'origine + 1
+  const restFlat = flat.slice(from + 1);
+  const cut = stop.exec(` ${restFlat}`);
+  const end = cut ? Math.max(0, cut.index - 1) : restFlat.length;
+  return original
+    .slice(from, from + end)
+    .replace(/^[\s:,'’-]+|[\s.,;:!?'’-]+$/g, "")
+    .slice(0, max);
+}

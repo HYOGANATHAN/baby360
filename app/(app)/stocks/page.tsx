@@ -3,6 +3,7 @@ import { PackageIcon, RefreshCwIcon } from "lucide-react";
 import { SectionTabs, STOCK_TABS } from "@/components/layout/section-tabs";
 import { AddToListButton, NewStockButton, StockActions } from "@/components/stock/stock-forms";
 import { StockStatusBadge } from "@/components/stock/stock-status";
+import { StockVoiceEntry } from "@/components/stock/stock-voice";
 import { RealtimeRefresh } from "@/components/tracking/realtime-refresh";
 import { getAppContext, requireArea } from "@/lib/auth/dal";
 import { getRecentMovements, getStockLevels } from "@/lib/household/queries";
@@ -38,6 +39,9 @@ export default async function StocksPage() {
         <NewStockButton />
       </div>
       <SectionTabs label="Stocks et courses" current="/stocks" tabs={STOCK_TABS} />
+      <div className="mb-4">
+        <StockVoiceEntry stocks={stocks} today={today} />
+      </div>
 
       {alerts.length > 0 && (
         <p className="mb-4 rounded-xl bg-warn-soft px-4 py-3 text-sm text-ink" role="status">

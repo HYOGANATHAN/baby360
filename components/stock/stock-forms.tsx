@@ -19,7 +19,7 @@ import {
   saveInventory,
 } from "@/app/(app)/stocks/actions";
 
-type Stock = {
+export type Stock = {
   inventory_id: string;
   name: string;
   category: string;
@@ -104,7 +104,19 @@ export function InventoryForm({ stock, onDone, idPrefix = "stock" }: { stock?: S
   );
 }
 
-function PurchaseForm({ stock, today, onDone }: { stock: Stock; today: string; onDone: () => void }) {
+/** prefill : valeurs proposées (saisie vocale). */
+export function PurchaseForm({
+  stock,
+  today,
+  prefill,
+  onDone,
+}: {
+  stock: Stock;
+  today: string;
+  prefill?: { quantity?: number | null; spent_on?: string; amount_eur?: number; retailer_name?: string; saving_eur?: number };
+  onDone: () => void;
+}) {
+  const num = (n?: number | null) => (n == null ? null : String(n).replace(".", ","));
   const f = useActionForm(recordPurchase);
   useCloseOnSuccess(f.state, onDone);
   const id = (k: string) => `achat-${stock.inventory_id}-${k}`;
@@ -112,25 +124,25 @@ function PurchaseForm({ stock, today, onDone }: { stock: Stock; today: string; o
     <form key={f.key} action={f.formAction} className="grid gap-4" noValidate>
       <input type="hidden" name="inventory_id" value={stock.inventory_id} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <FormField id={id("quantite")} name="quantity" label={`Quantité achetée (${stock.unit})`} inputMode="decimal" defaultValue={f.pick("quantity", null)} errors={f.e.quantity} required />
-        <FormField id={id("date")} name="spent_on" type="date" label="Date" max={today} defaultValue={f.pick("spent_on", today)} errors={f.e.spent_on} required />
+        <FormField id={id("quantite")} name="quantity" label={`Quantité achetée (${stock.unit})`} inputMode="decimal" defaultValue={f.pick("quantity", num(prefill?.quantity))} errors={f.e.quantity} required />
+        <FormField id={id("date")} name="spent_on" type="date" label="Date" max={today} defaultValue={f.pick("spent_on", prefill?.spent_on ?? today)} errors={f.e.spent_on} required />
         <FormField
           id={id("montant")}
           name="amount_eur"
           label="Montant payé (€)"
           inputMode="decimal"
           hint="Facultatif : ajouté aussi au budget."
-          defaultValue={f.pick("amount_eur", null)}
+          defaultValue={f.pick("amount_eur", num(prefill?.amount_eur))}
           errors={f.e.amount_eur}
         />
-        <FormField id={id("enseigne")} name="retailer_name" label="Enseigne" defaultValue={f.pick("retailer_name", null)} errors={f.e.retailer_name} />
+        <FormField id={id("enseigne")} name="retailer_name" label="Enseigne" defaultValue={f.pick("retailer_name", prefill?.retailer_name ?? null)} errors={f.e.retailer_name} />
         <FormField
           id={id("economie")}
           name="saving_eur"
           label="Économie réalisée (€)"
           inputMode="decimal"
           hint="Remise réellement obtenue, si vous la connaissez."
-          defaultValue={f.pick("saving_eur", null)}
+          defaultValue={f.pick("saving_eur", num(prefill?.saving_eur))}
           errors={f.e.saving_eur}
         />
       </div>
@@ -139,7 +151,7 @@ function PurchaseForm({ stock, today, onDone }: { stock: Stock; today: string; o
   );
 }
 
-function RecountForm({ stock, onDone }: { stock: Stock; onDone: () => void }) {
+export function RecountForm({ stock, counted, onDone }: { stock: Stock; counted?: number | null; onDone: () => void }) {
   const f = useActionForm(recountInventory);
   useCloseOnSuccess(f.state, onDone);
   return (
@@ -149,7 +161,7 @@ function RecountForm({ stock, onDone }: { stock: Stock; onDone: () => void }) {
         Selon l&apos;application : <strong className="text-foreground">{formatQuantity(stock.remaining)} {stock.unit}</strong>. Indiquez ce que vous comptez
         réellement ; l&apos;écart est enregistré comme ajustement.
       </p>
-      <FormField id={`recompte-${stock.inventory_id}`} name="counted" label={`Quantité comptée (${stock.unit})`} inputMode="decimal" defaultValue={f.pick("counted", null)} errors={f.e.counted} required />
+      <FormField id={`recompte-${stock.inventory_id}`} name="counted" label={`Quantité comptée (${stock.unit})`} inputMode="decimal" defaultValue={f.pick("counted", counted == null ? null : String(counted).replace(".", ","))} errors={f.e.counted} required />
       <Footer pending={f.pending} label="Corriger le stock" state={f.state} />
     </form>
   );

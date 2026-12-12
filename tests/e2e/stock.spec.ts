@@ -80,6 +80,58 @@ test.describe("stocks, liste de courses et budget (pile Supabase locale)", () =>
     await expect(toBuy.getByRole("listitem")).toHaveCount(1);
   });
 
+  test("saisie vocale : achat et liste de courses en une phrase, recomptage pré-rempli", async ({ page }) => {
+    // Reconnaissance vocale simulée (pas de micro dans le navigateur de test) : on tape la phrase.
+    await page.addInitScript(() => {
+      (window as unknown as { SpeechRecognition: unknown }).SpeechRecognition = class {
+        onend: (() => void) | null = null;
+        onresult = null;
+        onerror = null;
+        start() {
+          setTimeout(() => this.onend?.(), 50);
+        }
+        stop() {}
+        abort() {}
+      };
+    });
+    await signUp(page, "Yanis");
+    await page.goto("/stocks");
+    for (const [name, size] of [["Couches jour", "T3"], ["Couches nuit", "T4"]]) {
+      await page.getByRole("button", { name: "Nouveau stock" }).first().click();
+      await dialog(page).getByLabel("Nom").fill(name);
+      await dialog(page).getByLabel("Taille (couches)").selectOption(size);
+      await dialog(page).getByLabel("Quantité actuelle").fill("10");
+      await dialog(page).getByRole("button", { name: "Créer le stock" }).click();
+      await expect(page.getByText("Stock créé.")).toBeVisible();
+      await expect(dialog(page)).toBeHidden();
+    }
+
+    // Un achat et un article de courses : liste, puis tout enregistrer
+    await page.getByRole("button", { name: "Dicter un achat ou un stock" }).click();
+    await dialog(page).getByLabel("Phrase").fill("J'ai acheté 2 paquets de 20 couches taille 3 pour 15 euros et ajoute du coton à la liste");
+    await dialog(page).getByRole("button", { name: "Interpréter" }).click();
+    const list = dialog(page).getByRole("list", { name: "Opérations comprises" });
+    await expect(list.getByText("Achat · Couches jour (T3) · +40 couches · 15,00 € · aujourd'hui")).toBeVisible();
+    await expect(list.getByText("Liste de courses · Coton")).toBeVisible();
+    await dialog(page).getByRole("button", { name: "Tout enregistrer (2)" }).click();
+    await expect(page.getByText("2 opérations enregistrées.")).toBeVisible();
+    await expect(stockCard(page, "Couches jour").getByText("50 couches")).toBeVisible();
+
+    // Recomptage d'un stock ambigu (« couches ») : choisir le stock, quantité pré-remplie
+    await page.getByRole("button", { name: "Dicter un achat ou un stock" }).click();
+    await dialog(page).getByLabel("Phrase").fill("il reste 6 couches");
+    await dialog(page).getByRole("button", { name: "Interpréter" }).click();
+    await expect(dialog(page).getByText("Pour quel stock ?")).toBeVisible();
+    await dialog(page).getByRole("button", { name: "Couches nuit (T4)" }).click();
+    await expect(dialog(page).getByLabel("Quantité comptée (couches)")).toHaveValue("6");
+    await dialog(page).getByRole("button", { name: "Corriger le stock" }).click();
+    await expect(page.getByText("Stock corrigé (-4).")).toBeVisible();
+    await expect(stockCard(page, "Couches nuit").getByText("6 couches")).toBeVisible();
+
+    await page.goto("/stocks/courses");
+    await expect(page.getByText("Coton", { exact: true })).toBeVisible();
+  });
+
   test("budget : définir le budget, ajouter, modifier et supprimer une dépense", async ({ page }) => {
     await signUp(page, "Noa");
     await page.goto("/budget");

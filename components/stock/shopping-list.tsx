@@ -1,7 +1,7 @@
 "use client";
 
 import { ListPlusIcon, Trash2Icon } from "lucide-react";
-import { useOptimistic, useTransition } from "react";
+import { useEffect, useOptimistic, useTransition } from "react";
 import { toast } from "sonner";
 import { FormField, FormMessage } from "@/components/forms/form-field";
 import { errorMessage, useActionForm } from "@/components/forms/use-action-form";
@@ -11,12 +11,16 @@ import { addShoppingItem, clearDoneItems, setShoppingItemDone } from "@/app/(app
 
 type Item = { id: string; label: string; quantity: string | null; done_at: string | null };
 
-export function AddItemForm() {
+/** prefill / onDone : article proposé par la saisie vocale, fenêtre fermée après l'ajout. */
+export function AddItemForm({ prefill, onDone, idPrefix = "article" }: { prefill?: { label: string; quantity?: string }; onDone?: () => void; idPrefix?: string } = {}) {
   const f = useActionForm(addShoppingItem);
+  useEffect(() => {
+    if (f.state.status === "success") onDone?.();
+  }, [f.state, onDone]);
   return (
     <form key={f.key} action={f.formAction} className="grid gap-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end" noValidate>
-      <FormField id="article" name="label" label="Article" placeholder="Couches T3" defaultValue={f.pick("label", null)} errors={f.e.label} required />
-      <FormField id="article-quantite" name="quantity" label="Quantité" placeholder="2 paquets" defaultValue={f.pick("quantity", null)} errors={f.e.quantity} />
+      <FormField id={idPrefix} name="label" label="Article" placeholder="Couches T3" defaultValue={f.pick("label", prefill?.label ?? null)} errors={f.e.label} required />
+      <FormField id={`${idPrefix}-quantite`} name="quantity" label="Quantité" placeholder="2 paquets" defaultValue={f.pick("quantity", prefill?.quantity ?? null)} errors={f.e.quantity} />
       <Button type="submit" disabled={f.pending}>
         <ListPlusIcon aria-hidden /> Ajouter
       </Button>

@@ -1,6 +1,6 @@
 import { MEDICAL_KINDS, MEDICAL_STATUS, type MedicalKind } from "@/lib/health";
 import { addDays, formatDate, parisDayKey } from "@/lib/time";
-import { type Keyword, flatten, normalizeSpeech, splitOnKeywords } from "./parse";
+import { type Keyword, flatten, normalizeSpeech, splitOnKeywords, textAfter } from "./parse";
 
 /**
  * Saisie vocale du dossier de santé : « vaccin hexavalent aujourd'hui »,
@@ -149,20 +149,6 @@ function pickYear(year: number | null, month: number, day: number, today: string
 
 const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
-/** Morceau de la phrase d'origine qui suit le mot-clé, jusqu'à un mot d'arrêt. */
-function after(original: string, keyword: RegExp, stop: RegExp, max: number): string {
-  const flat = ` ${flatten(original)} `;
-  const m = keyword.exec(flat);
-  if (!m) return "";
-  const from = m.index + m[0].length - 1; // positions du texte aplati = positions d'origine + 1
-  const restFlat = flat.slice(from + 1);
-  const cut = stop.exec(` ${restFlat}`);
-  const end = cut ? Math.max(0, cut.index - 1) : restFlat.length;
-  return original
-    .slice(from, from + end)
-    .replace(/^[\s:,'’-]+|[\s.,;:!?'’-]+$/g, "")
-    .slice(0, max);
-}
 
 const DATE_STOP = String.raw`(?:aujourd hui|hier|avant hier|demain|apres demain|ce matin|ce soir|il y a|dans \d|le \d|le 1er|le premier|la semaine|le mois|depuis|prevue?|fait|faite|a faire)\b`;
 
@@ -202,7 +188,7 @@ function interpretPart(text: string, kindHint: MedicalKind | undefined, today: s
   switch (kind) {
     case "vaccination": {
       const named = VACCINES.filter(([re]) => re.test(flat)).map(([, name]) => name);
-      title = named[0] ?? capitalize(after(original, / vaccins? (?:contre (?:la |le |les |l )?|du |de la |de l |de |des )?/, stop, 120)) ?? "";
+      title = named[0] ?? capitalize(textAfter(original, / vaccins? (?:contre (?:la |le |les |l )?|du |de la |de l |de |des )?/, stop, 120)) ?? "";
       if (!title) title = "Vaccin";
       if (/ rappels? /.test(flat)) title = `${title} (rappel)`;
       status = futureWords || occurred_on > today ? "planned" : "done";
@@ -213,7 +199,7 @@ function interpretPart(text: string, kindHint: MedicalKind | undefined, today: s
       const named = MEDICATIONS.find(([re]) => re.test(flat))?.[1];
       title =
         (product ? capitalize(product.replace("celestene", "célestène").replace("uvedose", "uvédose")) : named) ??
-        capitalize(after(original, / (?:traitement|medicament)s? (?:de |du |d |contre |pour (?:la |le |les |l )?)?/, stop, 120)) ??
+        capitalize(textAfter(original, / (?:traitement|medicament)s? (?:de |du |d |contre |pour (?:la |le |les |l )?)?/, stop, 120)) ??
         "";
       if (!title) title = / antibiotique/.test(flat) ? "Antibiotique" : / (?:creme|pommade)/.test(flat) ? "Crème" : / sirop/.test(flat) ? "Sirop" : "Traitement";
       details = medicationDetails(s);
@@ -224,7 +210,7 @@ function interpretPart(text: string, kindHint: MedicalKind | undefined, today: s
       if (/ (?:aplv|lait de vache|proteines de lait)\b/.test(flat)) title = "Protéines de lait de vache (APLV)";
       else
         title = capitalize(
-          after(
+          textAfter(
             original,
             / (?:allergies?|allergiques?|intolerances?|intolerante?s?) (?:a la |a l |aux |au |a |de la |de l |du |des |de |contre )?/,
             stop,
@@ -232,7 +218,7 @@ function interpretPart(text: string, kindHint: MedicalKind | undefined, today: s
           ),
         );
       if (!title) title = "Allergie";
-      const reaction = after(original, / (?:reaction|symptomes?|il fait|elle fait|provoque|avec)\b/, /$^/, 300);
+      const reaction = textAfter(original, / (?:reaction|symptomes?|il fait|elle fait|provoque|avec)\b/, /$^/, 300);
       if (reaction) details = capitalize(reaction);
       status = "active";
       break;
