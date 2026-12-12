@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeSpeech, parseVoice, VOICE_EXAMPLES } from "@/lib/voice/parse";
+import { normalizeSpeech, parseVoice, parseVoiceAll, splitActivities, VOICE_EXAMPLES } from "@/lib/voice/parse";
 
 // Jeudi 11 décembre 2026, 16:00 à Paris (UTC+1)
 const NOW = new Date("2026-12-11T15:00:00Z");
@@ -111,5 +111,54 @@ describe("interprétation des phrases", () => {
 
   it("les exemples affichés sont tous compris", () => {
     for (const example of VOICE_EXAMPLES) expect(parseVoice(example, new Date("2026-12-11T21:00:00Z")).ok).toBe(true);
+  });
+});
+
+describe("plusieurs activités dans une phrase", () => {
+  const all = (text: string, now = NOW) => {
+    const r = parseVoiceAll(text, now);
+    if (!r.ok) throw new Error(`non compris : ${text}`);
+    return r.drafts;
+  };
+
+  it("découpe sur les liaisons et les mots-clés", () => {
+    expect(splitActivities("Biberon de 120 ml et couche pipi à 14 h")).toEqual(["Biberon de 120 ml", "couche pipi à 14 h"]);
+    expect(splitActivities("tétée 10 minutes à gauche et 5 à droite, puis couche mixte")).toEqual([
+      "tétée 10 minutes à gauche et 5 à droite",
+      "couche mixte",
+    ]);
+    expect(splitActivities("biberon 120 ml couche pipi")).toEqual(["biberon 120 ml", "couche pipi"]);
+    expect(splitActivities("dodo entre 22 h et 6 h et biberon 150 ml")).toEqual(["dodo entre 22 h et 6 h", "biberon 150 ml"]);
+  });
+
+  it("ne découpe pas une seule activité", () => {
+    expect(splitActivities("couche pipi et caca")).toHaveLength(1);
+    expect(splitActivities("tire-lait 100 ml")).toHaveLength(1);
+    expect(splitActivities("biberon de lait maternel")).toHaveLength(1);
+    expect(splitActivities("biberon cette nuit à 3 h")).toHaveLength(1);
+    expect(splitActivities("il s'est couché à 20 h")).toHaveLength(1);
+  });
+
+  it("heure dite une fois : valable pour toutes", () => {
+    const drafts = all("À 7 h biberon de 150 ml et couche mixte");
+    expect(drafts.map((d) => [d.type, d.started_at])).toEqual([
+      ["bottle", "2026-12-11T07:00"],
+      ["diaper", "2026-12-11T07:00"],
+    ]);
+    expect(drafts[0].data.volume_ml).toBe(150);
+    expect(drafts[1].data.kind).toBe("mixed");
+    expect(all("biberon de 120 ml et couche pipi à 14 h").map((d) => d.started_at)).toEqual(["2026-12-11T14:00", "2026-12-11T14:00"]);
+  });
+
+  it("heures différentes, trois activités", () => {
+    const drafts = all("biberon 90 ml à 13 h, sieste de 13 h 30 à 15 h puis couche selles il y a 5 minutes");
+    expect(drafts.map((d) => d.type)).toEqual(["bottle", "sleep", "diaper"]);
+    expect(drafts[1]).toMatchObject({ started_at: "2026-12-11T13:30", ended_at: "2026-12-11T15:00" });
+    expect(drafts[2]).toMatchObject({ started_at: "2026-12-11T15:55", data: { kind: "dirty" } });
+  });
+
+  it("une seule activité : même résultat que parseVoice", () => {
+    expect(all("Température 38,2")).toEqual([(parseVoice("Température 38,2", NOW) as { draft: unknown }).draft]);
+    expect(parseVoiceAll("il fait beau", NOW).ok).toBe(false);
   });
 });

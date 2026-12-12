@@ -64,7 +64,7 @@ export function QuickAdd({
         ))}
       </div>
       <div className="mt-3">
-        <VoiceEntry onDraft={(draft) => setOpen({ type: draft.type, start: draft.started_at, voice: draft })} />
+        <VoiceEntry babyId={babyId} onDraft={(draft) => setOpen({ type: draft.type, start: draft.started_at, voice: draft })} />
       </div>
 
       <Dialog

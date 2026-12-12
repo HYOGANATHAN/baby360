@@ -19,6 +19,7 @@ export type VoiceDraft = {
 };
 
 export type VoiceResult = { ok: true; draft: VoiceDraft } | { ok: false; message: string };
+export type VoiceMultiResult = { ok: true; drafts: VoiceDraft[] } | { ok: false; message: string };
 
 export const VOICE_EXAMPLES = [
   "Biberon de 120 ml à 14 h 30",
@@ -27,6 +28,7 @@ export const VOICE_EXAMPLES = [
   "Tétée 10 minutes à gauche et 5 à droite",
   "Température 38,2",
   "Doliprane 2,5 ml à 20 h",
+  "À 7 h biberon de 150 ml et couche mixte",
 ] as const;
 
 const MINUTE = 60_000;
@@ -221,8 +223,18 @@ function freeText(original: string, after: RegExp, max: number): string {
 // Interprétation
 // ----------------------------------------------------------------------------
 
+/** Une seule activité (la première nommée dans la phrase). */
 export function parseVoice(input: string, now: Date): VoiceResult {
+  return interpret(input, now);
+}
+
+/**
+ * defaultAt : heure à utiliser si la phrase n'en donne pas (heure dite pour une
+ * autre activité de la même phrase). out.explicitAt reçoit l'heure dite, s'il y en a une.
+ */
+function interpret(input: string, now: Date, defaultAt?: Date, out?: { explicitAt: Date | null }): VoiceResult {
   const original = input.trim();
+  const base = defaultAt ?? now;
   if (!original) return { ok: false, message: "Je n'ai rien entendu. Réessayez ou tapez la phrase." };
   let s = normalizeSpeech(original);
 
@@ -299,7 +311,8 @@ export function parseVoice(input: string, now: Date): VoiceResult {
 
   const durations = readDurations(s);
   const totalDuration = durations.reduce((a, d) => a + d.value, 0);
-  const at = rangeStart ?? clock ?? relative ?? now;
+  if (out) out.explicitAt = rangeStart ?? clock ?? relative;
+  const at = rangeStart ?? clock ?? relative ?? base;
   let started = at;
   let ended: Date | null = null;
   const data: Record<string, string | number> = {};
@@ -363,10 +376,10 @@ export function parseVoice(input: string, now: Date): VoiceResult {
         ended = rangeEnd;
       } else if (totalDuration) {
         if (/ reveill/.test(s) || !(clock ?? relative)) {
-          ended = clock ?? relative ?? now;
+          ended = clock ?? relative ?? base;
           started = new Date(ended.getTime() - totalDuration * MINUTE);
         } else {
-          started = clock ?? relative ?? now;
+          started = clock ?? relative ?? base;
           ended = new Date(Math.min(started.getTime() + totalDuration * MINUTE, now.getTime()));
         }
       } else if (clock ?? relative) {
@@ -440,4 +453,92 @@ export function parseVoice(input: string, now: Date): VoiceResult {
       summary: [EVENT_META[type].label, ...details, when].join(" · "),
     },
   };
+}
+
+// ----------------------------------------------------------------------------
+// Plusieurs activités dans une phrase
+// « À 7 h biberon de 150 ml et couche mixte », « tétée 10 minutes puis sieste de 13 h à 14 h »
+// ----------------------------------------------------------------------------
+
+/** Même longueur que l'original (positions conservées) : minuscules, sans accents, apostrophes et traits d'union → espaces. */
+function flatten(input: string): string {
+  let out = "";
+  for (const ch of input) {
+    const f = ch.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const c = f.length === 1 ? f : " ";
+    out += ch.length === 2 ? "  " : /['’`-]/.test(c) ? " " : c;
+  }
+  return out;
+}
+
+/** Liaisons entre deux activités (pas le « et » d'une plage « entre 22 h et 6 h »). */
+const CONNECTOR = /\s*(?:[,;.]|\b(?:et aussi|et puis|puis|ensuite|alors|et(?! \d+ ?h\b)))\s+/g;
+
+/** Découpe la phrase d'origine en morceaux, un par activité. */
+export function splitActivities(input: string): string[] {
+  const original = input.trim();
+  const flat = ` ${flatten(original)} `;
+  const found: { type: EventType; start: number; end: number }[] = [];
+  for (const [type, re] of TYPE_PATTERNS) {
+    for (const m of flat.matchAll(new RegExp(re.source, "g"))) {
+      const start = m.index;
+      const end = start + m[0].length;
+      // « cette nuit », « la nuit dernière » : un moment, pas un sommeil
+      if (type === "sleep" && m[0].trim() === "nuit" && (/(?:cette|la)\s*$/.test(flat.slice(0, start)) || /^\s+derniere/.test(flat.slice(end)))) continue;
+      found.push({ type, start, end });
+    }
+  }
+  found.sort((a, b) => a.start - b.start || b.end - a.end);
+  // Mots-clés qui se chevauchent (« tire lait » / « lait ») : le premier, le plus long, l'emporte ;
+  // mots-clés successifs du même type (« couche pipi et caca ») : une seule activité.
+  const anchors: { type: EventType; start: number; end: number }[] = [];
+  for (const m of found) {
+    const last = anchors.at(-1);
+    if (last && m.start < last.end) continue;
+    if (last && last.type === m.type) last.end = m.end;
+    else anchors.push({ ...m });
+  }
+  if (anchors.length <= 1) return [original];
+
+  const parts: string[] = [];
+  let from = 0;
+  for (let i = 1; i < anchors.length; i++) {
+    const between = flat.slice(anchors[i - 1].end, anchors[i].start + 1); // + l'espace qui précède le mot-clé
+    const links = [...between.matchAll(CONNECTOR)];
+    const link = links.at(-1);
+    const cut = link ? anchors[i - 1].end + link.index : anchors[i].start;
+    const next = link ? cut + link[0].length : anchors[i].start;
+    parts.push(original.slice(Math.max(0, from - 1), Math.max(0, cut - 1)));
+    from = next;
+  }
+  parts.push(original.slice(Math.max(0, from - 1)));
+  return parts.map((p) => p.replace(/^[\s,;.]+|[\s,;.]+$/g, "")).filter(Boolean);
+}
+
+/**
+ * Toutes les activités de la phrase. Une heure dite une seule fois vaut pour les
+ * activités qui n'en donnent pas (la plus proche, celle d'avant en priorité).
+ */
+export function parseVoiceAll(input: string, now: Date): VoiceMultiResult {
+  const parts = splitActivities(input);
+  if (parts.length <= 1) {
+    const single = parseVoice(input, now);
+    return single.ok ? { ok: true, drafts: [single.draft] } : single;
+  }
+  const firstPass = parts.map((part) => {
+    const out = { explicitAt: null as Date | null };
+    return { part, result: interpret(part, now, undefined, out), explicitAt: out.explicitAt };
+  });
+  const drafts: VoiceDraft[] = [];
+  firstPass.forEach(({ part, result, explicitAt }, i) => {
+    if (!result.ok) return;
+    if (explicitAt) return drafts.push(result.draft);
+    const before = firstPass.slice(0, i).reverse().find((p) => p.explicitAt)?.explicitAt;
+    const after = firstPass.slice(i + 1).find((p) => p.explicitAt)?.explicitAt;
+    const inherited = before ?? after;
+    const again = inherited ? interpret(part, now, inherited) : result;
+    if (again.ok) drafts.push(again.draft);
+  });
+  if (!drafts.length) return { ok: false, message: "Je n'ai pas reconnu l'activité. Dites par exemple « biberon de 120 ml » ou « couche pipi »." };
+  return { ok: true, drafts };
 }

@@ -141,6 +141,30 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     await expect(dialog(page).getByRole("radio", { name: "Mouillée" })).toBeChecked();
     await dialog(page).getByRole("button", { name: "Enregistrer", exact: true }).click();
     await expect(page.getByText("Couche enregistrée.")).toBeVisible();
+
+    // Plusieurs activités dans une phrase : heure commune, liste à confirmer
+    await page.evaluate(() => ((window as unknown as { __phrase: string }).__phrase = "il y a 10 minutes biberon de 110 ml et couche mixte"));
+    await page.getByRole("button", { name: "Dicter une activité" }).click();
+    const list = dialog(page).getByRole("list", { name: "Activités comprises" });
+    await expect(list.getByRole("listitem")).toHaveCount(2);
+    await expect(list.getByText(/^Biberon · 110 ml · à \d{2}:\d{2}$/)).toBeVisible();
+    await expect(list.getByText(/^Couche · mixte · à \d{2}:\d{2}$/)).toBeVisible();
+    await dialog(page).getByRole("button", { name: "Tout enregistrer (2)" }).click();
+    await expect(page.getByText("2 activités enregistrées.")).toBeVisible();
+    await expect(dialog(page)).toBeHidden();
+    await expect(page.getByText("110 ml · Lait infantile")).toBeVisible();
+
+    // Une activité incomplète reste dans la liste, à compléter
+    await page.evaluate(() => ((window as unknown as { __phrase: string }).__phrase = "couche et biberon de 100 ml"));
+    await page.getByRole("button", { name: "Dicter une activité" }).click();
+    await dialog(page).getByRole("button", { name: "Tout enregistrer (2)" }).click();
+    await expect(page.getByText("1 activité enregistrée.")).toBeVisible();
+    await expect(dialog(page).getByRole("alert")).toContainText("Choisissez le type de couche.");
+    await dialog(page).getByRole("button", { name: /^Modifier : Couche/ }).click();
+    await dialog(page).getByText("Mouillée").click();
+    await dialog(page).getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(page.getByText("Couche enregistrée.")).toBeVisible();
+    await expect(page.getByText("100 ml · Lait infantile")).toBeVisible();
   });
 
   test("les valeurs impossibles sont refusées avec un message clair", async ({ page }) => {
