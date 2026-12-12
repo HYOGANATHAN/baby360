@@ -66,6 +66,7 @@ export function EventForm({
   initial,
   onDone,
   photoAllowed = true,
+  prefill,
 }: {
   type: EventType;
   babyId: string;
@@ -74,14 +75,16 @@ export function EventForm({
   onDone: () => void;
   /** false pour un essai sans compte (aucun fichier enregistré). */
   photoAllowed?: boolean;
+  /** Valeurs proposées (saisie vocale) pour une nouvelle activité. */
+  prefill?: { started_at: string; ended_at?: string; data: Record<string, string | number> };
 }) {
   const [state, action, pending] = useActionState(saveEvent, initialFormState);
   const [photo, setPhoto] = useState<PhotoChoice>({ blob: null, removeExisting: false, busy: false });
   const [clientId] = useState(() => randomId());
-  const [volume, setVolume] = useState(str(initial?.data.volume_ml) ?? (type === "bottle" ? "120" : ""));
+  const [volume, setVolume] = useState(str((initial ?? prefill)?.data.volume_ml) ?? (type === "bottle" ? "120" : ""));
   const uid = useId();
   const e = state.fieldErrors ?? {};
-  const d = initial?.data ?? {};
+  const d = initial?.data ?? prefill?.data ?? {};
 
   useEffect(() => {
     if (state.status === "success") {
@@ -110,7 +113,7 @@ export function EventForm({
         type="datetime-local"
         label={type === "sleep" ? "Début" : "Heure"}
         required
-        defaultValue={initial?.started_at ?? defaultStart}
+        defaultValue={initial?.started_at ?? prefill?.started_at ?? defaultStart}
         errors={e.started_at}
       />
 
@@ -163,7 +166,7 @@ export function EventForm({
 
       {type === "sleep" && (
         <>
-          <FormField name="ended_at" type="datetime-local" label="Fin" required defaultValue={initial?.ended_at ?? defaultStart} errors={e.ended_at} />
+          <FormField name="ended_at" type="datetime-local" label="Fin" required defaultValue={initial?.ended_at ?? prefill?.ended_at ?? defaultStart} errors={e.ended_at} />
           <Choice name="kind" legend="Type" options={SLEEP_KINDS} defaultValue={String(d.kind ?? "nap")} errors={e.kind} />
         </>
       )}

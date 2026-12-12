@@ -8,8 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { toParisInputValue } from "@/lib/time";
 import { EVENT_META, EVENT_TYPES, type EventType, isTimerType } from "@/lib/tracking/events";
+import type { VoiceDraft } from "@/lib/voice/parse";
 import { EventForm } from "./event-form";
 import { EventIcon } from "./event-icon";
+import { VoiceEntry } from "./voice-entry";
 
 /** Saisie rapide : un bouton par activité, une fenêtre avec les seuls champs utiles. */
 export function QuickAdd({
@@ -25,7 +27,10 @@ export function QuickAdd({
   compact?: boolean;
   photoAllowed?: boolean;
 }) {
-  const [open, setOpen] = useState<{ type: EventType; start: string } | null>(null);
+  const [open, setOpen] = useState<{ type: EventType; start: string; voice?: VoiceDraft } | null>(null);
+  // Chronomètre proposé seulement si la phrase ne donne pas déjà la période.
+  const voiceComplete =
+    open?.voice !== undefined && (open.voice.ended_at !== undefined || Number(open.voice.data.left_min ?? 0) + Number(open.voice.data.right_min ?? 0) > 0);
   const [pending, startTransition] = useTransition();
   const close = useCallback(() => setOpen(null), []);
 
@@ -58,16 +63,25 @@ export function QuickAdd({
           </button>
         ))}
       </div>
+      <div className="mt-3">
+        <VoiceEntry onDraft={(draft) => setOpen({ type: draft.type, start: draft.started_at, voice: draft })} />
+      </div>
 
       <Dialog
         open={open !== null}
         onOpenChange={(next) => !next && setOpen(null)}
         title={open ? EVENT_META[open.type].label : ""}
-        description={open && isTimerType(open.type) ? "Lancez le chronomètre ou saisissez une période passée." : undefined}
+        description={open && isTimerType(open.type) && !voiceComplete ? "Lancez le chronomètre ou saisissez une période passée." : undefined}
       >
         {open && (
           <div className="grid gap-5">
+            {open.voice && (
+              <p className="rounded-xl bg-sage-soft px-3 py-2.5 text-sm" role="status">
+                J&apos;ai compris : <strong>{open.voice.summary}</strong>. Vérifiez, complétez si besoin, puis enregistrez.
+              </p>
+            )}
             {isTimerType(open.type) &&
+              !voiceComplete &&
               (runningTypes.includes(open.type) ? (
                 <p className="rounded-xl bg-warn-soft px-3 py-2.5 text-sm font-medium text-warn">
                   Un chronomètre est déjà en cours : arrêtez-le depuis le bandeau du suivi.
@@ -91,7 +105,15 @@ export function QuickAdd({
                   <p className="text-center text-xs text-muted-foreground">ou saisie d&apos;une période passée :</p>
                 </div>
               ))}
-            <EventForm key={open.start + open.type} type={open.type} babyId={babyId} defaultStart={open.start} onDone={close} photoAllowed={photoAllowed} />
+            <EventForm
+              key={open.start + open.type + (open.voice?.summary ?? "")}
+              type={open.type}
+              babyId={babyId}
+              defaultStart={open.start}
+              onDone={close}
+              photoAllowed={photoAllowed}
+              prefill={open.voice}
+            />
           </div>
         )}
       </Dialog>

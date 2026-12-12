@@ -99,6 +99,50 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     await expect(timeline.getByRole("listitem")).toHaveCount(1);
   });
 
+  test("saisie vocale : dictée interprétée, vérifiée puis enregistrée", async ({ page }) => {
+    // Reconnaissance vocale simulée : le navigateur de test n'a pas de micro.
+    await page.addInitScript(() => {
+      const w = window as unknown as { __phrase: string; SpeechRecognition: unknown };
+      w.__phrase = "biberon de cent trente millilitres il y a 5 minutes";
+      w.SpeechRecognition = class {
+        onresult: ((e: unknown) => void) | null = null;
+        onend: (() => void) | null = null;
+        onerror: ((e: unknown) => void) | null = null;
+        start() {
+          setTimeout(() => {
+            if (w.__phrase) this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: w.__phrase }], { isFinal: true })] });
+            this.onend?.();
+          }, 100);
+        }
+        stop() {}
+        abort() {}
+      };
+    });
+    await signUp(page);
+    await addBaby(page, "Iris");
+
+    // Dictée depuis le tableau de bord : le formulaire s'ouvre pré-rempli
+    await page.getByRole("button", { name: "Dicter une activité" }).click();
+    const form = dialog(page);
+    await expect(form.getByText(/^J'ai compris : Biberon · 130 ml · à \d{2}:\d{2}/)).toBeVisible();
+    await expect(form.getByLabel("Quantité (ml)")).toHaveValue("130");
+    await form.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(page.getByText("Biberon enregistré.")).toBeVisible();
+    await expect(page.getByText("130 ml · Lait infantile")).toBeVisible();
+
+    // Phrase tapée (rien entendu), puis phrase non comprise
+    await page.evaluate(() => ((window as unknown as { __phrase: string }).__phrase = ""));
+    await page.getByRole("button", { name: "Dicter une activité" }).click();
+    await dialog(page).getByLabel("Phrase").fill("il fait beau");
+    await dialog(page).getByRole("button", { name: "Interpréter" }).click();
+    await expect(dialog(page).getByRole("alert")).toContainText("Je n'ai pas reconnu l'activité");
+    await dialog(page).getByLabel("Phrase").fill("couche pipi");
+    await dialog(page).getByRole("button", { name: "Interpréter" }).click();
+    await expect(dialog(page).getByRole("radio", { name: "Mouillée" })).toBeChecked();
+    await dialog(page).getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(page.getByText("Couche enregistrée.")).toBeVisible();
+  });
+
   test("les valeurs impossibles sont refusées avec un message clair", async ({ page }) => {
     await signUp(page);
     await addBaby(page);
