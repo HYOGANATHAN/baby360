@@ -461,7 +461,7 @@ function interpret(input: string, now: Date, defaultAt?: Date, out?: { explicitA
 // ----------------------------------------------------------------------------
 
 /** Même longueur que l'original (positions conservées) : minuscules, sans accents, apostrophes et traits d'union → espaces. */
-function flatten(input: string): string {
+export function flatten(input: string): string {
   let out = "";
   for (const ch of input) {
     const f = ch.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -472,47 +472,69 @@ function flatten(input: string): string {
 }
 
 /** Liaisons entre deux activités (pas le « et » d'une plage « entre 22 h et 6 h »). */
-const CONNECTOR = /\s*(?:[,;.]|\b(?:et aussi|et puis|puis|ensuite|alors|et(?! \d+ ?h\b)))\s+/g;
+export const CONNECTOR = /\s*(?:[,;.]|\b(?:et aussi|et puis|puis|ensuite|alors|et(?! \d+ ?h\b)))\s+/g;
 
 /** Découpe la phrase d'origine en morceaux, un par activité. */
-export function splitActivities(input: string): string[] {
+/** Mot-clé de découpage ; named : nom précis (« Doliprane », « ROR »), qui fait une entrée à lui seul. */
+export type Keyword<T extends string> = { type: T; re: RegExp; named?: boolean };
+
+/**
+ * Découpe une phrase en morceaux, un par chose nommée. Les mots-clés qui se chevauchent
+ * (« tire lait » / « lait ») : le premier, le plus long, l'emporte ; les mots-clés successifs
+ * du même type (« couche pipi et caca », « vaccin hexavalent ») ne font qu'une entrée, sauf
+ * deux noms précis (« amoxicilline et doliprane »). La coupure se fait sur la dernière liaison
+ * (et, puis, virgule…) entre deux entrées, sinon juste avant le mot-clé suivant.
+ */
+export function splitOnKeywords<T extends string>(
+  input: string,
+  keywords: Keyword<T>[],
+  skip?: (type: T, word: string, before: string, after: string) => boolean,
+): { text: string; type: T }[] {
   const original = input.trim();
   const flat = ` ${flatten(original)} `;
-  const found: { type: EventType; start: number; end: number }[] = [];
-  for (const [type, re] of TYPE_PATTERNS) {
+  const found: { type: T; start: number; end: number; named: boolean }[] = [];
+  for (const { type, re, named = false } of keywords) {
     for (const m of flat.matchAll(new RegExp(re.source, "g"))) {
       const start = m.index;
       const end = start + m[0].length;
-      // « cette nuit », « la nuit dernière » : un moment, pas un sommeil
-      if (type === "sleep" && m[0].trim() === "nuit" && (/(?:cette|la)\s*$/.test(flat.slice(0, start)) || /^\s+derniere/.test(flat.slice(end)))) continue;
-      found.push({ type, start, end });
+      if (skip?.(type, m[0].trim(), flat.slice(0, start), flat.slice(end))) continue;
+      found.push({ type, start, end, named });
     }
   }
   found.sort((a, b) => a.start - b.start || b.end - a.end);
-  // Mots-clés qui se chevauchent (« tire lait » / « lait ») : le premier, le plus long, l'emporte ;
-  // mots-clés successifs du même type (« couche pipi et caca ») : une seule activité.
-  const anchors: { type: EventType; start: number; end: number }[] = [];
+  const anchors: { type: T; start: number; end: number; hasNamed: boolean }[] = [];
   for (const m of found) {
     const last = anchors.at(-1);
     if (last && m.start < last.end) continue;
-    if (last && last.type === m.type) last.end = m.end;
-    else anchors.push({ ...m });
+    if (last && last.type === m.type && !(m.named && last.hasNamed)) {
+      last.end = m.end;
+      last.hasNamed ||= m.named;
+    } else anchors.push({ type: m.type, start: m.start, end: m.end, hasNamed: m.named });
   }
-  if (anchors.length <= 1) return [original];
+  if (anchors.length <= 1) return original ? [{ text: original, type: anchors[0]?.type as T }] : [];
 
-  const parts: string[] = [];
+  const parts: { text: string; type: T }[] = [];
   let from = 0;
   for (let i = 1; i < anchors.length; i++) {
     const between = flat.slice(anchors[i - 1].end, anchors[i].start + 1); // + l'espace qui précède le mot-clé
-    const links = [...between.matchAll(CONNECTOR)];
-    const link = links.at(-1);
+    const link = [...between.matchAll(CONNECTOR)].at(-1);
     const cut = link ? anchors[i - 1].end + link.index : anchors[i].start;
-    const next = link ? cut + link[0].length : anchors[i].start;
-    parts.push(original.slice(Math.max(0, from - 1), Math.max(0, cut - 1)));
-    from = next;
+    parts.push({ text: original.slice(Math.max(0, from - 1), Math.max(0, cut - 1)), type: anchors[i - 1].type });
+    from = link ? cut + link[0].length : anchors[i].start;
   }
-  parts.push(original.slice(Math.max(0, from - 1)));
-  return parts.map((p) => p.replace(/^[\s,;.]+|[\s,;.]+$/g, "")).filter(Boolean);
+  parts.push({ text: original.slice(Math.max(0, from - 1)), type: anchors.at(-1)!.type });
+  return parts.map((p) => ({ ...p, text: p.text.replace(/^[\s,;.]+|[\s,;.]+$/g, "") })).filter((p) => p.text);
+}
+
+/** Découpe la phrase d'origine en morceaux, un par activité. */
+export function splitActivities(input: string): string[] {
+  const parts = splitOnKeywords(
+    input,
+    TYPE_PATTERNS.map(([type, re]) => ({ type, re })),
+    // « cette nuit », « la nuit dernière » : un moment, pas un sommeil
+    (type, word, before, after) => type === "sleep" && word === "nuit" && (/(?:cette|la)\s*$/.test(before) || /^\s+derniere/.test(after)),
+  ).map((p) => p.text);
+  return parts.length ? parts : [input.trim()];
 }
 
 /**

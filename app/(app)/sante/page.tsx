@@ -3,6 +3,7 @@ import { BabySwitcher } from "@/components/baby/baby-switcher";
 import { NoBabyCard } from "@/components/baby/no-baby-card";
 import { AddRecordButton, RecordActions } from "@/components/health/health-forms";
 import { HealthNotice } from "@/components/health/health-notice";
+import { HealthVoiceEntry } from "@/components/health/health-voice";
 import { HEALTH_TABS, SectionTabs } from "@/components/layout/section-tabs";
 import { ReportForm } from "@/components/stats/report-form";
 import { getAccess, getBabies, getCurrentBaby, requireArea } from "@/lib/auth/dal";
@@ -62,6 +63,9 @@ export default async function HealthPage() {
       {header}
       <SectionTabs label="Santé" current="/sante" tabs={HEALTH_TABS} />
       <HealthNotice />
+      <div className="mb-4">
+        <HealthVoiceEntry babyId={baby.id} today={today} />
+      </div>
       <div className="grid gap-4 lg:grid-cols-2">
         {(Object.keys(MEDICAL_KINDS) as MedicalKind[]).map((kind) => {
           const rows = records.filter((r) => r.kind === kind);

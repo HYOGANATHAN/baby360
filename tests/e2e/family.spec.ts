@@ -38,6 +38,48 @@ test.describe("santé, documents, calendrier et famille (pile Supabase locale)",
     await expect(vaccins.getByText("Aucun vaccin noté.")).toBeVisible();
   });
 
+  test("dossier de santé : saisie vocale d'une ou plusieurs fiches", async ({ page }) => {
+    // Reconnaissance vocale simulée (le navigateur de test n'a pas de micro) : on tape la phrase.
+    await page.addInitScript(() => {
+      (window as unknown as { SpeechRecognition: unknown }).SpeechRecognition = class {
+        onend: (() => void) | null = null;
+        onresult = null;
+        onerror = null;
+        start() {
+          setTimeout(() => this.onend?.(), 50);
+        }
+        stop() {}
+        abort() {}
+      };
+    });
+    await signUp(page, "Inès");
+    await addBaby(page, "Sacha");
+    await page.goto("/sante");
+
+    // Deux vaccins dans une phrase : liste, puis tout enregistrer
+    await page.getByRole("button", { name: "Dicter une fiche santé" }).click();
+    await dialog(page).getByLabel("Phrase").fill("vaccin hexavalent et pneumocoque aujourd'hui");
+    await dialog(page).getByRole("button", { name: "Interpréter" }).click();
+    const list = dialog(page).getByRole("list", { name: "Fiches comprises" });
+    await expect(list.getByText("Vaccin · Hexavalent (DTCaP-Hib-HepB) · fait · aujourd'hui")).toBeVisible();
+    await expect(list.getByText("Vaccin · Pneumocoque · fait · aujourd'hui")).toBeVisible();
+    await dialog(page).getByRole("button", { name: "Tout enregistrer (2)" }).click();
+    await expect(page.getByText("2 fiches ajoutées au dossier.")).toBeVisible();
+    const vaccins = page.getByRole("region", { name: /^Vaccins/ });
+    await expect(vaccins.getByText("Hexavalent (DTCaP-Hib-HepB)")).toBeVisible();
+    await expect(vaccins.getByText("Pneumocoque")).toBeVisible();
+
+    // Une seule fiche : le formulaire habituel s'ouvre pré-rempli
+    await page.getByRole("button", { name: "Dicter une fiche santé" }).click();
+    await dialog(page).getByLabel("Phrase").fill("Amoxicilline 5 ml matin et soir pendant 7 jours");
+    await dialog(page).getByRole("button", { name: "Interpréter" }).click();
+    await expect(dialog(page).getByLabel("Intitulé")).toHaveValue("Amoxicilline");
+    await expect(dialog(page).getByLabel("Détails")).toHaveValue("5 ml · matin et soir · pendant 7 jours");
+    await dialog(page).getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect(page.getByText("Ajouté au dossier.")).toBeVisible();
+    await expect(page.getByRole("region", { name: /^Traitements/ }).getByText("Amoxicilline")).toBeVisible();
+  });
+
   test("documents : envoi réel, type vérifié, ouverture privée, suppression", async ({ page, browser }) => {
     await signUp(page, "Nour");
     await page.goto("/sante/ordonnances");

@@ -27,7 +27,23 @@ const DATE_LABEL: Record<MedicalKind, string> = {
   note: "Date",
 };
 
-function RecordForm({ kind, babyId, record, today, onDone }: { kind: MedicalKind; babyId: string; record?: Rec; today: string; onDone: () => void }) {
+/** prefill : valeurs proposées pour une nouvelle fiche (saisie vocale). */
+export function RecordForm({
+  kind,
+  babyId,
+  record,
+  prefill,
+  today,
+  onDone,
+}: {
+  kind: MedicalKind;
+  babyId: string;
+  record?: Rec;
+  prefill?: { title: string; details?: string; occurred_on: string; status: string | null };
+  today: string;
+  onDone: () => void;
+}) {
+  const base = record ?? prefill;
   const f = useActionForm(saveMedicalRecord);
   useCloseOnSuccess(f.state, onDone);
   const statuses = MEDICAL_KINDS[kind].statuses as readonly string[];
@@ -37,21 +53,21 @@ function RecordForm({ kind, babyId, record, today, onDone }: { kind: MedicalKind
       {record && <input type="hidden" name="id" value={record.id} />}
       <input type="hidden" name="baby_id" value={babyId} />
       <input type="hidden" name="kind" value={kind} />
-      <FormField id={id("titre")} name="title" label="Intitulé" defaultValue={f.pick("title", record?.title)} errors={f.e.title} required />
+      <FormField id={id("titre")} name="title" label="Intitulé" defaultValue={f.pick("title", base?.title)} errors={f.e.title} required />
       <div className="grid gap-4 sm:grid-cols-2">
-        <FormField id={id("date")} name="occurred_on" type="date" label={DATE_LABEL[kind]} defaultValue={f.pick("occurred_on", record?.occurred_on ?? (record ? null : today))} errors={f.e.occurred_on} />
+        <FormField id={id("date")} name="occurred_on" type="date" label={DATE_LABEL[kind]} defaultValue={f.pick("occurred_on", base?.occurred_on ?? (record ? null : today))} errors={f.e.occurred_on} />
         {statuses.length > 1 && (
           <SelectField
             id={id("etat")}
             name="status"
             label="État"
             options={statuses.map((s) => ({ value: s, label: MEDICAL_STATUS[s] }))}
-            defaultValue={f.pick("status", record?.status ?? statuses[0])}
+            defaultValue={f.pick("status", base?.status ?? statuses[0])}
             errors={f.e.status}
           />
         )}
       </div>
-      <TextareaField id={id("details")} name="details" label="Détails" rows={3} defaultValue={f.pick("details", record?.details)} errors={f.e.details} />
+      <TextareaField id={id("details")} name="details" label="Détails" rows={3} defaultValue={f.pick("details", base?.details)} errors={f.e.details} />
       <FormMessage status={f.state.status === "error" ? "error" : "idle"} message={errorMessage(f.state)} />
       <Button type="submit" disabled={f.pending} className="w-full sm:w-auto sm:justify-self-start">
         {f.pending ? "Enregistrement…" : record ? "Enregistrer les modifications" : "Ajouter"}
