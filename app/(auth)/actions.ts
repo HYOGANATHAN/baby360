@@ -43,6 +43,19 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
   redirect(safeRedirectPath(formData.get("next")));
 }
 
+/** Refus de Supabase Auth à l'inscription, en clair pour l'utilisateur. */
+const SIGN_UP_ERRORS: Record<string, string> = {
+  weak_password: "Mot de passe trop faible.",
+  over_email_send_rate_limit: "Trop de demandes : réessayez dans quelques minutes.",
+  signup_disabled: "Les inscriptions sont fermées : demandez votre compte à l'administrateur.",
+  email_provider_disabled: "Les inscriptions sont fermées : demandez votre compte à l'administrateur.",
+  user_already_exists: "Un compte existe déjà avec cette adresse : connectez-vous.",
+  email_exists: "Un compte existe déjà avec cette adresse : connectez-vous.",
+  email_address_invalid: "Cette adresse e-mail est refusée : vérifiez-la ou utilisez-en une autre.",
+  email_address_not_authorized:
+    "L'e-mail de confirmation n'a pas pu être envoyé à cette adresse. Prévenez l'administrateur (envoi d'e-mails à configurer).",
+};
+
 export async function signUp(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = signUpSchema.safeParse(Object.fromEntries(formData));
   const values = { email: String(formData.get("email") ?? ""), displayName: String(formData.get("displayName") ?? "") };
@@ -58,13 +71,10 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
     },
   });
   if (error) {
-    const message =
-      error.code === "weak_password"
-        ? "Mot de passe trop faible."
-        : error.code === "over_email_send_rate_limit"
-          ? "Trop de demandes : réessayez dans quelques minutes."
-          : "L'inscription n'a pas abouti. Réessayez.";
-    return { status: "error", message, values };
+    const message = SIGN_UP_ERRORS[error.code ?? ""];
+    // Raison technique seulement (jamais l'adresse) : visible dans les journaux de l'hébergeur
+    if (!message) console.error("Inscription refusée par Supabase Auth :", error.code ?? error.status ?? "inconnue");
+    return { status: "error", message: message ?? "L'inscription n'a pas abouti. Réessayez.", values };
   }
   // Confirmation par e-mail activée : pas encore de session.
   if (!data.session) {
