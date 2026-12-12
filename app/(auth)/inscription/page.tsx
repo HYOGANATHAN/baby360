@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { safeRedirectPath } from "@/lib/auth/routes";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { OrSeparator, TrialButton } from "@/components/auth/trial-button";
 import { SignUpForm } from "./sign-up-form";
 
 export const metadata: Metadata = { title: "Créer un compte" };
@@ -24,8 +23,6 @@ export default function SignUpPage({ searchParams }: PageProps<"/inscription">) 
         <Suspense fallback={<div className="h-80 animate-pulse rounded-xl bg-muted" aria-hidden />}>
           <SignUpWithParams searchParams={searchParams} />
         </Suspense>
-        <OrSeparator />
-        <TrialButton />
         <p className="text-center text-sm text-muted-foreground">
           Déjà inscrit ?{" "}
           <Link href="/connexion" className="font-semibold text-sage-strong hover:underline">

@@ -53,6 +53,7 @@ Les informations de santé d'un enfant sont des données sensibles au sens du RG
 
 ## Essai sans compte
 
+- **Retiré de l'interface** (bouton et action `startTrial` supprimés) ; les connexions anonymes doivent rester désactivées dans Supabase Auth. Le code ci-dessous reste en place pour un essai déjà ouvert (bandeau, création du compte) et les garde-fous en base restent actifs.
 - Connexion anonyme de Supabase Auth : même RLS qu'un compte normal (un foyer à soi, invisible des autres).
 - Limites tenues par la base, pas seulement par l'interface : aucune invitation (déclencheur, 42501), aucun envoi ni remplacement de fichier (politiques restrictives sur `storage.objects`).
 - « Créer mon compte » ajoute e-mail et mot de passe au même identifiant : les saisies sont gardées. Adresse déjà utilisée : refus, sans fusion.

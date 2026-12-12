@@ -99,6 +99,7 @@ Reportés en phase 6 : photo du bébé (bucket `baby-photos` prêt), écran du s
 - [x] Rapport de suivi en PDF (Statistiques et Santé → « Rapport PDF ») : 7, 14 ou 30 jours, synthèse, jour par jour, croissance ; généré sans dépendance (`lib/pdf/writer.ts`), période limitée à la naissance
 - [x] Mode réseau (`npm run dev:reseau`) : tester depuis un téléphone sur le même Wi-Fi ; identifiant aléatoire de secours hors https
 - [x] Essai sans compte : bouton « Essayer sans compte » (connexion, inscription), bandeau d'essai, création du compte en gardant les saisies ; ni invitation ni fichier pendant l'essai ; purge à 30 jours
+- [x] Bouton « Essayer sans compte » retiré (connexion, inscription) et action `startTrial` supprimée ; connexions anonymes à laisser désactivées dans Supabase
 - [x] Tableau de bord : « Saisie rapide » en premier
 - [x] Tableau de bord : tuile Couches à côté du dernier repas ; compte à rebours du prochain repas et du prochain change (écart réglable par bébé dans son profil, sinon rythme habituel du bébé, sinon repère selon l'âge)
 - [x] Foyer à plusieurs : prénom et rôle à l'invitation (parents, grands-parents, tante, oncle, frère ou sœur, marraine, parrain, nounou, baby-sitter, ami, autre à préciser), jusqu'à 8 membres ; droits on/off par domaine (suivi, santé, calendrier, stocks, budget, tâches, gestion) réglés depuis Famille et appliqués par la base ; menus et tableau de bord adaptés

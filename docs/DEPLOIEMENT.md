@@ -13,8 +13,8 @@
 5. Authentification → URL : renseigner l'URL du site (`Site URL`), et ajouter `https://<votre-domaine>/auth/confirm` aux URL de redirection autorisées.
 6. Authentification → e-mails : la confirmation d'adresse est conseillée. L'expéditeur par défaut de Supabase est limité en volume : configurer un SMTP pour un usage réel.
 7. Storage : les buckets privés `medical-documents` et `baby-photos`, ainsi que leurs politiques, sont créés par les migrations 0007 et 0010. **À vérifier sur le vrai projet** (voir section 3).
-8. Essai sans compte : Authentication → Sign In / Providers → activer « Allow anonymous sign-ins » (sinon le bouton « Essayer sans compte » affiche que l'essai est indisponible). Recommandé : activer une protection CAPTCHA contre la création de comptes en masse, et planifier la purge des essais inactifs :
-   `select cron.schedule('purge-essais', '30 3 * * *', 'select public.purge_anonymous_users(30)');`
+8. Essai sans compte : **retiré** (plus de bouton « Essayer sans compte »). Laisser **désactivé** Authentication → Sign In / Providers → « Allow anonymous sign-ins » : la clé publique permettrait sinon d'ouvrir des sessions anonymes hors du site. Si des essais existent encore, la purge reste possible :
+   `select public.purge_anonymous_users(30);` (en tant que service_role, par exemple dans l'éditeur SQL).
 9. Premier administrateur : s'inscrire sur le site, puis dans l'éditeur SQL : `update public.profiles set is_admin = true where id = (select id from auth.users where lower(email) = lower('votre.adresse@…'));`. Les suivants se nomment depuis la console `/admin`.
 10. Journal d'audit : planifier la purge (13 mois) avec `select public.purge_audit_logs();`, réservée à `service_role`, par exemple avec l'extension `pg_cron` si elle est activée :
    `select cron.schedule('purge-audit', '0 3 * * 0', 'select public.purge_audit_logs()');`

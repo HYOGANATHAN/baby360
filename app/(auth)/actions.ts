@@ -76,14 +76,6 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
   redirect(safeRedirectPath(formData.get("next")));
 }
 
-/** Essai sans compte : session anonyme Supabase, foyer créé comme pour une inscription. */
-export async function startTrial() {
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signInAnonymously({ options: { data: { display_name: "Invité" } } });
-  if (error) redirect(`${LOGIN_ROUTE}?essai=indisponible`);
-  redirect(`${HOME_ROUTE}?essai=1`);
-}
-
 /**
  * Transforme l'essai en vrai compte : même identifiant, donc toutes les données
  * sont gardées. L'adresse est confirmée par e-mail si le projet l'exige ; le
