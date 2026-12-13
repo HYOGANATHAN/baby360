@@ -15,7 +15,11 @@ export async function getTreatments(babyId: string, today: string): Promise<Trea
     .or(`ends_on.is.null,ends_on.gte.${today}`)
     .order("starts_on")
     .limit(50);
-  if (error) throw new Error("Impossible de charger les traitements.");
+  // Jamais bloquant : sans traitements (ou migration 0024 pas encore appliquée), la page s'affiche quand même.
+  if (error) {
+    console.error("Traitements indisponibles :", error.message);
+    return [];
+  }
   return data;
 }
 
@@ -30,7 +34,10 @@ export async function getGivenDoses(babyId: string, today: string): Promise<Give
     .gte("started_at", startOfParisDay(today).toISOString())
     .not("data->>treatment_id", "is", null)
     .limit(200);
-  if (error) throw new Error("Impossible de charger les prises.");
+  if (error) {
+    console.error("Prises de traitement indisponibles :", error.message);
+    return [];
+  }
   return data.flatMap((row) => {
     const d = (row.data ?? {}) as Record<string, unknown>;
     return typeof d.treatment_id === "string" && isSlot(d.slot) ? [{ treatment_id: d.treatment_id, slot: d.slot, started_at: row.started_at }] : [];

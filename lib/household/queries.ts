@@ -20,12 +20,15 @@ export type StockRow = {
 
 export async function getStockLevels(householdId: string): Promise<StockRow[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("inventory_levels")
-    .select("inventory_id, name, category, unit, size_label, remaining, consumed_14d, first_movement_at, deduct_on_diaper_change, expires_on, opened_on")
-    .eq("household_id", householdId)
-    .order("name");
-  if (error) throw new Error("Impossible de charger les stocks.");
+  const base = "inventory_id, name, category, unit, size_label, remaining, consumed_14d, first_movement_at, deduct_on_diaper_change";
+  let { data, error } = await supabase.from("inventory_levels").select(`${base}, expires_on, opened_on`).eq("household_id", householdId).order("name");
+  if (error) {
+    // Dates de boîte absentes (migration 0024 pas encore appliquée) : stocks sans dates plutôt qu'une page en erreur.
+    const retry = await supabase.from("inventory_levels").select(base).eq("household_id", householdId).order("name");
+    if (retry.error) throw new Error("Impossible de charger les stocks.");
+    data = retry.data.map((r) => ({ ...r, expires_on: null, opened_on: null }));
+    error = null;
+  }
   return (data ?? []).map((r) => ({
     inventory_id: r.inventory_id!,
     name: r.name ?? "",
