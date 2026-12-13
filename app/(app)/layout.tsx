@@ -3,6 +3,7 @@ import Link from "next/link";
 import { LogOutIcon, ShieldCheckIcon } from "lucide-react";
 import { signOut } from "@/app/(auth)/actions";
 import { TrialBanner } from "@/components/auth/trial-banner";
+import { InstallAppButton } from "@/components/pwa/install-app-button";
 import { Logo } from "@/components/brand/logo";
 import { BottomNav, SideNav } from "@/components/layout/app-nav";
 import { Button } from "@/components/ui/button";
@@ -36,7 +37,10 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
               <MobileAdminLink />
             </Suspense>
           </div>
-          <SignOutButton />
+          <div className="flex items-center gap-1">
+            <InstallAppButton />
+            <SignOutButton />
+          </div>
         </header>
         <main className="mx-auto w-full max-w-6xl px-4 pt-6 pb-32 lg:px-8 lg:pb-10">
           <Suspense>
@@ -66,6 +70,7 @@ async function SidebarContent() {
       <div className="flex-1 overflow-y-auto">
         <SideNav availablePhase={AVAILABLE_PHASE} isAdmin={profile.is_admin} allowed={[...areas]} />
       </div>
+      <InstallAppButton className="w-full" label="Installer l'application" />
       <div className="flex items-center gap-3 rounded-3xl bg-white/75 p-3 ring-1 ring-white">
         <span
           className="grid size-9 shrink-0 place-items-center rounded-full text-sm font-bold text-white"

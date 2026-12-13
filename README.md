@@ -81,6 +81,16 @@ npm run dev:reseau
 - **Réseau de confiance uniquement** (Wi-Fi personnel, partage de connexion du téléphone) : la pile locale utilise les clés de développement publiques de Supabase. Un Wi-Fi d'entreprise ou public isole souvent les appareils ; il ne faut de toute façon pas y exposer la pile.
 - Adresse imposée si la détection se trompe : `npm run dev:reseau -- 192.168.1.20`.
 
+## Installer l'application sur le téléphone (PWA)
+
+Baby 360 s'installe comme une application, depuis le site en ligne (HTTPS obligatoire, par exemple `https://baby360.vercel.app`) :
+
+- **Android (Chrome, Edge)** : bouton **Installer** en haut de l'écran, ou menu du navigateur → « Installer l'application ».
+- **iPhone (Safari)** : bouton **Installer**, qui rappelle les 3 gestes : Partager → « Sur l'écran d'accueil » → Ajouter.
+- **Ordinateur (Chrome, Edge)** : bouton **Installer l'application** dans la colonne de gauche, ou icône d'installation dans la barre d'adresse.
+
+L'application s'ouvre ensuite en plein écran depuis son icône. Sans réseau, elle affiche « Hors ligne » : les pages et les données ne sont jamais gardées sur l'appareil (seuls les fichiers statiques publics le sont). Le service worker n'est actif qu'en production (`npm run build` puis `npm start`, ou le site en ligne), pas avec `npm run dev`. Icônes : `node scripts/make-icons.mjs`.
+
 ## Tests
 
 | Commande | Contenu | Prérequis |

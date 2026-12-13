@@ -11,6 +11,14 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: securityHeaders({ supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, dev: process.env.NODE_ENV !== "production" }),
       },
+      {
+        // Service worker : toujours la dernière version (pas de cache HTTP)
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+        ],
+      },
     ];
   },
   cacheComponents: true,

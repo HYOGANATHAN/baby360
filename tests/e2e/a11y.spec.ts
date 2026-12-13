@@ -45,7 +45,7 @@ async function auditAll(page: Page, urls: string[]) {
   expect(problems, problems.join("\n")).toEqual([]);
 }
 
-const PUBLIC_PAGES = ["/connexion", "/inscription", "/mot-de-passe-oublie", "/confidentialite", "/mentions-legales"];
+const PUBLIC_PAGES = ["/connexion", "/inscription", "/mot-de-passe-oublie", "/confidentialite", "/mentions-legales", "/hors-ligne"];
 const APP_PAGES = [
   "/tableau-de-bord",
   "/suivi",

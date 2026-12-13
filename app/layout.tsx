@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { ServiceWorker } from "@/components/pwa/service-worker";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -6,6 +7,10 @@ export const metadata: Metadata = {
   title: { default: "Baby 360", template: "%s · Baby 360" },
   description: "Le quotidien de bébé, les achats et l'organisation familiale réunis dans une seule application.",
   robots: { index: false, follow: false },
+  applicationName: "Baby 360",
+  // iPhone : plein écran une fois ajoutée à l'écran d'accueil (icône : app/apple-icon.png)
+  appleWebApp: { capable: true, title: "Baby 360", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
@@ -21,6 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         {children}
         <Toaster position="top-center" />
+        <ServiceWorker />
       </body>
     </html>
   );
