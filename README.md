@@ -12,7 +12,7 @@ Application web gratuite, en français, qui réunit le suivi quotidien de bébé
 | --- | --- |
 | Inscription, connexion, mot de passe oublié, déconnexion | Déploiement (préparé, non réalisé) |
 | Profil bébé (plusieurs bébés par foyer), photo privée | Hébergement certifié HDS : aucune donnée de santé réelle |
-| Suivi : 10 types d'activités, chronomètres tétée et sommeil, historique modifiable | Notifications (e-mail, push) : les rappels s'affichent dans l'application |
+| Suivi : 10 types d'activités saisies à la main (biberon en plusieurs prises), historique modifiable | Notifications (e-mail, push) : les rappels s'affichent dans l'application |
 | Tableau de bord du jour, statistiques 1 / 7 / 30 jours, courbes de croissance | Envoi de l'invitation par e-mail (le lien est à transmettre soi-même) |
 | Mise à jour en temps réel entre les deux parents | Courbes de référence OMS |
 | Comparateur de couches (prix par couche, livré, par taille), d'équipements (sécurité d'abord), favoris | |

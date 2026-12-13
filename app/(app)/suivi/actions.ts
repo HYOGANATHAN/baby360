@@ -8,7 +8,7 @@ import { MAX_PHOTO_BYTES } from "@/lib/health";
 import { RATE_LIMIT_MESSAGE, consumeRateLimit } from "@/lib/rate-limit";
 import { checkUpload, removeFromStorage, uploadToHousehold } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
-import { isRunning, isTimerType, parseEventForm, savedMessage } from "@/lib/tracking/events";
+import { isRunning, parseEventForm, savedMessage } from "@/lib/tracking/events";
 import { MAX_BOTTLE_ML, MAX_PRISES, prisesTotal, readPrises } from "@/lib/tracking/prises";
 import { normalizeDecimal } from "@/lib/validation/number";
 import type { FormState } from "@/lib/validation/auth";
@@ -149,28 +149,8 @@ export async function addBottlePrise(_prev: FormState, formData: FormData): Prom
   return { status: "success", message: `${next.length === 1 ? "1re" : `${next.length}e`} prise notée : ${parsed.data.ml} ml.` };
 }
 
-/** Démarre un chronomètre partagé (sommeil, tétée ou biberon). */
-export async function startTimer(formData: FormData): Promise<{ ok: boolean; message?: string }> {
-  const { household } = await getAppContext();
-  const babyId = await assertBaby(formData.get("baby_id"));
-  const type = String(formData.get("type"));
-  if (!babyId || !isTimerType(type)) return { ok: false, message: "Chronomètre invalide." };
-  const kind = formData.get("kind") === "night" ? "night" : "nap";
-
-  const supabase = await createClient();
-  const { error } = await supabase.from("baby_events").insert({
-    household_id: household.id,
-    baby_id: babyId,
-    type,
-    started_at: new Date().toISOString(),
-    ended_at: null,
-    data: type === "sleep" ? { kind } : {},
-  });
-  revalidatePath("/", "layout");
-  if (error) return { ok: false, message: dbErrorMessage(error) };
-  return { ok: true };
-}
-
+// Plus de démarrage de chronomètre depuis la saisie : les chronomètres déjà lancés
+// s'arrêtent encore depuis le bandeau (prises, quantité, durée de chaque sein).
 const stopSchema = z.object({
   id: z.uuid(),
   left_min: z.coerce.number().int().min(0).max(180).optional(),

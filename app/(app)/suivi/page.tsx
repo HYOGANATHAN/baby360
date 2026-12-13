@@ -53,7 +53,7 @@ export default async function TrackingPage({ searchParams }: PageProps<"/suivi">
         <RunningTimers
           timers={timers.map((t) => ({ id: t.id, type: t.type, started_at: t.started_at, kind: t.data.kind as string | undefined, prises: readPrises(t.data) }))}
         />
-        <QuickAdd babyId={baby.id} runningTypes={timers.map((t) => t.type)} photoAllowed={!user.isAnonymous} withMeasure />
+        <QuickAdd babyId={baby.id} photoAllowed={!user.isAnonymous} withMeasure />
 
         <section aria-labelledby="historique" className="grid gap-3">
           <div className="flex items-center justify-between gap-2">

@@ -180,31 +180,18 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     await expect(page.getByRole("list", { name: "Activités" }).getByText("37,8 °C")).toBeVisible();
   });
 
-  test("chronomètre de sommeil partagé : démarrer puis arrêter", async ({ page }) => {
+  test("biberon, tétée et sommeil se saisissent à la main, sans chronomètre ; un biberon en plusieurs prises", async ({ page }) => {
     await signUp(page);
     await addBaby(page);
     await page.goto("/suivi");
-    await page.getByRole("button", { name: "Sommeil" }).click();
-    await dialog(page).getByRole("button", { name: "Sieste" }).click();
-    await expect(page.getByText("Chronomètre de sommeil lancé.")).toBeVisible();
-    const banner = page.getByRole("region", { name: "Chronomètres en cours" });
-    await expect(banner.getByText("Sieste en cours")).toBeVisible();
-    // Un second chronomètre de sommeil est refusé
-    await page.getByRole("button", { name: "Sommeil", exact: true }).click();
-    await expect(dialog(page).getByText("Un chronomètre est déjà en cours")).toBeVisible();
-    await dialog(page).getByRole("button", { name: "Fermer" }).click();
+    // Plus de chronomètre dans les fenêtres de saisie
+    for (const name of ["Biberon", "Tétée", "Sommeil"]) {
+      await page.getByRole("button", { name, exact: true }).click();
+      await expect(dialog(page).getByRole("button", { name: /chronomètre/i })).toHaveCount(0);
+      await expect(dialog(page).getByText(/chronomètre/i)).toHaveCount(0);
+      await dialog(page).getByRole("button", { name: "Fermer" }).click();
+    }
 
-    await banner.getByRole("button", { name: "Arrêter : Sieste" }).click();
-    await expect(page.getByText("Sommeil enregistré.")).toBeVisible();
-    await expect(banner).toBeHidden();
-    await expect(page.getByRole("list", { name: "Activités" }).getByText(/^Sieste · /)).toBeVisible();
-  });
-
-  test("chronomètre de biberon : démarrer, puis noter la quantité à l'arrêt", async ({ page }) => {
-    await signUp(page);
-    await addBaby(page);
-    await page.goto("/suivi");
-    // Un biberon saisi normalement ne devient pas un chronomètre
     await page.getByRole("button", { name: "Biberon", exact: true }).click();
     await dialog(page).getByRole("button", { name: "90 ml" }).click();
     await dialog(page).getByLabel("Durée (min, facultatif)").fill("12");
@@ -213,39 +200,9 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     const activities = page.getByRole("list", { name: "Activités" });
     await expect(activities.getByText("90 ml · Lait infantile · 12 min")).toBeVisible();
     await expect(activities.getByText("1er biberon")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Chronomètres en cours" })).toBeHidden();
 
-    await page.getByRole("button", { name: "Biberon", exact: true }).click();
-    await dialog(page).getByRole("button", { name: "Démarrer le chronomètre" }).click();
-    await expect(page.getByText(/Chronomètre de biberon lancé/)).toBeVisible();
-    const banner = page.getByRole("region", { name: "Chronomètres en cours" });
-    await expect(banner.getByText("Biberon en cours")).toBeVisible();
-    await expect(activities.getByText(/^En cours · /)).toBeVisible();
-    // Un second biberon chronométré est refusé
-    await page.getByRole("button", { name: "Biberon", exact: true }).click();
-    await expect(dialog(page).getByText("Un chronomètre est déjà en cours")).toBeVisible();
-    await dialog(page).getByRole("button", { name: "Fermer" }).click();
-
-    // Bu en plusieurs fois : une prise notée pendant le chronomètre, la dernière à l'arrêt
-    await banner.getByRole("button", { name: "Noter une prise" }).click();
-    await dialog(page).getByRole("button", { name: "60 ml" }).click();
-    await dialog(page).getByRole("button", { name: "Noter la prise" }).click();
-    await expect(page.getByText("1re prise notée : 60 ml.")).toBeVisible();
-    await expect(banner.getByText(/^60 ml bu · /)).toBeVisible();
-
-    await banner.getByRole("button", { name: "Arrêter : Biberon" }).click();
-    await expect(dialog(page).getByText(/^Prises notées : \d{2}:\d{2} · 60 ml$/)).toBeVisible();
-    await dialog(page).getByRole("button", { name: "90 ml" }).click();
-    await expect(dialog(page).getByText("150 ml")).toBeVisible();
-    await dialog(page).getByText("Lait maternel").click();
-    await dialog(page).getByRole("button", { name: "Terminer le biberon" }).click();
-    await expect(page.getByText("Biberon enregistré.")).toBeVisible();
-    await expect(banner).toBeHidden();
-    await expect(activities.getByText(/^150 ml en 2 prises · Lait maternel · /)).toBeVisible();
-    await expect(activities.getByText(/^Prises : \d{2}:\d{2} · 60 ml, \d{2}:\d{2} · 90 ml$/)).toBeVisible();
-    // Numérotés dans la journée, dans l'ordre des heures de début
-    await expect(activities.getByText("2e biberon")).toBeVisible();
-
-    // Biberon déjà donné, saisi en deux prises : la quantité est leur total
+    // Biberon bu en deux prises : la quantité est leur total
     await page.getByRole("button", { name: "Biberon", exact: true }).click();
     await dialog(page).getByRole("button", { name: "Plusieurs prises" }).click();
     await dialog(page).getByLabel("Quantité de la prise 1 (ml)").fill("80");
@@ -254,7 +211,8 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     await dialog(page).getByRole("button", { name: "Enregistrer", exact: true }).click();
     await expect(page.getByText("Biberon enregistré.")).toBeVisible();
     await expect(activities.getByText("120 ml en 2 prises · Lait infantile")).toBeVisible();
-    await expect(activities.getByText("3e biberon")).toBeVisible();
+    await expect(activities.getByText(/^Prises : \d{2}:\d{2} · 80 ml, \d{2}:\d{2} · 40 ml$/)).toBeVisible();
+    await expect(activities.getByText("2e biberon")).toBeVisible();
   });
 
   test("statistiques, mesures, courbes OMS et repère de lait", async ({ page }) => {

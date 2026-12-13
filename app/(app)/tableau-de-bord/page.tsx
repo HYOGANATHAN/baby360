@@ -205,7 +205,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
             <CardContent>
               <QuickAdd
                 babyId={baby.id}
-                runningTypes={timers.map((t) => t.type)}
                 types={["bottle", "breastfeeding", "sleep", "diaper"]}
                 compact
                 photoAllowed={!user.isAnonymous}

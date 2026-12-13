@@ -5,7 +5,7 @@
 - **Comptes** : e-mail + mot de passe (Supabase Auth), confirmation par e-mail, réinitialisation.
 - **Foyer** : un foyer par compte, jusqu'à 8 membres (papa, maman, autres proches) avec des droits on/off par domaine, invitation par lien à usage unique valable 7 jours, liée à l'adresse e-mail invitée.
 - **Bébé** : un ou plusieurs profils par foyer (prénom, date de naissance, mesures de naissance, photo privée).
-- **Suivi** : 10 types d'activités avec validation des valeurs en base, chronomètres (un seul en cours par type et par bébé), saisie hors-ligne rejouable sans doublon (`client_id`).
+- **Suivi** : 10 types d'activités avec validation des valeurs en base, saisie à la main (les chronomètres ne se lancent plus depuis la saisie ; ceux déjà lancés s'arrêtent depuis le bandeau), saisie hors-ligne rejouable sans doublon (`client_id`).
 - **Croissance** : poids, taille, périmètre crânien.
 - **Lait maternel** : stocks (réfrigérateur, congélateur), utilisation sans dépasser le restant.
 - **Santé** : vaccins, traitements, allergies, notes ; documents PDF/images ≤ 10 Mo dans un espace privé du foyer.
