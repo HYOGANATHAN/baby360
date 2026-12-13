@@ -1,7 +1,7 @@
 "use client";
 
 import { randomId } from "@/lib/random-id";
-import { useActionState, useEffect, useId, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { saveEvent } from "@/app/(app)/suivi/actions";
 import { FormField, FormMessage } from "@/components/forms/form-field";
@@ -83,6 +83,7 @@ export function EventForm({
   const [clientId] = useState(() => randomId());
   const [volume, setVolume] = useState(str((initial ?? prefill)?.data.volume_ml) ?? (type === "bottle" ? "120" : ""));
   const uid = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   const e = state.fieldErrors ?? {};
   const d = initial?.data ?? prefill?.data ?? {};
 
@@ -90,11 +91,17 @@ export function EventForm({
     if (state.status === "success") {
       toast.success(state.message);
       onDone();
+    } else if (state.status === "error") {
+      // Sur téléphone, le message peut être hors de l'écran (haut de la fenêtre) : on y remonte.
+      const target = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"]');
+      target?.scrollIntoView({ block: "center", behavior: "smooth" });
+      if (target?.matches("input, select, textarea")) target.focus({ preventScroll: true });
     }
   }, [state, onDone]);
 
   return (
     <form
+      ref={formRef}
       action={(fd) => {
         if (photo.blob) fd.set("photo", photo.blob, photo.blob.type === "image/jpeg" ? "couche.jpg" : "couche");
         else if (photo.removeExisting) fd.set("remove_photo", "1");

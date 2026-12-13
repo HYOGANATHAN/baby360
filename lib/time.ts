@@ -49,9 +49,10 @@ export function toParisInputValue(date: Date): string {
   return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}`;
 }
 
-const LOCAL_RE = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/;
+// Secondes et millisecondes tolérées (ignorées) : Safari sur iPhone les ajoute parfois (« 14:53:00 »).
+const LOCAL_RE = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::\d{2}(?:\.\d{1,3})?)?)?$/;
 
-/** Convertit une heure locale de Paris (« 2026-12-11T14:30 » ou « 2026-12-11 ») en instant. */
+/** Convertit une heure locale de Paris (« 2026-12-11T14:30 », « 2026-12-11T14:30:00 » ou « 2026-12-11 ») en instant. */
 export function parisLocalToDate(value: string): Date | null {
   const m = LOCAL_RE.exec(value);
   if (!m) return null;

@@ -15,6 +15,10 @@ describe("heure de Paris", () => {
   it("convertit une heure d'hiver et une heure d'été", () => {
     expect(parisLocalToDate("2026-12-11T14:30")?.toISOString()).toBe("2026-12-11T13:30:00.000Z");
     expect(parisLocalToDate("2026-07-01T08:00")?.toISOString()).toBe("2026-07-01T06:00:00.000Z");
+    // Safari sur iPhone ajoute parfois les secondes (et millisecondes) aux champs datetime-local
+    expect(parisLocalToDate("2026-12-11T14:30:00")?.toISOString()).toBe("2026-12-11T13:30:00.000Z");
+    expect(parisLocalToDate("2026-12-11T14:30:45.123")?.toISOString()).toBe("2026-12-11T13:30:00.000Z");
+    expect(parisLocalToDate("2026-12-11T14:30:4")).toBeNull();
   });
 
   it("gère les jours de changement d'heure", () => {
