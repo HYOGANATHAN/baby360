@@ -215,7 +215,7 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     await expect(activities.getByText("2e biberon")).toBeVisible();
   });
 
-  test("traitement : médicament fréquent, 2 fois par jour, photo, rappels importants et date du lait en poudre", async ({ page }) => {
+  test("traitement : médicament fréquent, 2 fois par jour, photo, fiche avec « Donné », raccourci de l'accueil et date du lait en poudre", async ({ page }) => {
     // Jour de Paris (AAAA-MM-JJ) décalé de n jours
     const parisDay = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
     await signUp(page);
@@ -245,16 +245,20 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     await form.getByRole("button", { name: "Enregistrer le traitement" }).click();
     await expect(page.getByText("Traitement enregistré : Vitamine D.")).toBeVisible();
 
-    const doses = treatments.getByRole("list", { name: "Prises d'aujourd'hui" });
-    await expect(doses.getByRole("listitem")).toHaveCount(2);
-    await expect(treatments.getByText("Matin, soir · Depuis le", { exact: false })).toBeVisible();
-    await expect(treatments.getByRole("img", { name: "Photo : Vitamine D" }).first()).toBeVisible();
+    // Fiche du médicament : photo et caractéristiques
+    const fiche = treatments.getByRole("article", { name: "Fiche : Vitamine D" });
+    await expect(fiche.getByText("2 fois par jour")).toBeVisible();
+    await expect(fiche.getByText("Matin 00:01 · Soir 00:02")).toBeVisible();
+    await expect(fiche.getByText("1 goutte")).toBeVisible();
+    await expect(fiche.getByText(/^Depuis le .*, sans date de fin$/)).toBeVisible();
     // La photo s'affiche vraiment (lien signé vers le fichier privé du foyer)
-    await expect.poll(() => treatments.getByRole("img", { name: "Photo : Vitamine D" }).first().evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-    await doses.getByRole("button", { name: "Noter la prise : Vitamine D, matin" }).click();
+    await expect.poll(() => fiche.getByRole("img", { name: "Photo : Vitamine D" }).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect(fiche.getByRole("list", { name: "Aujourd'hui : Vitamine D" }).getByRole("listitem")).toHaveCount(2);
+    // Un clic : la prise du matin est notée
+    await fiche.getByRole("button", { name: "Donné : Vitamine D, matin" }).click();
     await expect(page.getByText("Vitamine D (matin) : prise notée.")).toBeVisible();
-    await expect(doses.getByText("Donnée")).toBeVisible();
-    await expect(treatments.getByText(/^Prochaine prise : Vitamine D \(matin\) à 00:01 le /)).toBeVisible();
+    await expect(fiche.getByText("Matin 00:01 · donné")).toBeVisible();
+    await expect(fiche.getByRole("button", { name: "Donné : Vitamine D, soir" })).toBeVisible();
     await dialog(page).getByRole("button", { name: "Fermer" }).click();
     await expect(page.getByRole("list", { name: "Activités" }).getByText("Vitamine D · 1 goutte · matin")).toBeVisible();
 
@@ -279,16 +283,15 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     await expect(card.getByText(/^Périme le .* \(dans 3 jours\)\.$/)).toBeVisible();
     await expect(card.getByText(/^Boîte ouverte le .* : à finir avant le .* \(dans 2 jours\)\.$/)).toBeVisible();
 
-    // Tableau de bord : synthèse des rappels importants
+    // Accueil : raccourci du médicament en cours dans la saisie rapide, plus de « Rappels importants »
     await page.goto("/tableau-de-bord");
-    const important = page.getByRole("region", { name: "Rappels importants" });
-    await expect(important.getByText("À donner : Vitamine D")).toBeVisible();
-    await expect(important.getByText("Prochain médicament : Vitamine D")).toBeVisible();
-    await expect(important.getByText(/^Périme le /)).toBeVisible();
-    await expect(important.getByRole("img", { name: "Photo : Vitamine D" }).first()).toBeVisible();
-    await important.getByRole("button", { name: "Noter la prise : Vitamine D, soir" }).click();
+    await expect(page.getByRole("region", { name: "Rappels importants" })).toHaveCount(0);
+    const shortcuts = page.getByRole("region", { name: "Médicaments en cours" });
+    await expect(shortcuts.getByRole("img", { name: "Photo : Vitamine D" })).toBeVisible();
+    await expect(shortcuts.getByText("Soir · 00:02 · 1 goutte")).toBeVisible();
+    await shortcuts.getByRole("button", { name: "Donné : Vitamine D, soir" }).click();
     await expect(page.getByText("Vitamine D (soir) : prise notée.")).toBeVisible();
-    await expect(important.getByText("À donner : Vitamine D")).toBeHidden();
+    await expect(shortcuts.getByText("Tout est donné aujourd'hui")).toBeVisible();
   });
 
   test("statistiques, mesures, courbes OMS et repère de lait", async ({ page }) => {

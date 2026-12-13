@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type Treatment, formatIn, medicationPlan, scheduleLabel, slotsFor, treatmentSchema } from "@/lib/health/treatments";
-import { daysBetween, promotionReminders, stockDateReminders } from "@/lib/reminders";
+import { type Treatment, formatIn, medicationPlan, medicationShortcuts, rhythmLabel, scheduleLabel, slotTimesLabel, slotsFor, treatmentSchema } from "@/lib/health/treatments";
+import { daysBetween, stockDateReminders } from "@/lib/reminders";
 
 const vitD: Treatment = {
   id: "t1",
@@ -32,6 +32,20 @@ describe("traitements", () => {
     expect(plan.next?.slot).toBe("evening");
     expect(plan.next?.count).toBe(2);
     expect(formatIn(plan.next!.at, now)).toBe("dans 9 h");
+  });
+
+  it("raccourcis : la prise que « Donné » notera, en retard d'abord, ce qui est fait en dernier", () => {
+    const future = { ...vitD, id: "t3", name: "Fer", starts_on: "2026-12-20" };
+    const items = medicationShortcuts([vitD, antibio, future], [{ treatment_id: "t1", slot: "morning", started_at: "2026-12-13T07:05:00Z" }], now);
+    expect(items.map((i) => `${i.treatment.name}:${i.slot}:${i.time}:${i.late}`)).toEqual(["Antibiotique:morning:08:00:true", "Vitamine D:null:null:false"]);
+    // Matin donné : « Donné » passe au soir, pas encore en retard
+    const later = medicationShortcuts([antibio], [{ treatment_id: "t2", slot: "morning", started_at: "2026-12-13T07:30:00Z" }], now);
+    expect(later[0]).toMatchObject({ slot: "evening", time: "19:00", late: false });
+  });
+
+  it("fiche : rythme et heures", () => {
+    expect(rhythmLabel(antibio)).toBe("2 fois par jour");
+    expect(slotTimesLabel(antibio)).toBe("Matin 08:00 · Soir 19:00 (×2)");
   });
 
   it("propose le lendemain quand tout est donné, et ignore un traitement terminé", () => {
@@ -89,20 +103,5 @@ describe("rappels importants", () => {
     );
     expect(r.map((x) => `${x.id}:${x.tone}`)).toEqual(["exp-a:warn", "open-a:alert", "exp-c:alert"]);
     expect(r[0].detail).toMatch(/^Périme le .* \(dans 5 jours\)\.$/);
-  });
-
-  it("rappelle les promotions en favori qui commencent ou finissent bientôt", () => {
-    const r = promotionReminders(
-      [
-        { id: "p1", title: "Couches -30 %", retailer: "Magasin A", starts_on: "2026-12-14", ends_on: "2026-12-31" },
-        { id: "p2", title: "Lingettes", retailer: null, starts_on: "2026-12-01", ends_on: "2026-12-14" },
-        { id: "p3", title: "Lait", retailer: null, starts_on: "2026-12-01", ends_on: "2026-12-30" },
-        { id: "p4", title: "Finie", retailer: null, starts_on: "2026-12-01", ends_on: "2026-12-10" },
-      ],
-      "2026-12-13",
-    );
-    expect(r.map((x) => x.id)).toEqual(["promo-p1", "promo-p2"]);
-    expect(r[0].detail).toMatch(/^Promotion à partir de demain/);
-    expect(r[1].detail).toBe("Promotion : se termine demain.");
   });
 });

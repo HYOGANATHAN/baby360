@@ -7,7 +7,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { toParisInputValue } from "@/lib/time";
 import { EVENT_META, EVENT_TYPES, type EventType } from "@/lib/tracking/events";
 import { TreatmentPanel } from "@/components/health/treatment-panel";
-import type { GivenDose, Treatment } from "@/lib/health/treatments";
+import { MedicationShortcuts } from "@/components/health/medication-shortcuts";
+import type { GivenDose, MedicationShortcut, Treatment } from "@/lib/health/treatments";
 import type { VoiceDraft } from "@/lib/voice/parse";
 import { EventForm } from "./event-form";
 import { EventIcon } from "./event-icon";
@@ -22,6 +23,7 @@ export function QuickAdd({
   withMeasure = false,
   treatments = [],
   givenDoses = [],
+  medShortcuts = [],
 }: {
   babyId: string;
   types?: readonly EventType[];
@@ -32,6 +34,8 @@ export function QuickAdd({
   /** Fenêtre Médicament : traitements en cours et prises notées aujourd'hui. */
   treatments?: Treatment[];
   givenDoses?: GivenDose[];
+  /** Accueil : médicaments en cours, « Donné » en un clic. */
+  medShortcuts?: MedicationShortcut[];
 }) {
   const [measuring, setMeasuring] = useState(false);
   const closeMeasure = useCallback(() => setMeasuring(false), []);
@@ -65,6 +69,7 @@ export function QuickAdd({
           </button>
         )}
       </div>
+      <MedicationShortcuts items={medShortcuts} />
       <div className="mt-3">
         <VoiceEntry babyId={babyId} onDraft={(draft) => setOpen({ type: draft.type, start: draft.started_at, voice: draft })} />
       </div>

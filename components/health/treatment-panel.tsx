@@ -8,9 +8,13 @@ import { FormField, FormMessage } from "@/components/forms/form-field";
 import { Button } from "@/components/ui/button";
 import { DiaperPhotoField, type PhotoChoice } from "@/components/tracking/diaper-photo-field";
 import {
+  type Dose,
   FREQUENCIES,
   type Frequency,
   type GivenDose,
+  dosesOn,
+  rhythmLabel,
+  slotTimesLabel,
   type Slot,
   slotsFor,
   MEDICATION_PRESETS,
@@ -21,7 +25,6 @@ import {
   doseLabel,
   formatIn,
   medicationPlan,
-  scheduleLabel,
   slotTime,
 } from "@/lib/health/treatments";
 import { LATE_AFTER_MIN } from "@/lib/health/treatments";
@@ -187,9 +190,81 @@ function TreatmentForm({ babyId, photoAllowed, onDone }: { babyId: string; photo
   );
 }
 
+/** État de la journée d'un traitement, moment par moment. */
+function TodayChips({ t, doses, now }: { t: Treatment; doses: Dose[]; now: Date }) {
+  return (
+    <ul aria-label={`Aujourd'hui : ${t.name}`} className="flex flex-wrap gap-1.5">
+      {doses.map((d) => {
+        const late = !d.given && now.getTime() - d.at.getTime() > LATE_AFTER_MIN * 60_000;
+        return (
+          <li
+            key={d.slot}
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${d.given ? "bg-ok-soft text-ok" : late ? "bg-warn-soft text-warn" : "bg-muted text-muted-foreground"}`}
+          >
+            {d.given && <CheckCircle2Icon className="size-3.5" aria-hidden />}
+            {SLOT_LABELS[d.slot]} {slotTime(t, d.slot)}
+            {d.count > 1 && ` ×${d.count}`}
+            {d.given ? " · donné" : late ? " · en retard" : ""}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Fiche d'un médicament : photo, caractéristiques, journée, et « Donné » en un clic. */
+export function MedicationCard({ t, given, now, onDelete, deleting }: { t: Treatment; given: GivenDose[]; now: Date; onDelete: () => void; deleting: boolean }) {
+  const today = parisDayKey(now);
+  const doses = dosesOn(t, today, given);
+  const toGive = doses.find((d) => !d.given) ?? null;
+  return (
+    <article aria-label={`Fiche : ${t.name}`} className="grid gap-3 rounded-2xl bg-white/85 p-3 ring-1 ring-black/5">
+      <div className="flex items-start gap-3">
+        <MedicationThumb treatment={t} className="size-16" />
+        <div className="min-w-0 flex-1">
+          <h4 className="font-bold">{t.name}</h4>
+          <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-xs">
+            {t.dose && (
+              <>
+                <dt className="text-muted-foreground">Dose</dt>
+                <dd>{t.dose}</dd>
+              </>
+            )}
+            <dt className="text-muted-foreground">Rythme</dt>
+            <dd>{rhythmLabel(t)}</dd>
+            <dt className="text-muted-foreground">Heures</dt>
+            <dd>{slotTimesLabel(t)}</dd>
+            <dt className="text-muted-foreground">Période</dt>
+            <dd>{period(t)}</dd>
+          </dl>
+        </div>
+        <Button type="button" size="icon" variant="ghost" disabled={deleting} onClick={onDelete} aria-label={`Supprimer le traitement : ${t.name}`}>
+          <Trash2Icon aria-hidden />
+        </Button>
+      </div>
+      {doses.length > 0 && <TodayChips t={t} doses={doses} now={now} />}
+      {toGive ? (
+        <div className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 text-sm">
+            À donner : <strong>{SLOT_LABELS[toGive.slot].toLowerCase()}</strong> ({slotTime(t, toGive.slot)})
+          </span>
+          <GiveDoseButton treatmentId={t.id} slot={toGive.slot} label={`${t.name}, ${SLOT_LABELS[toGive.slot].toLowerCase()}`} className="h-11 px-5" />
+        </div>
+      ) : doses.length > 0 ? (
+        <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-ok">
+          <CheckCircle2Icon className="size-4" aria-hidden /> Toutes les prises d&apos;aujourd&apos;hui sont données.
+        </p>
+      ) : (
+        <p className="text-sm text-muted-foreground">Commence le {formatDate(t.starts_on)}.</p>
+      )}
+    </article>
+  );
+}
+
 /**
- * Traitements du bébé dans la fenêtre Médicament : prises du jour à noter,
- * prochaine prise, liste des traitements, création. `children` = saisie ponctuelle.
+ * Traitements du bébé dans la fenêtre Médicament : une fiche par médicament
+ * (caractéristiques, journée, « Donné »), prochaine prise, création.
+ * `children` = saisie ponctuelle.
  */
 export function TreatmentPanel({
   babyId,
@@ -240,54 +315,14 @@ export function TreatmentPanel({
           </p>
         )}
 
-        {plan.today.length > 0 && (
-          <ul aria-label="Prises d'aujourd'hui" className="grid gap-2">
-            {plan.today.map((d) => {
-              const late = !d.given && now.getTime() - d.at.getTime() > LATE_AFTER_MIN * 60_000;
-              return (
-                <li key={`${d.treatment.id}-${d.slot}`} className="flex flex-wrap items-center gap-2 rounded-xl bg-white/80 px-3 py-2">
-                  <MedicationThumb treatment={d.treatment} />
-                  <span className="min-w-0 flex-1 text-sm">
-                    <span className="font-semibold">{doseLabel(d)}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {SLOT_LABELS[d.slot]} · {slotTime(d.treatment, d.slot)}
-                      {d.treatment.dose && ` · ${d.treatment.dose}`}
-                      {late && <span className="font-semibold text-warn"> · en retard</span>}
-                    </span>
-                  </span>
-                  {d.given ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-ok">
-                      <CheckCircle2Icon className="size-4" aria-hidden /> Donnée
-                    </span>
-                  ) : (
-                    <GiveDoseButton treatmentId={d.treatment.id} slot={d.slot} label={`${d.treatment.name}, ${SLOT_LABELS[d.slot].toLowerCase()}`} />
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
         {creating && <TreatmentForm babyId={babyId} photoAllowed={photoAllowed} onDone={() => setCreating(false)} />}
 
         {treatments.length > 0 ? (
-          <ul aria-label="Liste des traitements" className="grid gap-1.5">
+          <div className="grid gap-2.5">
             {treatments.map((t) => (
-              <li key={t.id} className="flex items-center gap-2 text-sm">
-                <MedicationThumb treatment={t} className="size-9" />
-                <span className="min-w-0 flex-1">
-                  <span className="font-semibold">{t.name}</span>
-                  {t.dose && ` · ${t.dose}`}
-                  <span className="block text-xs text-muted-foreground">
-                    {scheduleLabel(t)} · {period(t)}
-                  </span>
-                </span>
-                <Button type="button" size="icon" variant="ghost" disabled={deleting} onClick={() => remove(t)} aria-label={`Supprimer le traitement : ${t.name}`}>
-                  <Trash2Icon aria-hidden />
-                </Button>
-              </li>
+              <MedicationCard key={t.id} t={t} given={given} now={now} deleting={deleting} onDelete={() => remove(t)} />
             ))}
-          </ul>
+          </div>
         ) : (
           !creating && <p className="text-xs text-muted-foreground">Vitamine D tous les jours, antibiotique pendant 7 jours… : créez un traitement pour savoir quand donner la prochaine prise.</p>
         )}

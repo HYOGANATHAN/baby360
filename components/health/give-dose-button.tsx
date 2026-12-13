@@ -6,15 +6,16 @@ import { toast } from "sonner";
 import { giveTreatmentDose } from "@/app/(app)/suivi/treatment-actions";
 import { Button } from "@/components/ui/button";
 
-/** « Noter la prise » d'un traitement (matin, midi ou soir), à l'heure actuelle. */
-export function GiveDoseButton({ treatmentId, slot, label }: { treatmentId: string; slot: string; label: string }) {
+/** « Donné » : note la prise d'un traitement (matin, midi ou soir), à l'heure actuelle, en un clic. */
+export function GiveDoseButton({ treatmentId, slot, label, className }: { treatmentId: string; slot: string; label: string; className?: string }) {
   const [pending, start] = useTransition();
   return (
     <Button
       type="button"
       size="sm"
       disabled={pending}
-      aria-label={`Noter la prise : ${label}`}
+      className={className}
+      aria-label={`Donné : ${label}`}
       onClick={() =>
         start(async () => {
           const result = await giveTreatmentDose(treatmentId, slot);
@@ -23,7 +24,7 @@ export function GiveDoseButton({ treatmentId, slot, label }: { treatmentId: stri
         })
       }
     >
-      <CheckIcon aria-hidden /> {pending ? "…" : "Noter la prise"}
+      <CheckIcon aria-hidden /> {pending ? "…" : "Donné"}
     </Button>
   );
 }

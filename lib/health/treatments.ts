@@ -118,6 +118,38 @@ export function formatIn(target: Date, now: Date): string {
 export const doseLabel = (d: Dose) => `${d.treatment.name}${d.count > 1 ? ` (×${d.count})` : ""}`;
 
 /** « Matin, soir » ou « Matin ×2, midi, soir ». */
+/** Prise que « Donné » note : la première de la journée pas encore donnée (en retard d'abord, puis la suivante). */
+export function doseToGive(t: Treatment, given: GivenDose[], now: Date): Dose | null {
+  return dosesOn(t, parisDayKey(now), given).find((d) => !d.given) ?? null;
+}
+
+/** Raccourci de l'accueil : un médicament en cours aujourd'hui et la prise que « Donné » notera (null : tout est donné). */
+export type MedicationShortcut = { treatment: Treatment; slot: Slot | null; time: string | null; late: boolean };
+
+/** Médicaments en cours aujourd'hui, ceux qui restent à donner en premier. */
+export function medicationShortcuts(treatments: Treatment[], given: GivenDose[], now: Date): MedicationShortcut[] {
+  return treatments
+    .filter((t) => isActiveOn(t, parisDayKey(now)) && SLOTS.some((s) => t[s] > 0))
+    .map((t) => {
+      const d = doseToGive(t, given, now);
+      return { treatment: t, slot: d?.slot ?? null, time: d ? slotTime(t, d.slot) : null, late: !!d && now.getTime() - d.at.getTime() > LATE_AFTER_MIN * 60_000 };
+    })
+    .sort((a, b) => Number(a.slot === null) - Number(b.slot === null));
+}
+
+/** « 2 fois par jour » : nombre de moments utilisés. */
+export function rhythmLabel(t: Treatment): string {
+  const n = SLOTS.filter((s) => t[s] > 0).length;
+  return `${n} fois par jour`;
+}
+
+/** « Matin 08:00 · Soir 19:00 (×2) » */
+export function slotTimesLabel(t: Treatment): string {
+  return SLOTS.filter((s) => t[s] > 0)
+    .map((s) => `${SLOT_LABELS[s]} ${slotTime(t, s)}${t[s] > 1 ? ` (×${t[s]})` : ""}`)
+    .join(" · ");
+}
+
 export function scheduleLabel(t: Treatment): string {
   const parts = SLOTS.filter((s) => t[s] > 0).map((s) => `${SLOT_LABELS[s].toLowerCase()}${t[s] > 1 ? ` ×${t[s]}` : ""}`);
   const text = parts.join(", ");
