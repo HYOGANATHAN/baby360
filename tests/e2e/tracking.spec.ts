@@ -212,6 +212,7 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     await expect(page.getByText("Biberon enregistré.")).toBeVisible();
     const activities = page.getByRole("list", { name: "Activités" });
     await expect(activities.getByText("90 ml · Lait infantile · 12 min")).toBeVisible();
+    await expect(activities.getByText("1er biberon")).toBeVisible();
 
     await page.getByRole("button", { name: "Biberon", exact: true }).click();
     await dialog(page).getByRole("button", { name: "Démarrer le chronomètre" }).click();
@@ -231,20 +232,55 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     await expect(page.getByText("Biberon enregistré.")).toBeVisible();
     await expect(banner).toBeHidden();
     await expect(activities.getByText(/^150 ml · Lait maternel · /)).toBeVisible();
+    // Numérotés dans la journée, dans l'ordre des heures de début
+    await expect(activities.getByText("2e biberon")).toBeVisible();
   });
 
-  test("statistiques et mesure de croissance", async ({ page }) => {
+  test("statistiques, mesures, courbes OMS et repère de lait", async ({ page }) => {
     await signUp(page);
     await addBaby(page, "Noé");
+
+    // Mesure depuis la grille des activités
+    await page.goto("/suivi");
+    await page.getByRole("button", { name: "Mesure", exact: true }).click();
+    await dialog(page).getByLabel("Taille (cm)").fill("55");
+    await dialog(page).getByRole("button", { name: "Ajouter la mesure" }).click();
+    await expect(page.getByText("Mesure enregistrée.")).toBeVisible();
+    await expect(dialog(page)).toBeHidden();
+
     await page.goto("/statistiques");
     await expect(page.getByRole("heading", { name: "Statistiques de Noé" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Couches par jour" })).toBeVisible();
+    // Repère de lait : règle d'Appert sur le poids de naissance (3,2 kg, il y a 40 jours)
+    const milk = page.getByRole("note", { name: "Repère de lait par jour" });
+    await expect(milk.getByText("520 à 570 ml par jour")).toBeVisible();
+    await expect(milk.getByText(/poids de plus d'un mois/)).toBeVisible();
+
+    const growth = page.locator("section", { has: page.getByRole("heading", { name: "Croissance" }) });
+    await expect(growth.getByRole("cell", { name: "55" })).toBeVisible();
+    await expect(growth.getByText(/Indiquez le sexe de Noé/)).toBeVisible();
     await page.getByLabel("Poids (kg)").fill("4,35");
     await page.getByRole("button", { name: "Ajouter la mesure" }).click();
     await expect(page.getByText("Mesure enregistrée.")).toBeVisible();
-    const growth = page.locator("section", { has: page.getByRole("heading", { name: "Croissance" }) });
-    await growth.getByText("Voir les données en tableau").first().click();
     await expect(growth.getByRole("cell", { name: "4,35" })).toBeVisible();
+    await expect(milk.getByText("640 à 690 ml par jour")).toBeVisible();
+
+    // Avec le sexe : zones de référence et percentile de chaque mesure
+    await page.goto("/bebe");
+    await page.getByRole("radio", { name: "Garçon" }).check();
+    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(page.getByText("Profil enregistré.")).toBeVisible();
+    await page.goto("/statistiques");
+    await expect(growth.getByText("Médiane OMS").first()).toBeVisible();
+    await expect(growth.getByRole("cell", { name: /percentile$/ }).first()).toBeVisible();
+
+    // Suppression d'une mesure erronée
+    const list = page.getByRole("list", { name: "Mesures enregistrées" });
+    await expect(list.getByRole("listitem")).toHaveCount(2);
+    page.once("dialog", (d) => d.accept());
+    await list.getByRole("listitem").filter({ hasText: "55 cm" }).getByRole("button", { name: /^Supprimer la mesure/ }).click();
+    await expect(page.getByText("Mesure supprimée.")).toBeVisible();
+    await expect(list.getByRole("listitem")).toHaveCount(1);
 
     // Rapport de suivi en PDF (14 jours)
     const report = page.getByRole("form", { name: "Rapport de suivi en PDF" });

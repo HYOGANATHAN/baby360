@@ -18,7 +18,7 @@ import { Countdown } from "@/components/tracking/countdown";
 import { computeAge, formatAge } from "@/lib/baby/age";
 import { nextDiaper, nextFeed } from "@/lib/tracking/rhythm";
 import { addDays, formatDayRelative, formatDuration, formatTime, parisDayKey } from "@/lib/time";
-import { DIAPER_KINDS, isRunning, summarizeEvent } from "@/lib/tracking/events";
+import { DIAPER_KINDS, bottleRanks, isRunning, summarizeEvent } from "@/lib/tracking/events";
 import { getEventsBetween, getRunningTimers } from "@/lib/tracking/queries";
 import { getStockLevels } from "@/lib/household/queries";
 import { getAppointmentsBetween, getDueReminders } from "@/lib/household/family-queries";
@@ -26,6 +26,8 @@ import { ReminderDoneButton } from "@/components/calendar/calendar-forms";
 import { APPOINTMENT_KINDS, type AppointmentKind } from "@/lib/calendar";
 import { autonomyLabel, formatQuantity, needsAlert, stockStatus, unitFor } from "@/lib/stock";
 import { dailyStats, lastFeed } from "@/lib/tracking/stats";
+import { dailyMilkGuide, milkGuideText } from "@/lib/growth/milk";
+import { getLatestWeightRecord } from "@/lib/growth/queries";
 
 export const metadata: Metadata = { title: "Tableau de bord" };
 
@@ -121,17 +123,19 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
   const now = new Date();
   const todayKey = parisDayKey(now);
   // Domaines fermés : aucune requête (la base ne renverrait rien de toute façon).
-  const [events, timers, stocks, reminders, upcoming] = await Promise.all([
+  const [events, timers, stocks, reminders, upcoming, weight] = await Promise.all([
     canTrack ? getEventsBetween(baby.id, addDays(todayKey, -1), todayKey) : Promise.resolve([]),
     canTrack ? getRunningTimers(baby.id) : Promise.resolve([]),
     areas.has("stocks") ? getStockLevels(household.id) : Promise.resolve([]),
     canPlan ? getDueReminders(household.id, now) : Promise.resolve([]),
     canPlan ? getAppointmentsBetween(household.id, now, new Date(now.getTime() + 7 * 86_400_000)) : Promise.resolve([]),
+    canTrack ? getLatestWeightRecord(baby) : Promise.resolve(null),
   ]);
   const dueReminders = reminders.filter((r) => parisDayKey(new Date(r.remind_at)) <= todayKey);
   const stockAlerts = stocks.map((st) => ({ ...st, status: stockStatus(st, now) })).filter((st) => needsAlert(st.status));
   const [today] = dailyStats(events, [todayKey], now);
   const ageDays = computeAge(baby.birth_date, todayKey).totalDays;
+  const milkGuide = milkGuideText(dailyMilkGuide({ ageDays, weight, todayKey }));
   const feedRhythm = nextFeed(events, ageDays, baby.feed_interval_min);
   const diaperRhythm = nextDiaper(events, ageDays, baby.diaper_interval_min);
   const feed = lastFeed(events.filter((e) => !isRunning(e)));
@@ -338,7 +342,15 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
             tone="blush"
             label="Repas aujourd'hui"
             value={`${today.feeds}`}
-            detail={today.bottleMl > 0 ? `${today.bottleMl} ml au biberon` : undefined}
+            detail={
+              today.bottleMl > 0 || milkGuide.value ? (
+                <>
+                  {today.bottleMl > 0 && `${today.bottleMl} ml au biberon`}
+                  {today.bottleMl > 0 && milkGuide.value && " · "}
+                  {milkGuide.value && <span title={milkGuide.detail}>repère : {milkGuide.value}</span>}
+                </>
+              ) : undefined
+            }
           />
           <Kpi icon={MoonIcon} tone="lavender" label="Sommeil aujourd'hui" value={formatDuration(today.sleepMin)} />
         </section>
@@ -352,7 +364,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
               Statistiques →
             </Link>
           </div>
-          <Timeline events={todayEvents.slice(0, 6)} babyId={baby.id} emptyLabel="Rien d'enregistré aujourd'hui pour l'instant." photoAllowed={!user.isAnonymous} />
+          <Timeline events={todayEvents.slice(0, 6)} ranks={bottleRanks(events)} babyId={baby.id} emptyLabel="Rien d'enregistré aujourd'hui pour l'instant." photoAllowed={!user.isAnonymous} />
         </section>
           </>
         )}

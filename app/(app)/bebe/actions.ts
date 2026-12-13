@@ -77,6 +77,17 @@ export async function addGrowthRecord(_prev: FormState, formData: FormData): Pro
   return { status: "success", message: "Mesure enregistrée." };
 }
 
+/** Supprime une mesure saisie par erreur (droits vérifiés par la base). */
+export async function deleteGrowthRecord(formData: FormData): Promise<{ ok: boolean }> {
+  await getAppContext();
+  const id = z.uuid().safeParse(formData.get("id"));
+  if (!id.success) return { ok: false };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("growth_records").delete().eq("id", id.data).select("id");
+  revalidatePath("/statistiques");
+  return { ok: !error && (data?.length ?? 0) > 0 };
+}
+
 /** Photo du bébé : fichier privé du foyer (bucket baby-photos), type vérifié sur le contenu. */
 export async function uploadBabyPhoto(_prev: FormState, formData: FormData): Promise<FormState> {
   const { household, user } = await getAppContext();

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { addGrowthRecord } from "@/app/(app)/bebe/actions";
@@ -7,15 +8,18 @@ import { FormField, FormMessage } from "@/components/forms/form-field";
 import { Button } from "@/components/ui/button";
 import { initialFormState } from "@/lib/validation/auth";
 
-export function GrowthForm({ babyId, todayKey }: { babyId: string; todayKey: string }) {
+/** Nouvelle mesure (poids, taille, périmètre crânien) : depuis Statistiques ou la saisie rapide. */
+export function GrowthForm({ babyId, todayKey, onDone }: { babyId: string; todayKey: string; onDone?: () => void }) {
   const [state, action, pending] = useActionState(addGrowthRecord, initialFormState);
   const formRef = useRef<HTMLFormElement>(null);
+  const router = useRouter();
   useEffect(() => {
     if (state.status === "success") {
-      toast.success(state.message);
+      toast.success(state.message, onDone ? { action: { label: "Voir la courbe", onClick: () => router.push("/statistiques#croissance") } } : undefined);
       formRef.current?.reset();
+      onDone?.();
     }
-  }, [state]);
+  }, [state, onDone, router]);
   const e = state.fieldErrors ?? {};
   return (
     <form ref={formRef} action={action} className="grid gap-3" noValidate>

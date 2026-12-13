@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { formatDuration, parisLocalToDate } from "@/lib/time";
+import { formatDuration, parisDayKey, parisLocalToDate } from "@/lib/time";
 import { normalizeDecimal } from "@/lib/validation/number";
 
 /** Les 10 types d'activités — mêmes valeurs et mêmes bornes que la contrainte SQL baby_event_data_is_valid. */
@@ -37,6 +37,26 @@ export const savedMessage = (type: EventType) => `${EVENT_META[type].label} enre
 export const TIMER_TYPES = ["breastfeeding", "sleep", "bottle"] as const;
 export type TimerType = (typeof TIMER_TYPES)[number];
 export const isTimerType = (type: string): type is TimerType => (TIMER_TYPES as readonly string[]).includes(type);
+
+/** « 1er », « 2e », « 3e »… */
+export const ordinal = (n: number) => (n === 1 ? "1er" : `${n}e`);
+
+/**
+ * Rang de chaque biberon dans sa journée (heure de Paris, à partir de minuit) :
+ * 1er biberon, 2e biberon… quel que soit le parent qui l'a saisi, chronomètre en cours compris.
+ */
+export function bottleRanks(events: ReadonlyArray<{ id: string; type: string; started_at: string }>): Record<string, number> {
+  const bottles = events.filter((e) => e.type === "bottle").sort((a, b) => a.started_at.localeCompare(b.started_at) || a.id.localeCompare(b.id));
+  const perDay = new Map<string, number>();
+  const ranks: Record<string, number> = {};
+  for (const b of bottles) {
+    const day = parisDayKey(new Date(b.started_at));
+    const n = (perDay.get(day) ?? 0) + 1;
+    perDay.set(day, n);
+    ranks[b.id] = n;
+  }
+  return ranks;
+}
 
 /**
  * Chronomètre en cours (fin non connue) : sommeil ou tétée sans fin, biberon sans

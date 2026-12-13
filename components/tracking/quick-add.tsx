@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useState, useTransition } from "react";
-import { TimerIcon } from "lucide-react";
+import { RulerIcon, TimerIcon } from "lucide-react";
+import { GrowthForm } from "@/components/growth/growth-form";
 import { toast } from "sonner";
 import { startTimer } from "@/app/(app)/suivi/actions";
 import { Button } from "@/components/ui/button";
@@ -26,13 +27,18 @@ export function QuickAdd({
   types = EVENT_TYPES,
   compact = false,
   photoAllowed = true,
+  withMeasure = false,
 }: {
   babyId: string;
   runningTypes: EventType[];
   types?: readonly EventType[];
   compact?: boolean;
   photoAllowed?: boolean;
+  /** Tuile « Mesure » (poids, taille, crâne) en fin de grille. */
+  withMeasure?: boolean;
 }) {
+  const [measuring, setMeasuring] = useState(false);
+  const closeMeasure = useCallback(() => setMeasuring(false), []);
   const [open, setOpen] = useState<{ type: EventType; start: string; voice?: VoiceDraft } | null>(null);
   // Chronomètre proposé seulement si la phrase ne donne pas déjà la période.
   const voiceComplete =
@@ -68,10 +74,26 @@ export function QuickAdd({
             {EVENT_META[type].label}
           </button>
         ))}
+        {withMeasure && (
+          <button
+            type="button"
+            onClick={() => setMeasuring(true)}
+            className="flex min-h-22 flex-col items-center justify-center gap-1.5 rounded-[28px] glass ring-1 ring-white/70 p-2 text-center text-xs font-semibold shadow-xs transition hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-sage-soft text-sage-strong" aria-hidden>
+              <RulerIcon className="size-5" />
+            </span>
+            Mesure
+          </button>
+        )}
       </div>
       <div className="mt-3">
         <VoiceEntry babyId={babyId} onDraft={(draft) => setOpen({ type: draft.type, start: draft.started_at, voice: draft })} />
       </div>
+
+      <Dialog open={measuring} onOpenChange={(next) => !next && setMeasuring(false)} title="Mesure" description="Poids, taille ou périmètre crânien : ils s'ajoutent aux courbes de croissance.">
+        {measuring && <GrowthForm babyId={babyId} todayKey={toParisInputValue(new Date()).slice(0, 10)} onDone={closeMeasure} />}
+      </Dialog>
 
       <Dialog
         open={open !== null}

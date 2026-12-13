@@ -7,7 +7,7 @@ import { deleteEvent } from "@/app/(app)/suivi/actions";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { formatTime, toParisInputValue } from "@/lib/time";
-import { type BabyEventLike, EVENT_META, isRunning, summarizeEvent } from "@/lib/tracking/events";
+import { type BabyEventLike, EVENT_META, bottleRanks, isRunning, ordinal, summarizeEvent } from "@/lib/tracking/events";
 import { EventForm } from "./event-form";
 import { EventIcon } from "./event-icon";
 
@@ -19,12 +19,18 @@ export function Timeline({
   babyId,
   emptyLabel,
   photoAllowed = true,
+  ranks,
 }: {
   events: TimelineItem[];
   babyId: string;
   emptyLabel: string;
   photoAllowed?: boolean;
+  /** Rang des biberons calculé sur toute la journée, quand seule une partie est affichée. */
+  ranks?: Record<string, number>;
 }) {
+  const bottleRank = ranks ?? bottleRanks(events);
+  const title = (event: TimelineItem) =>
+    event.type === "bottle" && bottleRank[event.id] ? `${ordinal(bottleRank[event.id])} biberon` : EVENT_META[event.type].label;
   const [editing, setEditing] = useState<TimelineItem | null>(null);
   const [viewing, setViewing] = useState<TimelineItem | null>(null);
   const [pending, startTransition] = useTransition();
@@ -57,7 +63,7 @@ export function Timeline({
                 <time dateTime={event.started_at} className="mr-2 tabular-nums text-muted-foreground">
                   {formatTime(new Date(event.started_at))}
                 </time>
-                {EVENT_META[event.type].label}
+                {title(event)}
               </p>
               <p className="truncate text-sm text-muted-foreground">
                 {summarizeEvent(event)}

@@ -101,6 +101,9 @@ Reportés en phase 6 : photo du bébé (bucket `baby-photos` prêt), écran du s
 - [x] Essai sans compte : bouton « Essayer sans compte » (connexion, inscription), bandeau d'essai, création du compte en gardant les saisies ; ni invitation ni fichier pendant l'essai ; purge à 30 jours
 - [x] Bouton « Essayer sans compte » retiré (connexion, inscription) et action `startTrial` supprimée ; connexions anonymes à laisser désactivées dans Supabase
 - [x] Chronomètre de biberon : « Démarrer le chronomètre » dans la fenêtre Biberon, biberon en cours partagé dans le bandeau des chronomètres, quantité et type de lait demandés à l'arrêt, durée affichée dans l'historique ; durée facultative en saisie manuelle (migration 0023)
+- [x] Mesure dans les activités (tuile « Mesure » du suivi : poids, taille, crâne) et suppression d'une mesure erronée dans Statistiques
+- [x] Courbes de croissance façon carnet de santé : zones 3e–97e et 15e–85e percentiles, médiane (standards OMS 2006, `lib/growth/who-lms.ts` généré par `scripts/build-who-growth.mjs`), percentile de chaque mesure, âge corrigé jusqu'à 2 ans pour un bébé né avant terme
+- [x] Repère de lait par jour (tableau de bord et Statistiques) : règle d'Appert de 7 jours à 6 mois selon le dernier poids, environ 500 ml après 6 mois (PNNS), présenté comme un ordre de grandeur
 - [x] Tableau de bord : « Saisie rapide » en premier
 - [x] Tableau de bord : tuile Couches à côté du dernier repas ; compte à rebours du prochain repas et du prochain change (écart réglable par bébé dans son profil, sinon rythme habituel du bébé, sinon repère selon l'âge)
 - [x] Foyer à plusieurs : prénom et rôle à l'invitation (parents, grands-parents, tante, oncle, frère ou sœur, marraine, parrain, nounou, baby-sitter, ami, autre à préciser), jusqu'à 8 membres ; droits on/off par domaine (suivi, santé, calendrier, stocks, budget, tâches, gestion) réglés depuis Famille et appliqués par la base ; menus et tableau de bord adaptés

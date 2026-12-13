@@ -4,8 +4,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -125,34 +123,6 @@ export function DailyBarChart({ rows, series, stacked = false }: { rows: Row[]; 
         </ResponsiveContainer>
       </div>
       <DataTable rows={rows} series={series} xLabel="Jour" />
-    </figure>
-  );
-}
-
-export function GrowthLineChart({ rows, series }: { rows: Row[]; series: Series }) {
-  return (
-    <figure>
-      <div className="h-56 w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
-            <CartesianGrid vertical={false} stroke="#ece7de" />
-            <XAxis dataKey="label" {...AXIS} minTickGap={12} />
-            <YAxis {...AXIS} width={52} domain={["auto", "auto"]} tickFormatter={frNumber} />
-            <Tooltip content={(props) => <ChartTooltip active={props.active} payload={props.payload} label={props.label} series={[series]} />} />
-            <Line
-              type="monotone"
-              dataKey={series.key}
-              stroke={series.color}
-              strokeWidth={2}
-              dot={{ r: 4, fill: series.color, stroke: "#ffffff", strokeWidth: 2 }}
-              activeDot={{ r: 6 }}
-              connectNulls
-              isAnimationActive={false}
-            />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-      <DataTable rows={rows} series={[series]} xLabel="Date" />
     </figure>
   );
 }

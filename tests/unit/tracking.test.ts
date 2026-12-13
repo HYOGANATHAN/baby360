@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type BabyEventLike, isRunning, parseEventForm, summarizeEvent } from "@/lib/tracking/events";
+import { type BabyEventLike, bottleRanks, isRunning, ordinal, parseEventForm, summarizeEvent } from "@/lib/tracking/events";
 import { dailyStats, lastFeed, periodAverages, periodDays } from "@/lib/tracking/stats";
 
 const NOW = new Date("2026-12-11T15:00:00Z"); // 16 h à Paris
@@ -143,5 +143,19 @@ describe("chronomètre de biberon", () => {
     const day = dailyStats([running, saved], ["2026-12-11"], NOW)[0];
     expect(day.bottles).toBe(1);
     expect(day.bottleMl).toBe(120);
+  });
+});
+
+describe("rang des biberons dans la journée", () => {
+  it("1er, 2e… à partir de minuit à Paris, quel que soit l'ordre reçu", () => {
+    const ranks = bottleRanks([
+      { id: "c", type: "bottle", started_at: "2026-12-11T23:30:00Z" }, // 0 h 30 à Paris, le 12
+      { id: "b", type: "bottle", started_at: "2026-12-11T12:00:00Z" },
+      { id: "x", type: "diaper", started_at: "2026-12-11T09:00:00Z" },
+      { id: "a", type: "bottle", started_at: "2026-12-11T06:00:00Z" },
+      { id: "z", type: "bottle", started_at: "2026-12-10T22:30:00Z" }, // 23 h 30 à Paris, le 10
+    ]);
+    expect(ranks).toEqual({ z: 1, a: 1, b: 2, c: 1 });
+    expect([1, 2, 3].map(ordinal)).toEqual(["1er", "2e", "3e"]);
   });
 });
