@@ -9,8 +9,8 @@ import { shrinkImage } from "@/lib/shrink-image";
 export type PhotoChoice = { blob: Blob | null; removeExisting: boolean; busy: boolean };
 
 /**
- * Photo facultative d'une couche : prise avec l'appareil photo du téléphone
- * ou choisie dans la galerie, réduite avant l'envoi, avec aperçu.
+ * Photo facultative (couche, médicament) : prise avec l'appareil photo du
+ * téléphone ou choisie dans la galerie, réduite avant l'envoi, avec aperçu.
  */
 export function DiaperPhotoField({
   eventId,
@@ -18,12 +18,20 @@ export function DiaperPhotoField({
   allowed,
   errors,
   onChange,
+  legend = "Photo (facultatif)",
+  subject = "de la couche",
+  existingSrc,
 }: {
   eventId?: string;
   hasExisting: boolean;
   allowed: boolean;
   errors?: string[];
   onChange: (choice: PhotoChoice) => void;
+  legend?: string;
+  /** Complète « Aperçu de la photo … ». */
+  subject?: string;
+  /** Adresse de la photo déjà enregistrée (par défaut : celle de l'activité). */
+  existingSrc?: string;
 }) {
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
@@ -52,11 +60,12 @@ export function DiaperPhotoField({
     onChange({ blob: null, removeExisting: remove, busy: false });
   }
 
-  const shown = preview ?? (hasExisting && !removeExisting && eventId ? `/suivi/photo/${eventId}` : null);
+  const existing = existingSrc ?? (eventId ? `/suivi/photo/${eventId}` : null);
+  const shown = preview ?? (hasExisting && !removeExisting ? existing : null);
 
   return (
     <fieldset className="grid gap-2">
-      <legend className="mb-1.5 text-sm font-medium">Photo (facultatif)</legend>
+      <legend className="mb-1.5 text-sm font-medium">{legend}</legend>
       {!allowed ? (
         <p className="text-sm text-muted-foreground">{TRIAL_LOCKED.upload}</p>
       ) : (
@@ -64,7 +73,7 @@ export function DiaperPhotoField({
           {shown && (
             <div className="flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={shown} alt="Aperçu de la photo de la couche" className="size-20 rounded-2xl object-cover ring-1 ring-black/5" />
+              <img src={shown} alt={`Aperçu de la photo ${subject}`} className="size-20 rounded-2xl object-cover ring-1 ring-black/5" />
               <Button type="button" variant="outline" size="sm" onClick={clear}>
                 Retirer la photo
               </Button>

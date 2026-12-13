@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Treatment, formatIn, medicationPlan, scheduleLabel, treatmentSchema } from "@/lib/health/treatments";
+import { type Treatment, formatIn, medicationPlan, scheduleLabel, slotsFor, treatmentSchema } from "@/lib/health/treatments";
 import { daysBetween, promotionReminders, stockDateReminders } from "@/lib/reminders";
 
 const vitD: Treatment = {
@@ -52,6 +52,23 @@ describe("traitements", () => {
     expect(none.success).toBe(false);
     const backwards = treatmentSchema.safeParse({ name: "Fer", starts_on: "2026-12-13", ends_on: "2026-12-01", morning: "1", noon: "0", evening: "0" });
     expect(backwards.success).toBe(false);
+  });
+});
+
+describe("rythme des prises", () => {
+  it("donne les moments d'une, deux ou trois prises par jour", () => {
+    expect(slotsFor("once")).toEqual({ morning: 1, noon: 0, evening: 0 });
+    expect(slotsFor("once", "noon")).toEqual({ morning: 0, noon: 1, evening: 0 });
+    expect(slotsFor("twice")).toEqual({ morning: 1, noon: 0, evening: 1 });
+    expect(slotsFor("thrice")).toEqual({ morning: 1, noon: 1, evening: 1 });
+  });
+
+  it("ne vérifie l'ordre des heures qu'entre les moments utilisés", () => {
+    // Une prise le midi à 13 h : l'heure du soir (non utilisée) peut rester à 12 h
+    const noonOnly = treatmentSchema.safeParse({ name: "Fer", starts_on: "2026-12-13", morning: "0", noon: "1", evening: "0", noon_at: "13:00", evening_at: "12:00" });
+    expect(noonOnly.success).toBe(true);
+    const reversed = treatmentSchema.safeParse({ name: "Fer", starts_on: "2026-12-13", morning: "1", noon: "0", evening: "1", morning_at: "20:00", evening_at: "19:00" });
+    expect(reversed.success).toBe(false);
   });
 });
 

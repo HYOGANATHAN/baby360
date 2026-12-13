@@ -8,19 +8,18 @@ import { type GivenDose, type Treatment, isSlot } from "./treatments";
 /** Traitements en cours ou à venir d'un bébé (RLS : domaine suivi du foyer). */
 export async function getTreatments(babyId: string, today: string): Promise<Treatment[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("treatments")
-    .select("id, name, dose, starts_on, ends_on, morning, noon, evening, morning_at, noon_at, evening_at")
-    .eq("baby_id", babyId)
-    .or(`ends_on.is.null,ends_on.gte.${today}`)
-    .order("starts_on")
-    .limit(50);
+  const columns = "id, name, dose, starts_on, ends_on, morning, noon, evening, morning_at, noon_at, evening_at";
+  const query = (select: string) =>
+    supabase.from("treatments").select(select).eq("baby_id", babyId).or(`ends_on.is.null,ends_on.gte.${today}`).order("starts_on").limit(50);
+  let { data, error } = await query(`${columns}, photo_path`);
+  // Colonne photo absente (migration 0025 pas encore appliquée) : traitements sans photo.
+  if (error) ({ data, error } = await query(columns));
   // Jamais bloquant : sans traitements (ou migration 0024 pas encore appliquée), la page s'affiche quand même.
   if (error) {
     console.error("Traitements indisponibles :", error.message);
     return [];
   }
-  return data;
+  return (data ?? []) as unknown as Treatment[];
 }
 
 /** Prises de traitement notées aujourd'hui (activités medication reliées à un traitement). */

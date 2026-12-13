@@ -1687,6 +1687,7 @@ export type Database = {
           name: string
           noon: number
           noon_at: string
+          photo_path: string | null
           starts_on: string
           updated_at: string
         }
@@ -1706,6 +1707,7 @@ export type Database = {
           name: string
           noon?: number
           noon_at?: string
+          photo_path?: string | null
           starts_on: string
           updated_at?: string
         }
@@ -1724,6 +1726,7 @@ export type Database = {
           name?: string
           noon?: number
           noon_at?: string
+          photo_path?: string | null
           starts_on?: string
           updated_at?: string
         }

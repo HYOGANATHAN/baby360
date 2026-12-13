@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { AlertTriangleIcon, BellRingIcon, PillIcon, TagIcon } from "lucide-react";
+import { AlertTriangleIcon, BellRingIcon, TagIcon } from "lucide-react";
 import { type MedicationPlan, SLOT_LABELS, doseLabel, formatIn, slotTime } from "@/lib/health/treatments";
 import type { ImportantReminder } from "@/lib/reminders";
 import { formatDate, formatTime, parisDayKey } from "@/lib/time";
 import { GiveDoseButton } from "./give-dose-button";
+import { MedicationThumb } from "./medication-thumb";
 
 const TONE = {
   alert: "bg-low-soft",
@@ -29,7 +30,7 @@ export function ImportantReminders({ plan, reminders, now }: { plan: MedicationP
       <ul className="grid gap-2">
         {next && (
           <li className="flex items-center gap-3 rounded-3xl bg-white/85 px-4 py-2.5">
-            <PillIcon className="size-4 shrink-0 text-[#5b4791]" aria-hidden />
+            <MedicationThumb treatment={next.treatment} />
             <span className="min-w-0 flex-1 text-sm">
               <span className="font-semibold">Prochain médicament : {doseLabel(next)}</span>
               <span className="block text-xs text-muted-foreground">
@@ -41,7 +42,7 @@ export function ImportantReminders({ plan, reminders, now }: { plan: MedicationP
         )}
         {toGive.map((d) => (
           <li key={`${d.treatment.id}-${d.slot}`} className="flex flex-wrap items-center gap-3 rounded-3xl bg-warn-soft px-4 py-2.5">
-            <PillIcon className="size-4 shrink-0 text-warn" aria-hidden />
+            <MedicationThumb treatment={d.treatment} />
             <span className="min-w-0 flex-1 text-sm">
               <span className="font-semibold">À donner : {doseLabel(d)}</span>
               <span className="block text-xs text-muted-foreground">

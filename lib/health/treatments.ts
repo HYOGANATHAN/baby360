@@ -31,7 +31,25 @@ export type Treatment = {
   morning_at: string; // « 08:00 » ou « 08:00:00 »
   noon_at: string;
   evening_at: string;
+  /** Photo du médicament (bucket privé baby-photos), si elle a été prise. */
+  photo_path?: string | null;
 };
+
+/** Rythme proposé à la création : une fois, deux fois, trois fois par jour, ou au détail. */
+export const FREQUENCIES = {
+  once: "1 fois par jour",
+  twice: "2 fois par jour",
+  thrice: "Matin, midi et soir",
+  custom: "Autre",
+} as const;
+export type Frequency = keyof typeof FREQUENCIES;
+
+/** Nombre de prises par moment pour un rythme (« once » : au moment choisi). */
+export function slotsFor(frequency: Exclude<Frequency, "custom">, onceSlot: Slot = "morning"): Record<Slot, number> {
+  if (frequency === "once") return { morning: 0, noon: 0, evening: 0, [onceSlot]: 1 };
+  if (frequency === "twice") return { morning: 1, noon: 0, evening: 1 };
+  return { morning: 1, noon: 1, evening: 1 };
+}
 
 /** Prise déjà donnée (activité medication reliée au traitement). */
 export type GivenDose = { treatment_id: string; slot: Slot; started_at: string };
@@ -127,6 +145,8 @@ export const treatmentSchema = z
     if (v.morning + v.noon + v.evening === 0) ctx.addIssue({ code: "custom", path: ["morning"], message: "Choisissez au moins une prise (matin, midi ou soir)." });
     if (v.ends_on && v.ends_on < v.starts_on) ctx.addIssue({ code: "custom", path: ["ends_on"], message: "La fin est avant le début." });
     if (v.ends_on && v.ends_on > addDays(v.starts_on, 730)) ctx.addIssue({ code: "custom", path: ["ends_on"], message: "Deux ans au plus." });
-    if (!(hhmm(v.morning_at) < hhmm(v.noon_at) && hhmm(v.noon_at) < hhmm(v.evening_at)))
+    // Ordre vérifié seulement entre les moments utilisés (comme la contrainte SQL)
+    const used = SLOTS.filter((s) => v[s] > 0).map((s) => hhmm(v[`${s}_at`]));
+    if (used.some((t, i) => i > 0 && t <= used[i - 1]))
       ctx.addIssue({ code: "custom", path: ["noon_at"], message: "Les heures doivent se suivre : matin, puis midi, puis soir." });
   });

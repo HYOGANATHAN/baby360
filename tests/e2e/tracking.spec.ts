@@ -215,7 +215,7 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     await expect(activities.getByText("2e biberon")).toBeVisible();
   });
 
-  test("traitement : médicament fréquent, prises matin et midi, rappels importants et date du lait en poudre", async ({ page }) => {
+  test("traitement : médicament fréquent, 2 fois par jour, photo, rappels importants et date du lait en poudre", async ({ page }) => {
     // Jour de Paris (AAAA-MM-JJ) décalé de n jours
     const parisDay = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
     await signUp(page);
@@ -228,16 +228,29 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     await form.getByRole("button", { name: "Vitamine D" }).click();
     await expect(form.getByLabel("Médicament", { exact: true })).toHaveValue("Vitamine D");
     await form.getByLabel("Dose (facultatif)").fill("1 goutte");
-    // Heures très tôt : les deux prises sont déjà passées, quelle que soit l'heure du test
+    // Une fois par jour par défaut : une seule heure, au moment choisi
+    await expect(form.getByRole("radio", { name: "1 fois par jour" })).toBeChecked();
+    await expect(form.getByLabel(/^Heure : /)).toHaveCount(1);
+    await form.getByText("Soir", { exact: true }).click();
+    await expect(form.getByLabel("Heure : soir")).toHaveValue("19:00");
+    // Deux fois par jour : matin et soir. Heures très tôt : les deux prises sont déjà passées.
+    await form.getByText("2 fois par jour").click();
+    await expect(form.getByLabel(/^Heure : /)).toHaveCount(2);
     await form.getByLabel("Heure : matin").fill("00:01");
-    await form.getByLabel("Nombre de prises : midi").selectOption("1");
-    await form.getByLabel("Heure : midi").fill("00:02");
+    await form.getByLabel("Heure : soir").fill("00:02");
+    // Photo de la boîte, prise la première fois
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), form.getByRole("button", { name: "Galerie" }).click()]);
+    await chooser.setFiles({ name: "vitamine.png", mimeType: "image/png", buffer: noisePng(300, 200) });
+    await expect(form.getByRole("img", { name: "Aperçu de la photo du médicament" })).toBeVisible();
     await form.getByRole("button", { name: "Enregistrer le traitement" }).click();
     await expect(page.getByText("Traitement enregistré : Vitamine D.")).toBeVisible();
 
     const doses = treatments.getByRole("list", { name: "Prises d'aujourd'hui" });
     await expect(doses.getByRole("listitem")).toHaveCount(2);
-    await expect(treatments.getByText("Matin, midi · Depuis le", { exact: false })).toBeVisible();
+    await expect(treatments.getByText("Matin, soir · Depuis le", { exact: false })).toBeVisible();
+    await expect(treatments.getByRole("img", { name: "Photo : Vitamine D" }).first()).toBeVisible();
+    // La photo s'affiche vraiment (lien signé vers le fichier privé du foyer)
+    await expect.poll(() => treatments.getByRole("img", { name: "Photo : Vitamine D" }).first().evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     await doses.getByRole("button", { name: "Noter la prise : Vitamine D, matin" }).click();
     await expect(page.getByText("Vitamine D (matin) : prise notée.")).toBeVisible();
     await expect(doses.getByText("Donnée")).toBeVisible();
@@ -272,8 +285,9 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     await expect(important.getByText("À donner : Vitamine D")).toBeVisible();
     await expect(important.getByText("Prochain médicament : Vitamine D")).toBeVisible();
     await expect(important.getByText(/^Périme le /)).toBeVisible();
-    await important.getByRole("button", { name: "Noter la prise : Vitamine D, midi" }).click();
-    await expect(page.getByText("Vitamine D (midi) : prise notée.")).toBeVisible();
+    await expect(important.getByRole("img", { name: "Photo : Vitamine D" }).first()).toBeVisible();
+    await important.getByRole("button", { name: "Noter la prise : Vitamine D, soir" }).click();
+    await expect(page.getByText("Vitamine D (soir) : prise notée.")).toBeVisible();
     await expect(important.getByText("À donner : Vitamine D")).toBeHidden();
   });
 

@@ -87,7 +87,7 @@ export function QuickAdd({
               </p>
             )}
             {open.type === "medication" && !open.voice ? (
-              <TreatmentPanel babyId={babyId} treatments={treatments} given={givenDoses}>
+              <TreatmentPanel babyId={babyId} treatments={treatments} given={givenDoses} photoAllowed={photoAllowed}>
                 <EventForm key={open.start + open.type} type={open.type} babyId={babyId} defaultStart={open.start} onDone={close} photoAllowed={photoAllowed} />
               </TreatmentPanel>
             ) : (
