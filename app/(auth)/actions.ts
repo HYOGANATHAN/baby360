@@ -37,7 +37,11 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
         ? "Confirmez d'abord votre adresse e-mail grâce au lien reçu."
         : error.code === "user_banned"
           ? "Ce compte est bloqué. Contactez l'administrateur du service."
-          : "E-mail ou mot de passe incorrect.";
+          : error.code === "invalid_credentials"
+            ? "E-mail ou mot de passe incorrect."
+            : "Connexion impossible pour le moment. Réessayez ; si cela continue, prévenez l'administrateur.";
+    // Raison technique seulement (jamais l'adresse) : visible dans les journaux de l'hébergeur
+    if (error.code !== "invalid_credentials") console.error("Connexion refusée par Supabase Auth :", error.code ?? error.status ?? "inconnue");
     return { status: "error", message, values };
   }
   redirect(safeRedirectPath(formData.get("next")));
