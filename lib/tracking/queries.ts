@@ -27,18 +27,21 @@ export async function getEventsBetween(babyId: string, fromDay: string, toDay: s
   return data.map(asEvent);
 }
 
-/** Chronomètres en cours (sommeil, tétée), partagés entre les parents. */
+/** Chronomètres en cours (sommeil, tétée, biberon), partagés entre les parents. */
 export async function getRunningTimers(babyId: string): Promise<TimelineEvent[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("baby_events")
-    .select("*")
-    .eq("baby_id", babyId)
-    .is("ended_at", null)
-    .in("type", ["sleep", "breastfeeding"] satisfies EventType[])
-    .order("started_at");
-  if (error) throw new Error("Impossible de charger les chronomètres.");
-  return data.map(asEvent);
+  const [timers, bottles] = await Promise.all([
+    supabase
+      .from("baby_events")
+      .select("*")
+      .eq("baby_id", babyId)
+      .is("ended_at", null)
+      .in("type", ["sleep", "breastfeeding"] satisfies EventType[]),
+    // Biberon en cours : ni fin ni quantité (un biberon saisi normalement a sa quantité)
+    supabase.from("baby_events").select("*").eq("baby_id", babyId).eq("type", "bottle").is("ended_at", null).is("data->volume_ml", null),
+  ]);
+  if (timers.error || bottles.error) throw new Error("Impossible de charger les chronomètres.");
+  return [...timers.data, ...bottles.data].map(asEvent).sort((a, b) => a.started_at.localeCompare(b.started_at));
 }
 
 /** Dernière activité de chaque type utile au tableau de bord. */

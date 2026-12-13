@@ -100,6 +100,19 @@ select tests.expect_error('biberon de 900 ml refusé',
   format($q$insert into public.baby_events (household_id, baby_id, type, started_at, data)
             values (%L, 'b0000000-0000-4000-8000-0000000000b1', 'bottle', now(), '{"volume_ml":900}')$q$, (select ha from ctx)),
   array['23514']);
+-- Chronomètre de biberon : en cours sans quantité ni fin, un seul à la fois ; terminé = quantité obligatoire
+insert into public.baby_events (id, household_id, baby_id, type, started_at, data)
+select 'e0000000-0000-4000-8000-0000000000f1', ha, 'b0000000-0000-4000-8000-0000000000b1', 'bottle', now() - interval '5 minutes', '{}' from ctx;
+select tests.expect('biberon chronométré en cours accepté sans quantité',
+  exists (select 1 from public.baby_events where id = 'e0000000-0000-4000-8000-0000000000f1'));
+select tests.expect_error('second biberon en cours refusé',
+  format($q$insert into public.baby_events (household_id, baby_id, type, started_at, data)
+            values (%L, 'b0000000-0000-4000-8000-0000000000b1', 'bottle', now(), '{}')$q$, (select ha from ctx)),
+  array['23505']);
+select tests.expect_error('biberon terminé sans quantité refusé',
+  $q$update public.baby_events set ended_at = now() where id = 'e0000000-0000-4000-8000-0000000000f1'$q$,
+  array['23514']);
+delete from public.baby_events where id = 'e0000000-0000-4000-8000-0000000000f1';
 select tests.expect_error('sommeil de 20 h refusé',
   format($q$insert into public.baby_events (household_id, baby_id, type, started_at, ended_at, data)
             values (%L, 'b0000000-0000-4000-8000-0000000000b1', 'sleep', now() - interval '20 hours', now(), '{}')$q$, (select ha from ctx)),

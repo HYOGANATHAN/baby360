@@ -8,7 +8,7 @@ import { MAX_PHOTO_BYTES } from "@/lib/health";
 import { RATE_LIMIT_MESSAGE, consumeRateLimit } from "@/lib/rate-limit";
 import { checkUpload, removeFromStorage, uploadToHousehold } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
-import { isTimerType, parseEventForm, savedMessage } from "@/lib/tracking/events";
+import { isRunning, isTimerType, parseEventForm, savedMessage } from "@/lib/tracking/events";
 import type { FormState } from "@/lib/validation/auth";
 import type { Json } from "@/types/database";
 
@@ -113,7 +113,7 @@ export async function deleteEvent(formData: FormData): Promise<{ ok: boolean }> 
   return { ok: !error && data.length > 0 };
 }
 
-/** Démarre un chronomètre partagé (sommeil ou tétée). */
+/** Démarre un chronomètre partagé (sommeil, tétée ou biberon). */
 export async function startTimer(formData: FormData): Promise<{ ok: boolean; message?: string }> {
   const { household } = await getAppContext();
   const babyId = await assertBaby(formData.get("baby_id"));
@@ -139,13 +139,19 @@ const stopSchema = z.object({
   id: z.uuid(),
   left_min: z.coerce.number().int().min(0).max(180).optional(),
   right_min: z.coerce.number().int().min(0).max(180).optional(),
+  // Biberon : quantité bue et type de lait, demandés à l'arrêt
+  volume_ml: z.coerce.number().int().min(1).max(400).optional(),
+  milk_type: z.enum(["formula", "breast_milk", "other"]).optional(),
 });
 
-/** Arrête un chronomètre. Pour une tétée, la durée de chaque sein est demandée. */
+/** Arrête un chronomètre. Tétée : durée de chaque sein ; biberon : quantité et type de lait. */
 export async function stopTimer(_prev: FormState, formData: FormData): Promise<FormState> {
   await getAppContext();
   const parsed = stopSchema.safeParse(Object.fromEntries([...formData].filter(([, v]) => v !== "")));
-  if (!parsed.success) return { status: "error", message: "Durées invalides (0 à 180 min par sein)." };
+  if (!parsed.success) {
+    const bottle = formData.has("volume_ml");
+    return { status: "error", message: bottle ? "Quantité invalide (1 à 400 ml)." : "Durées invalides (0 à 180 min par sein)." };
+  }
 
   const supabase = await createClient();
   const { data: running } = await supabase
@@ -154,7 +160,10 @@ export async function stopTimer(_prev: FormState, formData: FormData): Promise<F
     .eq("id", parsed.data.id)
     .is("ended_at", null)
     .maybeSingle();
-  if (!running) return { status: "error", message: "Ce chronomètre est déjà arrêté." };
+  // Un biberon saisi normalement n'a pas de fin non plus : seul un chronomètre en cours s'arrête.
+  if (!running || !isRunning({ ...running, ended_at: null, data: running.data as Record<string, unknown> })) {
+    return { status: "error", message: "Ce chronomètre est déjà arrêté." };
+  }
 
   const now = new Date();
   const elapsedMin = (now.getTime() - new Date(running.started_at).getTime()) / 60_000;
@@ -174,11 +183,18 @@ export async function stopTimer(_prev: FormState, formData: FormData): Promise<F
       ended_at: new Date(Math.max(end, started + 60_000)).toISOString(),
       data: { ...(running.data as JsonObject), left_min: left, right_min: right },
     };
+  } else if (running.type === "bottle") {
+    if (!parsed.data.volume_ml) return { status: "error", message: "Indiquez la quantité bue (en ml)." };
+    update = {
+      ended_at: new Date(Math.max(now.getTime(), new Date(running.started_at).getTime() + 1000)).toISOString(),
+      data: { ...(running.data as JsonObject), volume_ml: parsed.data.volume_ml, milk_type: parsed.data.milk_type ?? "formula" },
+    };
   } else {
     update = { ended_at: new Date(Math.max(now.getTime(), new Date(running.started_at).getTime() + 1000)).toISOString() };
   }
   const { error } = await supabase.from("baby_events").update(update).eq("id", running.id);
   if (error) return { status: "error", message: dbErrorMessage(error) };
   revalidatePath("/", "layout");
-  return { status: "success", message: running.type === "sleep" ? "Sommeil enregistré." : "Tétée enregistrée." };
+  const saved = { sleep: "Sommeil enregistré.", bottle: "Biberon enregistré.", breastfeeding: "Tétée enregistrée." } as Record<string, string>;
+  return { status: "success", message: saved[running.type] ?? "Enregistré." };
 }

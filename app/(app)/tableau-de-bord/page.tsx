@@ -18,7 +18,7 @@ import { Countdown } from "@/components/tracking/countdown";
 import { computeAge, formatAge } from "@/lib/baby/age";
 import { nextDiaper, nextFeed } from "@/lib/tracking/rhythm";
 import { addDays, formatDayRelative, formatDuration, formatTime, parisDayKey } from "@/lib/time";
-import { DIAPER_KINDS, summarizeEvent } from "@/lib/tracking/events";
+import { DIAPER_KINDS, isRunning, summarizeEvent } from "@/lib/tracking/events";
 import { getEventsBetween, getRunningTimers } from "@/lib/tracking/queries";
 import { getStockLevels } from "@/lib/household/queries";
 import { getAppointmentsBetween, getDueReminders } from "@/lib/household/family-queries";
@@ -134,8 +134,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
   const ageDays = computeAge(baby.birth_date, todayKey).totalDays;
   const feedRhythm = nextFeed(events, ageDays, baby.feed_interval_min);
   const diaperRhythm = nextDiaper(events, ageDays, baby.diaper_interval_min);
-  const feed = lastFeed(events.filter((e) => e.ended_at !== null || e.type === "bottle"));
-  const todayEvents = events.filter((e) => e.ended_at !== null || (e.type !== "sleep" && e.type !== "breastfeeding")).filter((e) => parisDayKey(new Date(e.started_at)) === todayKey);
+  const feed = lastFeed(events.filter((e) => !isRunning(e)));
+  const todayEvents = events.filter((e) => !isRunning(e)).filter((e) => parisDayKey(new Date(e.started_at)) === todayKey);
   const diaperDetail = (["wet", "dirty", "mixed"] as const)
     .filter((k) => today[k] > 0)
     .map((k) => `${today[k]} ${DIAPER_KINDS[k].toLowerCase()}`)

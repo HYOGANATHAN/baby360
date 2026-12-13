@@ -1,5 +1,5 @@
 import { addDays, parisDayKey, startOfParisDay } from "@/lib/time";
-import type { BabyEventLike } from "./events";
+import { type BabyEventLike, isRunning } from "./events";
 
 export type DayStats = {
   day: string;
@@ -66,6 +66,7 @@ export function dailyStats(events: BabyEventLike[], days: string[], now: Date = 
     const d = event.data;
     switch (event.type) {
       case "bottle":
+        if (isRunning(event)) break; // biberon en cours : compté une fois terminé
         stats.bottles += 1;
         stats.feeds += 1;
         stats.bottleMl += Number(d.volume_ml) || 0;

@@ -7,7 +7,7 @@ import { deleteEvent } from "@/app/(app)/suivi/actions";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { formatTime, toParisInputValue } from "@/lib/time";
-import { type BabyEventLike, EVENT_META, summarizeEvent } from "@/lib/tracking/events";
+import { type BabyEventLike, EVENT_META, isRunning, summarizeEvent } from "@/lib/tracking/events";
 import { EventForm } from "./event-form";
 import { EventIcon } from "./event-icon";
 
@@ -76,7 +76,7 @@ export function Timeline({
                 <img src={`/suivi/photo/${event.id}`} alt="" loading="lazy" className="size-11 rounded-xl object-cover ring-1 ring-black/5" />
               </button>
             )}
-            {event.ended_at !== null || (event.type !== "sleep" && event.type !== "breastfeeding") ? (
+            {!isRunning(event) ? (
               <Button type="button" variant="ghost" size="icon" onClick={() => setEditing(event)} aria-label={`Modifier : ${EVENT_META[event.type].label} de ${formatTime(new Date(event.started_at))}`}>
                 <PencilIcon />
               </Button>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type BabyEventLike, parseEventForm, summarizeEvent } from "@/lib/tracking/events";
+import { type BabyEventLike, isRunning, parseEventForm, summarizeEvent } from "@/lib/tracking/events";
 import { dailyStats, lastFeed, periodAverages, periodDays } from "@/lib/tracking/stats";
 
 const NOW = new Date("2026-12-11T15:00:00Z"); // 16 h à Paris
@@ -107,5 +107,41 @@ describe("statistiques", () => {
   it("trouve le dernier repas", () => {
     expect(lastFeed(events)?.type).toBe("breastfeeding");
     expect(lastFeed([])).toBeNull();
+  });
+});
+
+describe("chronomètre de biberon", () => {
+  const running: BabyEventLike = { type: "bottle", started_at: "2026-12-11T14:50:00Z", ended_at: null, data: {} };
+  const saved: BabyEventLike = { type: "bottle", started_at: "2026-12-11T14:00:00Z", ended_at: null, data: { volume_ml: 120, milk_type: "formula" } };
+  const timed: BabyEventLike = { type: "bottle", started_at: "2026-12-11T13:00:00Z", ended_at: "2026-12-11T13:12:00Z", data: { volume_ml: 150, milk_type: "formula" } };
+
+  it("distingue un biberon en cours d'un biberon saisi (tous deux sans fin)", () => {
+    expect(isRunning(running)).toBe(true);
+    expect(isRunning(saved)).toBe(false);
+    expect(isRunning(timed)).toBe(false);
+    expect(isRunning({ type: "sleep", ended_at: null, data: {} })).toBe(true);
+  });
+
+  it("résume un biberon en cours puis chronométré", () => {
+    expect(summarizeEvent(running, NOW)).toBe("En cours · 10 min");
+    expect(summarizeEvent(timed, NOW)).toBe("150 ml · Lait infantile · 12 min");
+    expect(summarizeEvent(saved, NOW)).toBe("120 ml · Lait infantile");
+  });
+
+  it("durée facultative saisie à la main : devient l'heure de fin", () => {
+    const r = parseEventForm("bottle", { started_at: "2026-12-11T14:30", volume_ml: "150", milk_type: "formula", duration_min: "15" }, NOW);
+    expect(r.success && r.event).toEqual({
+      type: "bottle",
+      started_at: new Date("2026-12-11T13:30:00Z"),
+      ended_at: new Date("2026-12-11T13:45:00Z"),
+      data: { volume_ml: 150, milk_type: "formula" },
+    });
+    expect(parseEventForm("bottle", { started_at: "2026-12-11T14:30", volume_ml: "150", milk_type: "formula", duration_min: "0" }, NOW).success).toBe(false);
+  });
+
+  it("un biberon en cours n'entre pas dans les statistiques", () => {
+    const day = dailyStats([running, saved], ["2026-12-11"], NOW)[0];
+    expect(day.bottles).toBe(1);
+    expect(day.bottleMl).toBe(120);
   });
 });

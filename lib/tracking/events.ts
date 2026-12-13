@@ -34,9 +34,19 @@ export const EVENT_META: Record<EventType, { label: string; short: string; tone:
 export const savedMessage = (type: EventType) => `${EVENT_META[type].label} enregistré${EVENT_META[type].feminine ? "e" : ""}.`;
 
 /** Types qui peuvent se lancer en chronomètre partagé entre les parents. */
-export const TIMER_TYPES = ["breastfeeding", "sleep"] as const;
+export const TIMER_TYPES = ["breastfeeding", "sleep", "bottle"] as const;
 export type TimerType = (typeof TIMER_TYPES)[number];
 export const isTimerType = (type: string): type is TimerType => (TIMER_TYPES as readonly string[]).includes(type);
+
+/**
+ * Chronomètre en cours (fin non connue) : sommeil ou tétée sans fin, biberon sans
+ * quantité. Un biberon saisi normalement n'a pas de fin mais a toujours sa quantité.
+ */
+export function isRunning(event: { type: string; ended_at: string | null; data?: Record<string, unknown> | null }): boolean {
+  if (event.ended_at !== null) return false;
+  if (event.type === "sleep" || event.type === "breastfeeding") return true;
+  return event.type === "bottle" && (event.data?.volume_ml === undefined || event.data?.volume_ml === null);
+}
 
 export const MILK_TYPES = { formula: "Lait infantile", breast_milk: "Lait maternel", other: "Autre" } as const;
 export const DIAPER_KINDS = { wet: "Mouillée", dirty: "Selles", mixed: "Mixte" } as const;
@@ -94,6 +104,8 @@ const schemas = {
   bottle: base.extend({
     volume_ml: num(1, 400, "Quantité"),
     milk_type: z.enum(["formula", "breast_milk", "other"], { error: "Type de lait invalide." }),
+    // Facultatif : durée du biberon (chronomètre, ou saisie à la main)
+    duration_min: num(1, 120, "Durée").optional(),
   }),
   breastfeeding: base.extend({
     left_min: num(0, 180, "Sein gauche"),
@@ -150,6 +162,10 @@ export function parseEventForm(type: string, input: Record<string, unknown>, now
     ended_at = new Date(started_at.getTime() + total * 60_000);
   } else if (t === "pumping") {
     ended_at = new Date(started_at.getTime() + Number(data.duration_min) * 60_000);
+  } else if (t === "bottle" && data.duration_min !== undefined) {
+    // La durée devient l'heure de fin ; elle n'est pas gardée dans les données.
+    ended_at = new Date(started_at.getTime() + Number(data.duration_min) * 60_000);
+    delete data.duration_min;
   } else if (t === "sleep") {
     ended_at = (fields as { ended_at: Date }).ended_at;
     if (ended_at <= started_at) return { success: false, fieldErrors: { ended_at: ["La fin doit être après le début."] } };
@@ -179,8 +195,11 @@ const decimal = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 export function summarizeEvent(event: BabyEventLike, now: Date = new Date()): string {
   const d = event.data;
   switch (event.type) {
-    case "bottle":
-      return `${d.volume_ml} ml · ${MILK_TYPES[(d.milk_type as keyof typeof MILK_TYPES) ?? "formula"] ?? "Lait"}`;
+    case "bottle": {
+      if (isRunning(event)) return `En cours · ${formatDuration(eventDurationMinutes(event, now))}`;
+      const milk = `${d.volume_ml} ml · ${MILK_TYPES[(d.milk_type as keyof typeof MILK_TYPES) ?? "formula"] ?? "Lait"}`;
+      return event.ended_at ? `${milk} · ${formatDuration(eventDurationMinutes(event, now))}` : milk;
+    }
     case "breastfeeding":
       if (!event.ended_at) return `En cours · ${formatDuration(eventDurationMinutes(event, now))}`;
       return [Number(d.left_min) > 0 && `G ${d.left_min} min`, Number(d.right_min) > 0 && `D ${d.right_min} min`]

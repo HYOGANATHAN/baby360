@@ -12,6 +12,7 @@ import { formatTime } from "@/lib/time";
 import { EVENT_META, SLEEP_KINDS, type EventType } from "@/lib/tracking/events";
 import { initialFormState } from "@/lib/validation/auth";
 import { EventIcon } from "./event-icon";
+import { BottleFields } from "./event-form";
 
 export type RunningTimer = { id: string; type: EventType; started_at: string; kind?: string };
 
@@ -31,7 +32,23 @@ function StopForm({ timer, elapsedMin, onDone }: { timer: RunningTimer; elapsedM
       onDone();
     }
   }, [state, onDone]);
+  const [volume, setVolume] = useState("120");
   const total = Math.max(1, Math.round(elapsedMin));
+  if (timer.type === "bottle") {
+    return (
+      <form action={action} className="grid gap-4">
+        <input type="hidden" name="id" value={timer.id} />
+        <FormMessage status={state.status === "error" ? "error" : "idle"} message={state.status === "error" ? state.message : undefined} />
+        <p className="text-sm text-muted-foreground">
+          Commencé à {formatTime(new Date(timer.started_at))}, environ {total} min. Indiquez ce que bébé a bu.
+        </p>
+        <BottleFields volume={volume} onVolume={setVolume} />
+        <Button type="submit" size="lg" disabled={pending}>
+          {pending ? "Enregistrement…" : "Terminer le biberon"}
+        </Button>
+      </form>
+    );
+  }
   return (
     <form action={action} className="grid gap-4">
       <input type="hidden" name="id" value={timer.id} />
@@ -107,7 +124,7 @@ export function RunningTimers({ timers }: { timers: RunningTimer[] }) {
           </div>
         );
       })}
-      <Dialog open={stopping !== null} onOpenChange={(o) => !o && setStopping(null)} title="Terminer la tétée">
+      <Dialog open={stopping !== null} onOpenChange={(o) => !o && setStopping(null)} title={stopping?.type === "bottle" ? "Terminer le biberon" : "Terminer la tétée"}>
         {stopping && (
           <StopForm
             timer={stopping}

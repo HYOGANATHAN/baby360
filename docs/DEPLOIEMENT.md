@@ -7,7 +7,7 @@
 ## 1. Projet Supabase
 
 1. Créer un projet (région UE recommandée, par exemple Francfort ou Paris si disponible). Noter l'URL du projet et la clé publiable (`anon` / `publishable`). **La clé `service_role` n'est jamais utilisée par l'application** : ne la mettez dans aucune variable du site.
-2. Créer le schéma : sur un projet vide, exécuter **une fois** `supabase/deploy/schema.sql` dans l'éditeur SQL (les 21 migrations réunies, sans données de démonstration ; à regénérer avec `npm run db:bundle`). Pour les migrations suivantes, exécuter seulement les nouveaux fichiers de `supabase/migrations/`, dans l'ordre.
+2. Créer le schéma : sur un projet vide, exécuter **une fois** `supabase/deploy/schema.sql` dans l'éditeur SQL (toutes les migrations réunies, sans données de démonstration ; à regénérer avec `npm run db:bundle`). Pour les migrations suivantes, exécuter seulement les nouveaux fichiers de `supabase/migrations/`, dans l'ordre.
 3. Annuaire de soins : lancer `npm run data:soins -- --no-load` en local, puis charger dans l'ordre `communes.csv`, `care_places.csv` et `care_sources.csv` de `supabase/deploy/care-data/` (éditeur de tables « Import data from CSV », ou `psql` avec `\copy`). À refaire à chaque mise à jour des sources (RPPS : chaque semaine ; FINESS : quelques fois par an). Sans ces données, la page « Trouver un soin » l'indique.
 4. **Ne pas** exécuter `supabase/seed.sql` en production. Il ne crée rien si la base contient un compte réel, mais il est inutile hors démonstration.
 5. Authentification → URL : renseigner l'URL du site (`Site URL`), et ajouter `https://<votre-domaine>/auth/confirm` aux URL de redirection autorisées.

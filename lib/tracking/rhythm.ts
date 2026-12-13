@@ -4,7 +4,7 @@
  * courant pour son âge. Simple repère d'organisation, pas un avis médical :
  * on nourrit un bébé à la demande.
  */
-import type { BabyEventLike } from "@/lib/tracking/events";
+import { type BabyEventLike, isRunning } from "@/lib/tracking/events";
 
 const MIN = 60_000;
 
@@ -67,9 +67,9 @@ function rhythm(times: Date[], fallback: number, bounds: { minGap: number; maxGa
 
 const isFeed = (e: BabyEventLike) => e.type === "bottle" || e.type === "breastfeeding";
 
-/** Prochain repas : écart réglé dans le profil, sinon habituel entre les débuts de repas (tétées terminées et biberons). */
+/** Prochain repas : écart réglé dans le profil, sinon habituel entre les débuts de repas terminés (tétées et biberons). */
 export function nextFeed(events: BabyEventLike[], ageDays: number, fixedMin?: number | null): Rhythm {
-  const times = events.filter((e) => isFeed(e) && (e.type === "bottle" || e.ended_at !== null)).map((e) => new Date(e.started_at));
+  const times = events.filter((e) => isFeed(e) && !isRunning(e)).map((e) => new Date(e.started_at));
   return rhythm(times, feedIntervalForAge(ageDays), { minGap: 45, maxGap: 360 }, fixedMin);
 }
 

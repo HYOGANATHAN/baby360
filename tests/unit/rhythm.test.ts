@@ -4,7 +4,7 @@ import { diaperIntervalForAge, feedIntervalForAge, medianGapMin, nextDiaper, nex
 import type { BabyEventLike } from "@/lib/tracking/events";
 
 const at = (hhmm: string, day = "2026-12-10") => `${day}T${hhmm}:00.000Z`;
-const bottle = (t: string): BabyEventLike => ({ type: "bottle", started_at: t, ended_at: null, data: { ml: 120 } });
+const bottle = (t: string): BabyEventLike => ({ type: "bottle", started_at: t, ended_at: null, data: { volume_ml: 120, milk_type: "formula" } });
 const diaper = (t: string): BabyEventLike => ({ type: "diaper", started_at: t, ended_at: null, data: { kind: "wet" } });
 
 describe("prochain repas et prochain change", () => {

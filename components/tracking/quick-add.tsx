@@ -13,6 +13,12 @@ import { EventForm } from "./event-form";
 import { EventIcon } from "./event-icon";
 import { VoiceEntry } from "./voice-entry";
 
+const STARTED: Partial<Record<EventType, string>> = {
+  sleep: "Chronomètre de sommeil lancé.",
+  breastfeeding: "Chronomètre de tétée lancé.",
+  bottle: "Chronomètre de biberon lancé : arrêtez-le à la fin pour noter la quantité.",
+};
+
 /** Saisie rapide : un bouton par activité, une fenêtre avec les seuls champs utiles. */
 export function QuickAdd({
   babyId,
@@ -42,7 +48,7 @@ export function QuickAdd({
     startTransition(async () => {
       const result = await startTimer(fd);
       if (result.ok) {
-        toast.success(type === "sleep" ? "Chronomètre de sommeil lancé." : "Chronomètre de tétée lancé.");
+        toast.success(STARTED[type] ?? "Chronomètre lancé.");
         setOpen(null);
       } else toast.error(result.message ?? "Le chronomètre n'a pas démarré.");
     });
@@ -71,7 +77,13 @@ export function QuickAdd({
         open={open !== null}
         onOpenChange={(next) => !next && setOpen(null)}
         title={open ? EVENT_META[open.type].label : ""}
-        description={open && isTimerType(open.type) && !voiceComplete ? "Lancez le chronomètre ou saisissez une période passée." : undefined}
+        description={
+          open && isTimerType(open.type) && !voiceComplete
+            ? open.type === "bottle"
+              ? "Lancez le chronomètre au début du biberon, ou saisissez un biberon déjà donné."
+              : "Lancez le chronomètre ou saisissez une période passée."
+            : undefined
+        }
       >
         {open && (
           <div className="grid gap-5">
@@ -98,11 +110,13 @@ export function QuickAdd({
                       </Button>
                     </div>
                   ) : (
-                    <Button type="button" size="lg" disabled={pending} onClick={() => launchTimer("breastfeeding")}>
+                    <Button type="button" size="lg" disabled={pending} onClick={() => launchTimer(open.type)}>
                       <TimerIcon /> Démarrer le chronomètre
                     </Button>
                   )}
-                  <p className="text-center text-xs text-muted-foreground">ou saisie d&apos;une période passée :</p>
+                  <p className="text-center text-xs text-muted-foreground">
+                    {open.type === "bottle" ? "ou saisie d'un biberon déjà donné :" : "ou saisie d'une période passée :"}
+                  </p>
                 </div>
               ))}
             <EventForm

@@ -59,6 +59,50 @@ function Choice({
 
 const str = (v: string | number | undefined) => (v === undefined ? undefined : String(v).replace(".", ","));
 
+/** Quantité (avec quantités rapides) et type de lait d'un biberon : saisie et arrêt du chronomètre. */
+export function BottleFields({
+  volume,
+  onVolume,
+  milkType = "formula",
+  errors = {},
+}: {
+  volume: string;
+  onVolume: (value: string) => void;
+  milkType?: string;
+  errors?: Record<string, string[] | undefined>;
+}) {
+  return (
+    <>
+      <div className="grid gap-1.5">
+        <FormField
+          name="volume_ml"
+          label="Quantité (ml)"
+          inputMode="numeric"
+          required
+          value={volume}
+          onChange={(ev) => onVolume(ev.target.value)}
+          errors={errors.volume_ml}
+        />
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Quantités rapides">
+          {BOTTLE_PRESETS.map((ml) => (
+            <Button key={ml} type="button" size="sm" variant={volume === String(ml) ? "default" : "outline"} onClick={() => onVolume(String(ml))}>
+              {ml} ml
+            </Button>
+          ))}
+        </div>
+      </div>
+      <Choice name="milk_type" legend="Lait" options={MILK_TYPES} defaultValue={milkType} errors={errors.milk_type} />
+    </>
+  );
+}
+
+/** Durée en minutes entre deux valeurs datetime-local (édition d'un biberon chronométré). */
+function minutesBetween(start?: string, end?: string): string | undefined {
+  if (!start || !end) return undefined;
+  const ms = new Date(end).getTime() - new Date(start).getTime();
+  return Number.isFinite(ms) && ms > 0 ? String(Math.round(ms / 60_000)) : undefined;
+}
+
 export function EventForm({
   type,
   babyId,
@@ -126,31 +170,15 @@ export function EventForm({
 
       {type === "bottle" && (
         <>
-          <div className="grid gap-1.5">
-            <FormField
-              name="volume_ml"
-              label="Quantité (ml)"
-              inputMode="numeric"
-              required
-              value={volume}
-              onChange={(ev) => setVolume(ev.target.value)}
-              errors={e.volume_ml}
-            />
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Quantités rapides">
-              {BOTTLE_PRESETS.map((ml) => (
-                <Button
-                  key={ml}
-                  type="button"
-                  size="sm"
-                  variant={volume === String(ml) ? "default" : "outline"}
-                  onClick={() => setVolume(String(ml))}
-                >
-                  {ml} ml
-                </Button>
-              ))}
-            </div>
-          </div>
-          <Choice name="milk_type" legend="Lait" options={MILK_TYPES} defaultValue={String(d.milk_type ?? "formula")} errors={e.milk_type} />
+          <BottleFields volume={volume} onVolume={setVolume} milkType={String(d.milk_type ?? "formula")} errors={e} />
+          <FormField
+            name="duration_min"
+            label="Durée (min, facultatif)"
+            inputMode="numeric"
+            hint="Le temps qu'a duré le biberon, si vous le connaissez."
+            defaultValue={minutesBetween(initial?.started_at ?? prefill?.started_at, initial?.ended_at ?? prefill?.ended_at)}
+            errors={e.duration_min}
+          />
         </>
       )}
 

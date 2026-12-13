@@ -200,6 +200,39 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     await expect(page.getByRole("list", { name: "Activités" }).getByText(/^Sieste · /)).toBeVisible();
   });
 
+  test("chronomètre de biberon : démarrer, puis noter la quantité à l'arrêt", async ({ page }) => {
+    await signUp(page);
+    await addBaby(page);
+    await page.goto("/suivi");
+    // Un biberon saisi normalement ne devient pas un chronomètre
+    await page.getByRole("button", { name: "Biberon", exact: true }).click();
+    await dialog(page).getByRole("button", { name: "90 ml" }).click();
+    await dialog(page).getByLabel("Durée (min, facultatif)").fill("12");
+    await dialog(page).getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(page.getByText("Biberon enregistré.")).toBeVisible();
+    const activities = page.getByRole("list", { name: "Activités" });
+    await expect(activities.getByText("90 ml · Lait infantile · 12 min")).toBeVisible();
+
+    await page.getByRole("button", { name: "Biberon", exact: true }).click();
+    await dialog(page).getByRole("button", { name: "Démarrer le chronomètre" }).click();
+    await expect(page.getByText(/Chronomètre de biberon lancé/)).toBeVisible();
+    const banner = page.getByRole("region", { name: "Chronomètres en cours" });
+    await expect(banner.getByText("Biberon en cours")).toBeVisible();
+    await expect(activities.getByText(/^En cours · /)).toBeVisible();
+    // Un second biberon chronométré est refusé
+    await page.getByRole("button", { name: "Biberon", exact: true }).click();
+    await expect(dialog(page).getByText("Un chronomètre est déjà en cours")).toBeVisible();
+    await dialog(page).getByRole("button", { name: "Fermer" }).click();
+
+    await banner.getByRole("button", { name: "Arrêter : Biberon" }).click();
+    await dialog(page).getByRole("button", { name: "150 ml" }).click();
+    await dialog(page).getByText("Lait maternel").click();
+    await dialog(page).getByRole("button", { name: "Terminer le biberon" }).click();
+    await expect(page.getByText("Biberon enregistré.")).toBeVisible();
+    await expect(banner).toBeHidden();
+    await expect(activities.getByText(/^150 ml · Lait maternel · /)).toBeVisible();
+  });
+
   test("statistiques et mesure de croissance", async ({ page }) => {
     await signUp(page);
     await addBaby(page, "Noé");
