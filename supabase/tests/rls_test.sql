@@ -147,10 +147,33 @@ select tests.expect_error('deux chronomètres de sommeil simultanés refusés',
             (%1$L, 'b0000000-0000-4000-8000-0000000000b1', 'sleep', now(), '{"kind":"nap"}')$q$, (select ha from ctx)),
   array['23505']);
 
+-- Traitement (vitamine D matin et soir) et dates d'une boîte de lait en poudre
+insert into public.treatments (id, household_id, baby_id, name, dose, starts_on, morning, evening)
+select 'a1000000-0000-4000-8000-000000000001', ha, 'b0000000-0000-4000-8000-0000000000b1', 'Vitamine D', '1 goutte', current_date, 1, 1 from ctx;
+select tests.expect('traitement enregistré, heures par défaut 8 h, 12 h, 19 h',
+  (select morning_at = '08:00' and noon_at = '12:00' and evening_at = '19:00' and created_by = 'aaaaaaaa-0000-4000-8000-000000000001'
+     from public.treatments));
+select tests.expect_error('traitement sans aucune prise refusé',
+  format($q$insert into public.treatments (household_id, baby_id, name, starts_on) values (%L, 'b0000000-0000-4000-8000-0000000000b1', 'Fer', current_date)$q$,
+         (select ha from ctx)), array['23514']);
+select tests.expect_error('traitement qui finit avant de commencer refusé',
+  format($q$insert into public.treatments (household_id, baby_id, name, starts_on, ends_on, morning)
+            values (%L, 'b0000000-0000-4000-8000-0000000000b1', 'Fer', current_date, current_date - 1, 1)$q$, (select ha from ctx)), array['23514']);
+insert into public.inventories (household_id, name, category, unit, expires_on, opened_on)
+select ha, 'Lait 1er âge', 'formula', 'boîtes', current_date + 60, current_date - 3 from ctx;
+select tests.expect('dates de la boîte lisibles dans les niveaux de stock',
+  (select expires_on = current_date + 60 and opened_on = current_date - 3 from public.inventory_levels where name = 'Lait 1er âge'));
+
 -- -----------------------------------------------------------------------------
 -- Isolation : le foyer C ne voit ni ne modifie rien du foyer A
 -- -----------------------------------------------------------------------------
 select tests.login('cccccccc-0000-4000-8000-000000000003');
+select tests.expect('foyer C : aucun traitement ni stock du foyer A visible',
+  (select count(*) from public.treatments) = 0 and (select count(*) from public.inventories) = 0);
+update public.treatments set name = 'Piraté';
+select tests.expect_error('foyer C : traitement dans le foyer A refusé',
+  format($q$insert into public.treatments (household_id, baby_id, name, starts_on, morning)
+            values (%L, 'b0000000-0000-4000-8000-0000000000b1', 'Intrus', current_date, 1)$q$, (select ha from ctx)), array['42501']);
 select tests.expect('foyer C : aucun bébé ni activité du foyer A visible',
   (select count(*) from public.babies) = 0 and (select count(*) from public.baby_events) = 0
   and (select count(*) from public.households) = 1 and (select count(*) from public.profiles) = 1);

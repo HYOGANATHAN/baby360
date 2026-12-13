@@ -14,13 +14,15 @@ export type StockRow = {
   consumed_14d: number;
   first_movement_at: string | null;
   deduct_on_diaper_change: boolean;
+  expires_on: string | null;
+  opened_on: string | null;
 };
 
 export async function getStockLevels(householdId: string): Promise<StockRow[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("inventory_levels")
-    .select("inventory_id, name, category, unit, size_label, remaining, consumed_14d, first_movement_at, deduct_on_diaper_change")
+    .select("inventory_id, name, category, unit, size_label, remaining, consumed_14d, first_movement_at, deduct_on_diaper_change, expires_on, opened_on")
     .eq("household_id", householdId)
     .order("name");
   if (error) throw new Error("Impossible de charger les stocks.");
@@ -34,6 +36,8 @@ export async function getStockLevels(householdId: string): Promise<StockRow[]> {
     consumed_14d: Number(r.consumed_14d ?? 0),
     first_movement_at: r.first_movement_at,
     deduct_on_diaper_change: Boolean(r.deduct_on_diaper_change),
+    expires_on: r.expires_on ?? null,
+    opened_on: r.opened_on ?? null,
   }));
 }
 

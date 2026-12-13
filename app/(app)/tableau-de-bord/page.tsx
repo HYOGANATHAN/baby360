@@ -29,6 +29,10 @@ import { autonomyLabel, formatQuantity, needsAlert, stockStatus, unitFor } from 
 import { dailyStats, lastFeed } from "@/lib/tracking/stats";
 import { dailyMilkGuide, milkGuideText } from "@/lib/growth/milk";
 import { getLatestWeightRecord } from "@/lib/growth/queries";
+import { ImportantReminders } from "@/components/health/important-reminders";
+import { getFavoritePromotions, getGivenDoses, getTreatments } from "@/lib/health/treatment-queries";
+import { medicationPlan } from "@/lib/health/treatments";
+import { byTone, promotionReminders, stockDateReminders } from "@/lib/reminders";
 
 export const metadata: Metadata = { title: "Tableau de bord" };
 
@@ -124,14 +128,19 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
   const now = new Date();
   const todayKey = parisDayKey(now);
   // Domaines fermés : aucune requête (la base ne renverrait rien de toute façon).
-  const [events, timers, stocks, reminders, upcoming, weight] = await Promise.all([
+  const [events, timers, stocks, reminders, upcoming, weight, treatments, givenDoses, favoritePromos] = await Promise.all([
     canTrack ? getEventsBetween(baby.id, addDays(todayKey, -1), todayKey) : Promise.resolve([]),
     canTrack ? getRunningTimers(baby.id) : Promise.resolve([]),
     areas.has("stocks") ? getStockLevels(household.id) : Promise.resolve([]),
     canPlan ? getDueReminders(household.id, now) : Promise.resolve([]),
     canPlan ? getAppointmentsBetween(household.id, now, new Date(now.getTime() + 7 * 86_400_000)) : Promise.resolve([]),
     canTrack ? getLatestWeightRecord(baby) : Promise.resolve(null),
+    canTrack ? getTreatments(baby.id, todayKey) : Promise.resolve([]),
+    canTrack ? getGivenDoses(baby.id, todayKey) : Promise.resolve([]),
+    user.isAnonymous ? Promise.resolve([]) : getFavoritePromotions(),
   ]);
+  const medPlan = canTrack ? medicationPlan(treatments, givenDoses, now) : null;
+  const importantReminders = [...stockDateReminders(stocks, todayKey), ...promotionReminders(favoritePromos, todayKey)].sort(byTone);
   const dueReminders = reminders.filter((r) => parisDayKey(new Date(r.remind_at)) <= todayKey);
   const stockAlerts = stocks.map((st) => ({ ...st, status: stockStatus(st, now) })).filter((st) => needsAlert(st.status));
   const [today] = dailyStats(events, [todayKey], now);
@@ -148,7 +157,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
 
   return (
     <>
-      <RealtimeRefresh householdId={household.id} tables={["baby_events", "growth_records", "inventory_movements", "reminders", "appointments"]} />
+      <RealtimeRefresh householdId={household.id} tables={["baby_events", "growth_records", "treatments", "inventory_movements", "reminders", "appointments"]} />
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <BabyAvatar baby={baby} />
@@ -196,7 +205,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
       )}
 
       <div className="grid gap-5">
-        {/* Saisie rapide en premier : c'est le geste le plus fréquent. */}
+        <ImportantReminders plan={medPlan} reminders={importantReminders} now={now} />
+
+        {/* Saisie rapide : c'est le geste le plus fréquent. */}
         {canTrack && (
           <Card>
             <CardHeader>

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { DIAPER_SIZES } from "@/lib/catalog/pricing";
 import { STOCK_CATEGORIES, formatQuantity } from "@/lib/stock";
+import { OPENED_FORMULA_DAYS } from "@/lib/reminders";
 import type { FormState } from "@/lib/validation/auth";
 import {
   addStockToShoppingList,
@@ -27,6 +28,8 @@ export type Stock = {
   size_label: string | null;
   remaining: number;
   deduct_on_diaper_change: boolean;
+  expires_on?: string | null;
+  opened_on?: string | null;
 };
 
 const CATEGORY_OPTIONS = Object.entries(STOCK_CATEGORIES).map(([value, c]) => ({ value, label: c.label }));
@@ -89,6 +92,29 @@ export function InventoryForm({ stock, onDone, idPrefix = "stock" }: { stock?: S
           />
         )}
       </div>
+      <fieldset className="grid gap-3 rounded-2xl border p-3">
+        <legend className="px-1 text-sm font-medium">Dates de la boîte (lait en poudre)</legend>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField
+            id={id("peremption")}
+            name="expires_on"
+            type="date"
+            label="Date de péremption (facultatif)"
+            hint="Rappel 7 jours avant."
+            defaultValue={f.pick("expires_on", stock?.expires_on ?? null)}
+            errors={f.e.expires_on}
+          />
+          <FormField
+            id={id("ouverture")}
+            name="opened_on"
+            type="date"
+            label="Ouverte le (facultatif)"
+            hint={`Rappel avant ${OPENED_FORMULA_DAYS} jours d'ouverture.`}
+            defaultValue={f.pick("opened_on", stock?.opened_on ?? null)}
+            errors={f.e.opened_on}
+          />
+        </div>
+      </fieldset>
       <div>
         <CheckboxField
           name="deduct_on_diaper_change"

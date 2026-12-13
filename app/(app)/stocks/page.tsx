@@ -9,6 +9,7 @@ import { getAppContext, requireArea } from "@/lib/auth/dal";
 import { getRecentMovements, getStockLevels } from "@/lib/household/queries";
 import { STOCK_CATEGORIES, autonomyLabel, dailyUse, formatQuantity, unitFor, needsAlert, stockStatus, type StockCategory } from "@/lib/stock";
 import { formatTime, parisDayKey, formatDate } from "@/lib/time";
+import { stockDateReminders } from "@/lib/reminders";
 
 export const metadata: Metadata = { title: "Stocks" };
 
@@ -94,6 +95,18 @@ export default async function StocksPage() {
                     </>
                   )}
                 </p>
+                {(s.expires_on || s.opened_on) && (
+                  <div className="grid gap-1">
+                    <p className="text-xs text-muted-foreground">
+                      {[s.expires_on && `Péremption : ${formatDate(s.expires_on)}`, s.opened_on && `Ouverte le ${formatDate(s.opened_on)}`].filter(Boolean).join(" · ")}
+                    </p>
+                    {stockDateReminders([s], today).map((r) => (
+                      <p key={r.id} className={`rounded-lg px-2 py-1 text-xs font-medium ${r.tone === "alert" ? "bg-low-soft text-low" : "bg-warn-soft text-warn"}`} role="status">
+                        {r.detail}
+                      </p>
+                    ))}
+                  </div>
+                )}
                 {s.remaining < 0 && (
                   <p className="text-xs text-low">Plus de sorties que d&apos;entrées enregistrées : recomptez pour corriger.</p>
                 )}

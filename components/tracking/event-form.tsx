@@ -12,6 +12,7 @@ import { MAX_PRISES, type Prise, type PriseRow, priseTime, readPrises } from "@/
 import { toParisInputValue } from "@/lib/time";
 import { PlusIcon, XIcon } from "lucide-react";
 import { DiaperPhotoField, type PhotoChoice } from "./diaper-photo-field";
+import { MedicationNameChips } from "@/components/health/treatment-panel";
 
 export type EventFormInitial = {
   id: string;
@@ -203,6 +204,7 @@ export function EventForm({
   const [photo, setPhoto] = useState<PhotoChoice>({ blob: null, removeExisting: false, busy: false });
   const [clientId] = useState(() => randomId());
   const [volume, setVolume] = useState(str((initial ?? prefill)?.data.volume_ml) ?? (type === "bottle" ? "120" : ""));
+  const [medName, setMedName] = useState(String((initial ?? prefill)?.data.name ?? ""));
   const uid = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const e = state.fieldErrors ?? {};
@@ -303,9 +305,12 @@ export function EventForm({
       {type === "solid_food" && <FormField name="food" label="Aliment" maxLength={80} placeholder="Purée de carotte" defaultValue={str(d.food)} errors={e.food} />}
 
       {type === "medication" && (
-        <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
-          <FormField name="name" label="Médicament" maxLength={80} defaultValue={str(d.name)} errors={e.name} />
-          <FormField name="dose" label="Dose (facultatif)" maxLength={40} defaultValue={str(d.dose)} errors={e.dose} />
+        <div className="grid gap-2">
+          <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
+            <FormField name="name" label="Médicament" maxLength={80} value={medName} onChange={(ev) => setMedName(ev.target.value)} errors={e.name} />
+            <FormField name="dose" label="Dose (facultatif)" maxLength={40} defaultValue={str(d.dose)} errors={e.dose} />
+          </div>
+          <MedicationNameChips onPick={setMedName} />
         </div>
       )}
 

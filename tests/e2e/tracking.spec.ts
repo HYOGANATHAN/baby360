@@ -215,6 +215,68 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     await expect(activities.getByText("2e biberon")).toBeVisible();
   });
 
+  test("traitement : médicament fréquent, prises matin et midi, rappels importants et date du lait en poudre", async ({ page }) => {
+    // Jour de Paris (AAAA-MM-JJ) décalé de n jours
+    const parisDay = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+    await signUp(page);
+    await addBaby(page);
+    await page.goto("/suivi");
+    await page.getByRole("button", { name: "Médicament", exact: true }).click();
+    const treatments = dialog(page).getByRole("region", { name: "Traitements" });
+    await treatments.getByRole("button", { name: "Nouveau traitement" }).click();
+    const form = dialog(page).getByRole("form", { name: "Nouveau traitement" });
+    await form.getByRole("button", { name: "Vitamine D" }).click();
+    await expect(form.getByLabel("Médicament", { exact: true })).toHaveValue("Vitamine D");
+    await form.getByLabel("Dose (facultatif)").fill("1 goutte");
+    // Heures très tôt : les deux prises sont déjà passées, quelle que soit l'heure du test
+    await form.getByLabel("Heure : matin").fill("00:01");
+    await form.getByLabel("Nombre de prises : midi").selectOption("1");
+    await form.getByLabel("Heure : midi").fill("00:02");
+    await form.getByRole("button", { name: "Enregistrer le traitement" }).click();
+    await expect(page.getByText("Traitement enregistré : Vitamine D.")).toBeVisible();
+
+    const doses = treatments.getByRole("list", { name: "Prises d'aujourd'hui" });
+    await expect(doses.getByRole("listitem")).toHaveCount(2);
+    await expect(treatments.getByText("Matin, midi · Depuis le", { exact: false })).toBeVisible();
+    await doses.getByRole("button", { name: "Noter la prise : Vitamine D, matin" }).click();
+    await expect(page.getByText("Vitamine D (matin) : prise notée.")).toBeVisible();
+    await expect(doses.getByText("Donnée")).toBeVisible();
+    await expect(treatments.getByText(/^Prochaine prise : Vitamine D \(matin\) à 00:01 le /)).toBeVisible();
+    await dialog(page).getByRole("button", { name: "Fermer" }).click();
+    await expect(page.getByRole("list", { name: "Activités" }).getByText("Vitamine D · 1 goutte · matin")).toBeVisible();
+
+    // Prise ponctuelle : nom choisi en un geste
+    await page.getByRole("button", { name: "Médicament", exact: true }).click();
+    const once = dialog(page).getByRole("region", { name: "Prise ponctuelle" });
+    await once.getByRole("button", { name: "Paracétamol" }).click();
+    await expect(once.getByLabel("Médicament", { exact: true })).toHaveValue("Paracétamol");
+    await once.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(page.getByText("Médicament enregistré.")).toBeVisible();
+
+    // Boîte de lait en poudre qui périme dans 3 jours
+    await page.goto("/stocks");
+    await page.getByRole("button", { name: "Nouveau stock" }).first().click();
+    await dialog(page).getByLabel("Nom").fill("Lait 1er âge");
+    await dialog(page).getByLabel("Catégorie").selectOption("formula");
+    await dialog(page).getByLabel("Quantité actuelle").fill("2");
+    await dialog(page).getByLabel("Date de péremption (facultatif)").fill(parisDay(3));
+    await dialog(page).getByLabel("Ouverte le (facultatif)").fill(parisDay(-28));
+    await dialog(page).getByRole("button", { name: "Créer le stock" }).click();
+    const card = page.getByRole("article", { name: "Lait 1er âge" });
+    await expect(card.getByText(/^Périme le .* \(dans 3 jours\)\.$/)).toBeVisible();
+    await expect(card.getByText(/^Boîte ouverte le .* : à finir avant le .* \(dans 2 jours\)\.$/)).toBeVisible();
+
+    // Tableau de bord : synthèse des rappels importants
+    await page.goto("/tableau-de-bord");
+    const important = page.getByRole("region", { name: "Rappels importants" });
+    await expect(important.getByText("À donner : Vitamine D")).toBeVisible();
+    await expect(important.getByText("Prochain médicament : Vitamine D")).toBeVisible();
+    await expect(important.getByText(/^Périme le /)).toBeVisible();
+    await important.getByRole("button", { name: "Noter la prise : Vitamine D, midi" }).click();
+    await expect(page.getByText("Vitamine D (midi) : prise notée.")).toBeVisible();
+    await expect(important.getByText("À donner : Vitamine D")).toBeHidden();
+  });
+
   test("statistiques, mesures, courbes OMS et repère de lait", async ({ page }) => {
     await signUp(page);
     await addBaby(page, "Noé");

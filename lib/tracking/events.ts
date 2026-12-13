@@ -1,3 +1,4 @@
+import { SLOT_LABELS, isSlot } from "@/lib/health/treatments";
 import { z } from "zod";
 import { formatDuration, parisDayKey, parisLocalToDate } from "@/lib/time";
 import { normalizeDecimal } from "@/lib/validation/number";
@@ -280,8 +281,10 @@ export function summarizeEvent(event: BabyEventLike, now: Date = new Date()): st
       return "Bain";
     case "solid_food":
       return String(d.food);
-    case "medication":
-      return d.dose ? `${d.name} · ${d.dose}` : String(d.name);
+    case "medication": {
+      const slot = isSlot(d.slot) ? ` · ${SLOT_LABELS[d.slot].toLowerCase()}` : "";
+      return `${d.name}${d.dose ? ` · ${d.dose}` : ""}${slot}`;
+    }
     case "note":
       return String(d.text).length > 80 ? `${String(d.text).slice(0, 79)}…` : String(d.text);
   }

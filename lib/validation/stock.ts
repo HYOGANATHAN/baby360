@@ -16,6 +16,8 @@ const requiredText = (label: string, max: number) =>
   z.string({ error: `${label} requis.` }).trim().min(1, { error: `${label} requis.` }).max(max, { error: `${max} caractères maximum.` });
 const checkbox = z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean());
 const editId = z.preprocess(emptyToNull, z.uuid().nullable().optional()).transform((v) => v ?? undefined);
+const optionalDay = (label: string) =>
+  z.preprocess(emptyToNull, z.string().refine(isDayKey, { error: `${label} invalide.` }).nullable().optional()).transform((v) => v ?? null);
 const dayKey = (label: string) => z.string({ error: `${label} requise.` }).refine(isDayKey, { error: `${label} invalide.` });
 
 const quantity = (label: string, min: number, max: number) =>
@@ -50,12 +52,16 @@ export const inventorySchema = z
       .transform((v) => v ?? null),
     initial_quantity: optionalNumber(0, 100_000, "Quantité actuelle"),
     deduct_on_diaper_change: checkbox,
+    // Lait en poudre (ou autre produit daté) : péremption et ouverture de la boîte en cours
+    expires_on: optionalDay("Date de péremption"),
+    opened_on: optionalDay("Date d'ouverture"),
   })
   .refine((v) => !v.deduct_on_diaper_change || v.category === "diapers", {
     path: ["deduct_on_diaper_change"],
     error: "La déduction automatique ne concerne que les couches.",
   })
   .refine((v) => v.size_label === null || v.category === "diapers", { path: ["size_label"], error: "La taille ne concerne que les couches." })
+  .refine((v) => !v.opened_on || !v.expires_on || v.opened_on <= v.expires_on, { path: ["opened_on"], error: "Ouverte après la date de péremption ?" })
   // Unité laissée vide : celle de la catégorie (« couches », « lingettes »…).
   .transform((v) => ({ ...v, unit: v.unit ?? STOCK_CATEGORIES[v.category].unit }));
 

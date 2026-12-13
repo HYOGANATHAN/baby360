@@ -8,8 +8,8 @@ import { createClient } from "@/lib/supabase/client";
 
 // Uniquement des tables publiées dans supabase_realtime (migration 0700) :
 // un abonnement refusé ferait échouer tout le canal.
-export type RealtimeTable = "baby_events" | "growth_records" | "inventory_movements" | "shopping_list_items" | "appointments" | "reminders" | "family_tasks" | "breast_milk_movements";
-const DEFAULT_TABLES: RealtimeTable[] = ["baby_events", "growth_records"];
+export type RealtimeTable = "baby_events" | "growth_records" | "inventory_movements" | "shopping_list_items" | "appointments" | "reminders" | "family_tasks" | "breast_milk_movements" | "treatments";
+const DEFAULT_TABLES: RealtimeTable[] = ["baby_events", "growth_records", "treatments"];
 
 /**
  * Temps réel entre les deux parents : quand l'autre parent enregistre une

@@ -6,6 +6,8 @@ import { GrowthForm } from "@/components/growth/growth-form";
 import { Dialog } from "@/components/ui/dialog";
 import { toParisInputValue } from "@/lib/time";
 import { EVENT_META, EVENT_TYPES, type EventType } from "@/lib/tracking/events";
+import { TreatmentPanel } from "@/components/health/treatment-panel";
+import type { GivenDose, Treatment } from "@/lib/health/treatments";
 import type { VoiceDraft } from "@/lib/voice/parse";
 import { EventForm } from "./event-form";
 import { EventIcon } from "./event-icon";
@@ -18,6 +20,8 @@ export function QuickAdd({
   compact = false,
   photoAllowed = true,
   withMeasure = false,
+  treatments = [],
+  givenDoses = [],
 }: {
   babyId: string;
   types?: readonly EventType[];
@@ -25,6 +29,9 @@ export function QuickAdd({
   photoAllowed?: boolean;
   /** Tuile « Mesure » (poids, taille, crâne) en fin de grille. */
   withMeasure?: boolean;
+  /** Fenêtre Médicament : traitements en cours et prises notées aujourd'hui. */
+  treatments?: Treatment[];
+  givenDoses?: GivenDose[];
 }) {
   const [measuring, setMeasuring] = useState(false);
   const closeMeasure = useCallback(() => setMeasuring(false), []);
@@ -70,6 +77,7 @@ export function QuickAdd({
         open={open !== null}
         onOpenChange={(next) => !next && setOpen(null)}
         title={open ? EVENT_META[open.type].label : ""}
+        description={open?.type === "medication" && !open.voice ? "Traitement sur plusieurs jours, ou prise ponctuelle." : undefined}
       >
         {open && (
           <div className="grid gap-5">
@@ -78,15 +86,21 @@ export function QuickAdd({
                 J&apos;ai compris : <strong>{open.voice.summary}</strong>. Vérifiez, complétez si besoin, puis enregistrez.
               </p>
             )}
-            <EventForm
-              key={open.start + open.type + (open.voice?.summary ?? "")}
-              type={open.type}
-              babyId={babyId}
-              defaultStart={open.start}
-              onDone={close}
-              photoAllowed={photoAllowed}
-              prefill={open.voice}
-            />
+            {open.type === "medication" && !open.voice ? (
+              <TreatmentPanel babyId={babyId} treatments={treatments} given={givenDoses}>
+                <EventForm key={open.start + open.type} type={open.type} babyId={babyId} defaultStart={open.start} onDone={close} photoAllowed={photoAllowed} />
+              </TreatmentPanel>
+            ) : (
+              <EventForm
+                key={open.start + open.type + (open.voice?.summary ?? "")}
+                type={open.type}
+                babyId={babyId}
+                defaultStart={open.start}
+                onDone={close}
+                photoAllowed={photoAllowed}
+                prefill={open.voice}
+              />
+            )}
           </div>
         )}
       </Dialog>

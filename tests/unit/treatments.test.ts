@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { type Treatment, formatIn, medicationPlan, scheduleLabel, treatmentSchema } from "@/lib/health/treatments";
+import { daysBetween, promotionReminders, stockDateReminders } from "@/lib/reminders";
+
+const vitD: Treatment = {
+  id: "t1",
+  name: "Vitamine D",
+  dose: "1 goutte",
+  starts_on: "2026-12-01",
+  ends_on: null,
+  morning: 1,
+  noon: 0,
+  evening: 0,
+  morning_at: "08:00:00",
+  noon_at: "12:00:00",
+  evening_at: "19:00:00",
+};
+const antibio: Treatment = { ...vitD, id: "t2", name: "Antibiotique", dose: null, starts_on: "2026-12-10", ends_on: "2026-12-16", morning: 1, noon: 0, evening: 2 };
+
+// 13 décembre 2026, 10 h 00 à Paris (UTC+1)
+const now = new Date("2026-12-13T09:00:00Z");
+
+describe("traitements", () => {
+  it("liste les prises du jour, celles à donner et la prochaine", () => {
+    const plan = medicationPlan([vitD, antibio], [{ treatment_id: "t1", slot: "morning", started_at: "2026-12-13T07:05:00Z" }], now);
+    expect(plan.today.map((d) => `${d.treatment.name}-${d.slot}-${d.given}`)).toEqual([
+      "Antibiotique-morning-false",
+      "Vitamine D-morning-true",
+      "Antibiotique-evening-false",
+    ]);
+    expect(plan.toGive.map((d) => d.treatment.name)).toEqual(["Antibiotique"]);
+    expect(plan.next?.slot).toBe("evening");
+    expect(plan.next?.count).toBe(2);
+    expect(formatIn(plan.next!.at, now)).toBe("dans 9 h");
+  });
+
+  it("propose le lendemain quand tout est donné, et ignore un traitement terminé", () => {
+    const evening = new Date("2026-12-13T20:00:00Z"); // 21 h
+    const done = { ...antibio, ends_on: "2026-12-12" };
+    const plan = medicationPlan([vitD, done], [{ treatment_id: "t1", slot: "morning", started_at: "2026-12-13T07:05:00Z" }], evening);
+    expect(plan.today).toHaveLength(1);
+    expect(plan.toGive).toHaveLength(0);
+    expect(plan.next?.day).toBe("2026-12-14");
+    expect(formatIn(plan.next!.at, evening)).toBe("dans 11 h");
+  });
+
+  it("décrit le rythme et valide la saisie", () => {
+    expect(scheduleLabel(antibio)).toBe("Matin, soir ×2");
+    const ok = treatmentSchema.safeParse({ name: " Vitamine D ", starts_on: "2026-12-13", ends_on: "", morning: "1", noon: "0", evening: "0" });
+    expect(ok.success && ok.data).toMatchObject({ name: "Vitamine D", ends_on: null, morning_at: "08:00", evening_at: "19:00" });
+    const none = treatmentSchema.safeParse({ name: "Fer", starts_on: "2026-12-13", morning: "0", noon: "0", evening: "0" });
+    expect(none.success).toBe(false);
+    const backwards = treatmentSchema.safeParse({ name: "Fer", starts_on: "2026-12-13", ends_on: "2026-12-01", morning: "1", noon: "0", evening: "0" });
+    expect(backwards.success).toBe(false);
+  });
+});
+
+describe("rappels importants", () => {
+  it("calcule les écarts de jours", () => {
+    expect(daysBetween("2026-12-13", "2026-12-20")).toBe(7);
+    expect(daysBetween("2026-12-13", "2026-12-12")).toBe(-1);
+  });
+
+  it("rappelle la péremption et la boîte ouverte depuis trop longtemps", () => {
+    const r = stockDateReminders(
+      [
+        { inventory_id: "a", name: "Lait 1er âge", expires_on: "2026-12-18", opened_on: "2026-11-10" },
+        { inventory_id: "b", name: "Lait 2e âge", expires_on: "2027-06-01", opened_on: "2026-12-01" },
+        { inventory_id: "c", name: "Ancienne boîte", expires_on: "2026-12-01", opened_on: null },
+      ],
+      "2026-12-13",
+    );
+    expect(r.map((x) => `${x.id}:${x.tone}`)).toEqual(["exp-a:warn", "open-a:alert", "exp-c:alert"]);
+    expect(r[0].detail).toMatch(/^Périme le .* \(dans 5 jours\)\.$/);
+  });
+
+  it("rappelle les promotions en favori qui commencent ou finissent bientôt", () => {
+    const r = promotionReminders(
+      [
+        { id: "p1", title: "Couches -30 %", retailer: "Magasin A", starts_on: "2026-12-14", ends_on: "2026-12-31" },
+        { id: "p2", title: "Lingettes", retailer: null, starts_on: "2026-12-01", ends_on: "2026-12-14" },
+        { id: "p3", title: "Lait", retailer: null, starts_on: "2026-12-01", ends_on: "2026-12-30" },
+        { id: "p4", title: "Finie", retailer: null, starts_on: "2026-12-01", ends_on: "2026-12-10" },
+      ],
+      "2026-12-13",
+    );
+    expect(r.map((x) => x.id)).toEqual(["promo-p1", "promo-p2"]);
+    expect(r[0].detail).toMatch(/^Promotion à partir de demain/);
+    expect(r[1].detail).toBe("Promotion : se termine demain.");
+  });
+});

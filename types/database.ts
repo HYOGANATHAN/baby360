@@ -945,10 +945,12 @@ export type Database = {
           created_at: string
           created_by: string | null
           deduct_on_diaper_change: boolean
+          expires_on: string | null
           household_id: string
           id: string
           is_active: boolean
           name: string
+          opened_on: string | null
           product_id: string | null
           size_label: string | null
           unit: string
@@ -960,10 +962,12 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           deduct_on_diaper_change?: boolean
+          expires_on?: string | null
           household_id: string
           id?: string
           is_active?: boolean
           name: string
+          opened_on?: string | null
           product_id?: string | null
           size_label?: string | null
           unit: string
@@ -974,10 +978,12 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           deduct_on_diaper_change?: boolean
+          expires_on?: string | null
           household_id?: string
           id?: string
           is_active?: boolean
           name?: string
+          opened_on?: string | null
           product_id?: string | null
           size_label?: string | null
           unit?: string
@@ -1665,6 +1671,77 @@ export type Database = {
           },
         ]
       }
+      treatments: {
+        Row: {
+          baby_id: string
+          created_at: string
+          created_by: string | null
+          dose: string | null
+          ends_on: string | null
+          evening: number
+          evening_at: string
+          household_id: string
+          id: string
+          morning: number
+          morning_at: string
+          name: string
+          noon: number
+          noon_at: string
+          starts_on: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          baby_id: string
+          created_at?: string
+          created_by?: string | null
+          dose?: string | null
+          ends_on?: string | null
+          evening?: number
+          evening_at?: string
+          household_id: string
+          id?: string
+          morning?: number
+          morning_at?: string
+          name: string
+          noon?: number
+          noon_at?: string
+          starts_on: string
+          updated_at?: string
+        }
+        Update: {
+          baby_id?: string
+          created_at?: string
+          created_by?: string | null
+          dose?: string | null
+          ends_on?: string | null
+          evening?: number
+          evening_at?: string
+          household_id?: string
+          id?: string
+          morning?: number
+          morning_at?: string
+          name?: string
+          noon?: number
+          noon_at?: string
+          starts_on?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "treatments_baby_fk"
+            columns: ["baby_id", "household_id"]
+            referencedRelation: "babies"
+            referencedColumns: ["id", "household_id"]
+          },
+          {
+            foreignKeyName: "treatments_created_by_fkey"
+            columns: ["created_by"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       breast_milk_stock_levels: {
@@ -1691,10 +1768,12 @@ export type Database = {
           category: string | null
           consumed_14d: number | null
           deduct_on_diaper_change: boolean | null
+          expires_on: string | null
           first_movement_at: string | null
           household_id: string | null
           inventory_id: string | null
           name: string | null
+          opened_on: string | null
           product_id: string | null
           remaining: number | null
           size_label: string | null

@@ -13,6 +13,7 @@ import { getAppContext, getBabies, getCurrentBaby, requireArea } from "@/lib/aut
 import { addDays, formatDayRelative, isDayKey, parisDayKey } from "@/lib/time";
 import { getEventsBetween, getRunningTimers } from "@/lib/tracking/queries";
 import { readPrises } from "@/lib/tracking/prises";
+import { getGivenDoses, getTreatments } from "@/lib/health/treatment-queries";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Suivi bébé" };
@@ -29,7 +30,12 @@ export default async function TrackingPage({ searchParams }: PageProps<"/suivi">
 
   const todayKey = parisDayKey(new Date());
   const day = isDayKey(params.jour) && params.jour <= todayKey ? params.jour : todayKey;
-  const [events, timers] = await Promise.all([getEventsBetween(baby.id, day, day), getRunningTimers(baby.id)]);
+  const [events, timers, treatments, givenDoses] = await Promise.all([
+    getEventsBetween(baby.id, day, day),
+    getRunningTimers(baby.id),
+    getTreatments(baby.id, todayKey),
+    getGivenDoses(baby.id, todayKey),
+  ]);
   const names = new Map(members.map((m) => [m.user_id, m.profile?.display_name ?? null]));
   const dayEvents = events
     .filter((e) => e.ended_at !== null || (e.type !== "sleep" && e.type !== "breastfeeding"))
@@ -53,7 +59,7 @@ export default async function TrackingPage({ searchParams }: PageProps<"/suivi">
         <RunningTimers
           timers={timers.map((t) => ({ id: t.id, type: t.type, started_at: t.started_at, kind: t.data.kind as string | undefined, prises: readPrises(t.data) }))}
         />
-        <QuickAdd babyId={baby.id} photoAllowed={!user.isAnonymous} withMeasure />
+        <QuickAdd babyId={baby.id} photoAllowed={!user.isAnonymous} withMeasure treatments={treatments} givenDoses={givenDoses} />
 
         <section aria-labelledby="historique" className="grid gap-3">
           <div className="flex items-center justify-between gap-2">

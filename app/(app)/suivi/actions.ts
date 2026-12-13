@@ -24,6 +24,11 @@ async function assertBaby(babyId: unknown) {
   return id.success && babies.some((b) => b.id === id.data) ? id.data : null;
 }
 
+function keepTreatmentLink(data: unknown): JsonObject {
+  const d = (data ?? {}) as JsonObject;
+  return typeof d.treatment_id === "string" ? { treatment_id: d.treatment_id, slot: d.slot, count: d.count } : {};
+}
+
 function dbErrorMessage(error: { code?: string; message?: string }): string {
   if (error.code === "23505" && error.message?.includes("one_running_timer")) {
     return "Un chronomètre de ce type est déjà en cours pour ce bébé.";
@@ -80,8 +85,10 @@ export async function saveEvent(_prev: FormState, formData: FormData): Promise<F
   const id = uuid.safeParse(rawId);
   if (id.success) {
     // Ancienne photo : effacée seulement une fois la modification enregistrée.
-    const { data: before } = await supabase.from("baby_events").select("photo_path").eq("id", id.data).eq("baby_id", babyId).maybeSingle();
-    const { data, error } = await supabase.from("baby_events").update(row).eq("id", id.data).eq("baby_id", babyId).select("id");
+    const { data: before } = await supabase.from("baby_events").select("photo_path, data").eq("id", id.data).eq("baby_id", babyId).maybeSingle();
+    // Prise d'un traitement : le lien au traitement (moment, nombre) survit à la modification.
+    const kept = event.type === "medication" ? keepTreatmentLink(before?.data) : {};
+    const { data, error } = await supabase.from("baby_events").update({ ...row, data: { ...row.data, ...kept } }).eq("id", id.data).eq("baby_id", babyId).select("id");
     if (error || !data.length) {
       await discardUpload();
       return { status: "error", message: error ? dbErrorMessage(error) : "Cette activité n'existe plus." };
