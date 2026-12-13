@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { formatDuration, parisDayKey, parisLocalToDate } from "@/lib/time";
 import { normalizeDecimal } from "@/lib/validation/number";
+import { type Prise, parsePriseRows, prisesTotal, readPrises } from "./prises";
 
 /** Les 10 types d'activités — mêmes valeurs et mêmes bornes que la contrainte SQL baby_event_data_is_valid. */
 export const EVENT_TYPES = [
@@ -73,7 +74,8 @@ export const DIAPER_KINDS = { wet: "Mouillée", dirty: "Selles", mixed: "Mixte" 
 export const SLEEP_KINDS = { nap: "Sieste", night: "Nuit" } as const;
 export const PUMP_SIDES = { left: "Gauche", right: "Droite", both: "Les deux" } as const;
 
-export type BabyEventData = Record<string, string | number | undefined>;
+/** Données d'une activité ; les prises d'un biberon sont une liste. */
+export type BabyEventData = Record<string, string | number | undefined | Prise[]>;
 export type BabyEventLike = {
   type: EventType;
   started_at: string;
@@ -126,6 +128,8 @@ const schemas = {
     milk_type: z.enum(["formula", "breast_milk", "other"], { error: "Type de lait invalide." }),
     // Facultatif : durée du biberon (chronomètre, ou saisie à la main)
     duration_min: num(1, 120, "Durée").optional(),
+    // Facultatif : prises successives d'un même biberon (JSON des lignes du formulaire)
+    prises: z.string().max(2000).optional(),
   }),
   breastfeeding: base.extend({
     left_min: num(0, 180, "Sein gauche"),
@@ -157,6 +161,16 @@ export type ParseResult =
  * Valide une saisie d'activité. Les heures sont en heure de Paris. Calcule
  * l'heure de fin des tétées et tirages, et refuse les périodes impossibles.
  */
+function hasSeveralPrises(raw: unknown): boolean {
+  if (typeof raw !== "string") return false;
+  try {
+    const rows: unknown = JSON.parse(raw);
+    return Array.isArray(rows) && rows.length >= 2;
+  } catch {
+    return false;
+  }
+}
+
 export function parseEventForm(type: string, input: Record<string, unknown>, now: Date = new Date()): ParseResult {
   if (!(EVENT_TYPES as readonly string[]).includes(type)) {
     return { success: false, fieldErrors: { type: ["Type d'activité inconnu."] } };
@@ -164,6 +178,8 @@ export function parseEventForm(type: string, input: Record<string, unknown>, now
   const t = type as EventType;
   // Les champs vides d'un formulaire arrivent en chaîne vide : on les considère absents.
   const cleaned = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== "" && v !== null));
+  // Plusieurs prises : la quantité vient de leur total (calculé plus bas), pas du champ envoyé.
+  if (t === "bottle" && hasSeveralPrises(cleaned.prises)) cleaned.volume_ml = "1";
   const parsed = schemas[t].safeParse(cleaned);
   if (!parsed.success) {
     return { success: false, fieldErrors: z.flattenError(parsed.error).fieldErrors as Record<string, string[]> };
@@ -182,10 +198,29 @@ export function parseEventForm(type: string, input: Record<string, unknown>, now
     ended_at = new Date(started_at.getTime() + total * 60_000);
   } else if (t === "pumping") {
     ended_at = new Date(started_at.getTime() + Number(data.duration_min) * 60_000);
-  } else if (t === "bottle" && data.duration_min !== undefined) {
-    // La durée devient l'heure de fin ; elle n'est pas gardée dans les données.
-    ended_at = new Date(started_at.getTime() + Number(data.duration_min) * 60_000);
-    delete data.duration_min;
+  } else if (t === "bottle") {
+    if (data.duration_min !== undefined) {
+      // La durée devient l'heure de fin ; elle n'est pas gardée dans les données.
+      ended_at = new Date(started_at.getTime() + Number(data.duration_min) * 60_000);
+      delete data.duration_min;
+    }
+    // Plusieurs prises : la quantité du biberon devient leur total.
+    const rawPrises = data.prises;
+    delete data.prises;
+    if (typeof rawPrises === "string") {
+      let rows: unknown;
+      try {
+        rows = JSON.parse(rawPrises);
+      } catch {
+        return { success: false, fieldErrors: { prises: ["Prises illisibles."] } };
+      }
+      if (Array.isArray(rows) && rows.length >= 2) {
+        const parsedPrises = parsePriseRows(rows, started_at);
+        if (!parsedPrises.ok) return { success: false, fieldErrors: { prises: [parsedPrises.error] } };
+        data.prises = parsedPrises.prises;
+        data.volume_ml = prisesTotal(parsedPrises.prises);
+      }
+    }
   } else if (t === "sleep") {
     ended_at = (fields as { ended_at: Date }).ended_at;
     if (ended_at <= started_at) return { success: false, fieldErrors: { ended_at: ["La fin doit être après le début."] } };
@@ -216,8 +251,13 @@ export function summarizeEvent(event: BabyEventLike, now: Date = new Date()): st
   const d = event.data;
   switch (event.type) {
     case "bottle": {
-      if (isRunning(event)) return `En cours · ${formatDuration(eventDurationMinutes(event, now))}`;
-      const milk = `${d.volume_ml} ml · ${MILK_TYPES[(d.milk_type as keyof typeof MILK_TYPES) ?? "formula"] ?? "Lait"}`;
+      const prises = readPrises(d);
+      if (isRunning(event)) {
+        const drunk = prises.length ? ` · ${prisesTotal(prises)} ml bu (${prises.length} prise${prises.length > 1 ? "s" : ""})` : "";
+        return `En cours · ${formatDuration(eventDurationMinutes(event, now))}${drunk}`;
+      }
+      const inPrises = prises.length > 1 ? ` en ${prises.length} prises` : "";
+      const milk = `${d.volume_ml} ml${inPrises} · ${MILK_TYPES[(d.milk_type as keyof typeof MILK_TYPES) ?? "formula"] ?? "Lait"}`;
       return event.ended_at ? `${milk} · ${formatDuration(eventDurationMinutes(event, now))}` : milk;
     }
     case "breastfeeding":

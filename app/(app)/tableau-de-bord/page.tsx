@@ -19,6 +19,7 @@ import { computeAge, formatAge } from "@/lib/baby/age";
 import { nextDiaper, nextFeed } from "@/lib/tracking/rhythm";
 import { addDays, formatDayRelative, formatDuration, formatTime, parisDayKey } from "@/lib/time";
 import { DIAPER_KINDS, bottleRanks, isRunning, summarizeEvent } from "@/lib/tracking/events";
+import { readPrises } from "@/lib/tracking/prises";
 import { getEventsBetween, getRunningTimers } from "@/lib/tracking/queries";
 import { getStockLevels } from "@/lib/household/queries";
 import { getAppointmentsBetween, getDueReminders } from "@/lib/household/family-queries";
@@ -218,7 +219,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
 
         {canTrack && (
           <RunningTimers
-            timers={timers.map((t) => ({ id: t.id, type: t.type, started_at: t.started_at, kind: t.data.kind as string | undefined }))}
+            timers={timers.map((t) => ({ id: t.id, type: t.type, started_at: t.started_at, kind: t.data.kind as string | undefined, prises: readPrises(t.data) }))}
           />
         )}
 

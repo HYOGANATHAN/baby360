@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { formatTime, toParisInputValue } from "@/lib/time";
 import { type BabyEventLike, EVENT_META, bottleRanks, isRunning, ordinal, summarizeEvent } from "@/lib/tracking/events";
+import { describePrises, readPrises } from "@/lib/tracking/prises";
 import { EventForm } from "./event-form";
 import { EventIcon } from "./event-icon";
 
@@ -54,9 +55,10 @@ export function Timeline({
 
   return (
     <>
-      <ol className="grid gap-2" aria-label="Activités">
+      {/* grid-cols-1 + min-w-0 : un résumé long reste tronqué au lieu d'élargir la page sur téléphone */}
+      <ol className="grid grid-cols-1 gap-2" aria-label="Activités">
         {events.map((event) => (
-          <li key={event.id} className="flex items-center gap-3 rounded-[28px] glass ring-1 ring-white/70 p-3">
+          <li key={event.id} className="flex min-w-0 items-center gap-3 rounded-[28px] glass ring-1 ring-white/70 p-3">
             <EventIcon type={event.type} />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">
@@ -70,6 +72,9 @@ export function Timeline({
                 {event.data.comment ? ` · ${event.data.comment}` : ""}
                 {event.author ? ` · par ${event.author}` : ""}
               </p>
+              {event.type === "bottle" && readPrises(event.data).length > 1 && (
+                <p className="text-xs text-muted-foreground">Prises : {describePrises(readPrises(event.data))}</p>
+              )}
             </div>
             {event.photo_path && (
               <button

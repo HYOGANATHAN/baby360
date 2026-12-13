@@ -12,6 +12,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { getAppContext, getBabies, getCurrentBaby, requireArea } from "@/lib/auth/dal";
 import { addDays, formatDayRelative, isDayKey, parisDayKey } from "@/lib/time";
 import { getEventsBetween, getRunningTimers } from "@/lib/tracking/queries";
+import { readPrises } from "@/lib/tracking/prises";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Suivi bébé" };
@@ -50,7 +51,7 @@ export default async function TrackingPage({ searchParams }: PageProps<"/suivi">
 
       <div className="grid gap-6">
         <RunningTimers
-          timers={timers.map((t) => ({ id: t.id, type: t.type, started_at: t.started_at, kind: t.data.kind as string | undefined }))}
+          timers={timers.map((t) => ({ id: t.id, type: t.type, started_at: t.started_at, kind: t.data.kind as string | undefined, prises: readPrises(t.data) }))}
         />
         <QuickAdd babyId={baby.id} runningTypes={timers.map((t) => t.type)} photoAllowed={!user.isAnonymous} withMeasure />
 

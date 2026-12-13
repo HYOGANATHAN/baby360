@@ -225,15 +225,36 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     await expect(dialog(page).getByText("Un chronomètre est déjà en cours")).toBeVisible();
     await dialog(page).getByRole("button", { name: "Fermer" }).click();
 
+    // Bu en plusieurs fois : une prise notée pendant le chronomètre, la dernière à l'arrêt
+    await banner.getByRole("button", { name: "Noter une prise" }).click();
+    await dialog(page).getByRole("button", { name: "60 ml" }).click();
+    await dialog(page).getByRole("button", { name: "Noter la prise" }).click();
+    await expect(page.getByText("1re prise notée : 60 ml.")).toBeVisible();
+    await expect(banner.getByText(/^60 ml bu · /)).toBeVisible();
+
     await banner.getByRole("button", { name: "Arrêter : Biberon" }).click();
-    await dialog(page).getByRole("button", { name: "150 ml" }).click();
+    await expect(dialog(page).getByText(/^Prises notées : \d{2}:\d{2} · 60 ml$/)).toBeVisible();
+    await dialog(page).getByRole("button", { name: "90 ml" }).click();
+    await expect(dialog(page).getByText("150 ml")).toBeVisible();
     await dialog(page).getByText("Lait maternel").click();
     await dialog(page).getByRole("button", { name: "Terminer le biberon" }).click();
     await expect(page.getByText("Biberon enregistré.")).toBeVisible();
     await expect(banner).toBeHidden();
-    await expect(activities.getByText(/^150 ml · Lait maternel · /)).toBeVisible();
+    await expect(activities.getByText(/^150 ml en 2 prises · Lait maternel · /)).toBeVisible();
+    await expect(activities.getByText(/^Prises : \d{2}:\d{2} · 60 ml, \d{2}:\d{2} · 90 ml$/)).toBeVisible();
     // Numérotés dans la journée, dans l'ordre des heures de début
     await expect(activities.getByText("2e biberon")).toBeVisible();
+
+    // Biberon déjà donné, saisi en deux prises : la quantité est leur total
+    await page.getByRole("button", { name: "Biberon", exact: true }).click();
+    await dialog(page).getByRole("button", { name: "Plusieurs prises" }).click();
+    await dialog(page).getByLabel("Quantité de la prise 1 (ml)").fill("80");
+    await dialog(page).getByLabel("Quantité de la prise 2 (ml)").fill("40");
+    await expect(dialog(page).getByLabel("Quantité totale (ml)")).toHaveValue("120");
+    await dialog(page).getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(page.getByText("Biberon enregistré.")).toBeVisible();
+    await expect(activities.getByText("120 ml en 2 prises · Lait infantile")).toBeVisible();
+    await expect(activities.getByText("3e biberon")).toBeVisible();
   });
 
   test("statistiques, mesures, courbes OMS et repère de lait", async ({ page }) => {

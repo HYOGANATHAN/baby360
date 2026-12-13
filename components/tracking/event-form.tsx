@@ -6,22 +6,25 @@ import { toast } from "sonner";
 import { saveEvent } from "@/app/(app)/suivi/actions";
 import { FormField, FormMessage } from "@/components/forms/form-field";
 import { Button } from "@/components/ui/button";
-import { DIAPER_KINDS, type EventType, MILK_TYPES, PUMP_SIDES, SLEEP_KINDS } from "@/lib/tracking/events";
+import { type BabyEventData, DIAPER_KINDS, type EventType, MILK_TYPES, PUMP_SIDES, SLEEP_KINDS } from "@/lib/tracking/events";
 import { initialFormState } from "@/lib/validation/auth";
+import { MAX_PRISES, type Prise, type PriseRow, priseTime, readPrises } from "@/lib/tracking/prises";
+import { toParisInputValue } from "@/lib/time";
+import { PlusIcon, XIcon } from "lucide-react";
 import { DiaperPhotoField, type PhotoChoice } from "./diaper-photo-field";
 
 export type EventFormInitial = {
   id: string;
   started_at: string; // valeur datetime-local (heure de Paris)
   ended_at?: string;
-  data: Record<string, string | number | undefined>;
+  data: BabyEventData;
   hasPhoto?: boolean;
 };
 
 const BOTTLE_PRESETS = [60, 90, 120, 150, 180, 210];
 
 /** Choix exclusif sous forme de grosses pastilles tactiles (boutons radio natifs). */
-function Choice({
+export function Choice({
   name,
   legend,
   options,
@@ -57,7 +60,7 @@ function Choice({
   );
 }
 
-const str = (v: string | number | undefined) => (v === undefined ? undefined : String(v).replace(".", ","));
+const str = (v: unknown) => (v === undefined || v === null || typeof v === "object" ? undefined : String(v).replace(".", ","));
 
 /** Quantité (avec quantités rapides) et type de lait d'un biberon : saisie et arrêt du chronomètre. */
 export function BottleFields({
@@ -65,32 +68,106 @@ export function BottleFields({
   onVolume,
   milkType = "formula",
   errors = {},
+  prises,
 }: {
   volume: string;
   onVolume: (value: string) => void;
   milkType?: string;
   errors?: Record<string, string[] | undefined>;
+  /** Éditeur des prises (biberon bu en plusieurs fois) : heure de début et prises déjà enregistrées. */
+  prises?: { startTime: string; initial: Prise[] };
 }) {
+  const [rows, setRows] = useState<PriseRow[]>(() => (prises?.initial ?? []).map((p) => ({ time: priseTime(p.at), ml: String(p.ml) })));
+  const multi = rows.length >= 2;
+
+  function update(next: PriseRow[]) {
+    if (next.length < 2) {
+      // Une seule prise : retour à la saisie simple, avec sa quantité.
+      setRows([]);
+      if (next[0]?.ml) onVolume(next[0].ml);
+      return;
+    }
+    setRows(next);
+    const total = next.reduce((sum, r) => sum + (Number(r.ml.replace(",", ".")) || 0), 0);
+    onVolume(total > 0 ? String(Math.round(total)) : "");
+  }
+
+  function addPrise() {
+    const now = toParisInputValue(new Date()).slice(11, 16);
+    update(multi ? [...rows, { time: now, ml: "" }] : [{ time: prises?.startTime ?? now, ml: volume }, { time: now, ml: "" }]);
+  }
+
   return (
     <>
       <div className="grid gap-1.5">
         <FormField
           name="volume_ml"
-          label="Quantité (ml)"
+          label={multi ? "Quantité totale (ml)" : "Quantité (ml)"}
           inputMode="numeric"
           required
+          readOnly={multi}
+          hint={multi ? "Somme des prises." : undefined}
           value={volume}
           onChange={(ev) => onVolume(ev.target.value)}
           errors={errors.volume_ml}
         />
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Quantités rapides">
-          {BOTTLE_PRESETS.map((ml) => (
-            <Button key={ml} type="button" size="sm" variant={volume === String(ml) ? "default" : "outline"} onClick={() => onVolume(String(ml))}>
-              {ml} ml
-            </Button>
-          ))}
-        </div>
+        {!multi && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Quantités rapides">
+            {BOTTLE_PRESETS.map((ml) => (
+              <Button key={ml} type="button" size="sm" variant={volume === String(ml) ? "default" : "outline"} onClick={() => onVolume(String(ml))}>
+                {ml} ml
+              </Button>
+            ))}
+          </div>
+        )}
       </div>
+      {prises && (
+        <fieldset className="grid gap-2 rounded-2xl border p-3">
+          <legend className="px-1 text-sm font-medium">Prises</legend>
+          {multi ? (
+            <>
+              <input type="hidden" name="prises" value={JSON.stringify(rows)} />
+              <ol className="grid gap-2" aria-label="Prises du biberon">
+                {rows.map((row, i) => (
+                  <li key={i} className="grid grid-cols-[auto_1fr_1fr_auto] items-center gap-2">
+                    <span className="w-14 text-xs font-semibold">{i === 0 ? "1re prise" : `${i + 1}e prise`}</span>
+                    <input
+                      type="time"
+                      aria-label={`Heure de la prise ${i + 1}`}
+                      value={row.time}
+                      onChange={(ev) => update(rows.map((r, j) => (j === i ? { ...r, time: ev.target.value } : r)))}
+                      className="h-11 min-w-0 rounded-xl border bg-white/80 px-2 text-sm tabular-nums"
+                    />
+                    <input
+                      inputMode="numeric"
+                      placeholder="ml"
+                      aria-label={`Quantité de la prise ${i + 1} (ml)`}
+                      value={row.ml}
+                      onChange={(ev) => update(rows.map((r, j) => (j === i ? { ...r, ml: ev.target.value } : r)))}
+                      className="h-11 min-w-0 rounded-xl border bg-white/80 px-3 text-sm tabular-nums"
+                    />
+                    <Button type="button" variant="ghost" size="icon" onClick={() => update(rows.filter((_, j) => j !== i))} aria-label={`Retirer la prise ${i + 1}`}>
+                      <XIcon />
+                    </Button>
+                  </li>
+                ))}
+              </ol>
+            </>
+          ) : (
+            <p className="text-xs text-muted-foreground">Bu en plusieurs fois ? Notez chaque prise avec son heure et sa quantité.</p>
+          )}
+          {errors.prises?.length ? (
+            <p className="text-xs font-medium text-destructive" role="alert">
+              {errors.prises[0]}
+            </p>
+          ) : null}
+          {rows.length < MAX_PRISES && (
+            <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={addPrise}>
+              <PlusIcon /> {multi ? "Ajouter une prise" : "Plusieurs prises"}
+            </Button>
+          )}
+        </fieldset>
+      )}
       <Choice name="milk_type" legend="Lait" options={MILK_TYPES} defaultValue={milkType} errors={errors.milk_type} />
     </>
   );
@@ -170,7 +247,13 @@ export function EventForm({
 
       {type === "bottle" && (
         <>
-          <BottleFields volume={volume} onVolume={setVolume} milkType={String(d.milk_type ?? "formula")} errors={e} />
+          <BottleFields
+            volume={volume}
+            onVolume={setVolume}
+            milkType={String(d.milk_type ?? "formula")}
+            errors={e}
+            prises={{ startTime: (initial?.started_at ?? prefill?.started_at ?? defaultStart).slice(11, 16), initial: readPrises(d) }}
+          />
           <FormField
             name="duration_min"
             label="Durée (min, facultatif)"
