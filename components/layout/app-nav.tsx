@@ -70,9 +70,8 @@ export function SideNav({ availablePhase, isAdmin, allowed }: { availablePhase: 
 }
 
 /**
- * Menu mobile flottant (pilule en verre) : la rubrique active devient une
- * pastille sombre avec son nom ; les autres n'affichent que l'icône (leur nom
- * reste lu par les lecteurs d'écran).
+ * Menu mobile flottant (en verre) : chaque rubrique montre son icône et son nom,
+ * pour s'y retrouver sans deviner ; la rubrique active est une pastille sombre.
  */
 export function BottomNav({ availablePhase, allowed }: { availablePhase: number; allowed: readonly Area[] }) {
   const pathname = usePathname();
@@ -82,7 +81,7 @@ export function BottomNav({ availablePhase, allowed }: { availablePhase: number;
       aria-label="Navigation principale"
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[calc(env(safe-area-inset-bottom)+12px)] lg:hidden"
     >
-      <div className="glass pointer-events-auto flex items-center gap-1 rounded-full p-1.5 ring-1 ring-white/80">
+      <div className="glass pointer-events-auto flex items-center gap-0.5 rounded-[26px] p-1.5 ring-1 ring-white/80">
         {MOBILE_SECTIONS.filter((section) => section.routes.some((route) => isAllowed(route, allowed))).map((section) => {
           const Icon = section.icon;
           const target = section.routes
@@ -90,16 +89,16 @@ export function BottomNav({ availablePhase, allowed }: { availablePhase: number;
             .map((route) => NAV_ITEMS.find((item) => item.href === route))
             .find((item) => item && isAvailable(item.phase, availablePhase));
           const active = current === section.label;
-          const base = "flex h-12 items-center justify-center gap-2 rounded-full text-sm font-semibold transition-all";
+          const base = "flex h-14 w-[4.25rem] flex-col items-center justify-center gap-0.5 rounded-[20px] text-[11px] font-semibold transition-all";
           const content = (
             <>
               <Icon className="size-[22px] shrink-0" aria-hidden />
-              <span className={active ? "pr-1" : "sr-only"}>{section.label}</span>
+              <span>{section.label}</span>
             </>
           );
           if (!target) {
             return (
-              <span key={section.label} className={cn(base, "w-12 text-muted-foreground/50")} aria-disabled="true" title="Bientôt">
+              <span key={section.label} className={cn(base, "text-muted-foreground/50")} aria-disabled="true" title="Bientôt">
                 {content}
               </span>
             );
@@ -112,7 +111,7 @@ export function BottomNav({ availablePhase, allowed }: { availablePhase: number;
               aria-current={active ? "page" : undefined}
               className={cn(
                 base,
-                active ? "bg-ink px-4 text-white shadow-[0_6px_16px_rgb(30_42_46/0.3)]" : "w-12 text-muted-foreground hover:bg-white/80 hover:text-ink",
+                active ? "bg-ink text-white shadow-[0_6px_16px_rgb(30_42_46/0.3)]" : "text-muted-foreground hover:bg-white/80 hover:text-ink",
               )}
             >
               {content}

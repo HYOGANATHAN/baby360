@@ -1,11 +1,14 @@
 /**
  * Rapport de suivi en PDF : profil du bébé, synthèse de la période, tableau
- * jour par jour et dernières mesures de croissance. Fonction pure (données en
+ * jour par jour, dernières mesures de croissance et médicaments. Fonction pure (données en
  * entrée, octets PDF en sortie) : testable sans base ni navigateur.
  */
 import { formatAge } from "@/lib/baby/age";
 import { PdfDocument, hex, textWidth, wrapText } from "@/lib/pdf/writer";
 import { formatDate as formatDateBase, formatDuration, formatTime } from "@/lib/time";
+import { SLOT_LABELS, type Treatment, dosesOn, isSlot, slotTimesLabel } from "@/lib/health/treatments";
+import { parisDayKey } from "@/lib/time";
+import type { BabyEventLike } from "@/lib/tracking/events";
 import type { DayStats, PeriodTotals } from "@/lib/tracking/stats";
 
 export const REPORT_DAYS = [7, 14, 30] as const;
@@ -24,8 +27,48 @@ export type ReportInput = {
   avg: PeriodTotals;
   todayKey: string;
   growth: { day: string; weight: number | null; length: number | null; head: number | null; birth?: boolean }[];
+  /** Absent : section non affichée (anciens appels). */
+  medication?: ReportMedication;
   generatedAt: Date;
 };
+
+/** Médicaments de la période : traitements (prises notées / prévues) et détail des prises. */
+export type ReportMedication = {
+  treatments: { name: string; dose: string | null; times: string; starts_on: string; ends_on: string | null; given: number; planned: number }[];
+  doses: { at: string; name: string; dose: string | null; kind: string }[];
+  /** Prises plus anciennes non reprises dans le détail. */
+  more: number;
+};
+
+/** Nombre de prises détaillées au plus dans le rapport. */
+export const REPORT_MAX_DOSES = 40;
+
+/**
+ * Synthèse pure des médicaments sur les jours du rapport : pour chaque traitement,
+ * prises notées et prises prévues jusqu'à maintenant ; puis les prises, les plus récentes d'abord.
+ */
+export function summarizeMedication(treatments: Treatment[], events: BabyEventLike[], days: string[], now: Date): ReportMedication {
+  const inPeriod = new Set(days);
+  const meds = events
+    .filter((e) => e.type === "medication" && inPeriod.has(parisDayKey(new Date(e.started_at))))
+    .sort((a, b) => b.started_at.localeCompare(a.started_at));
+  const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  const rows = treatments
+    .filter((t) => days.some((d) => dosesOn(t, d).length > 0))
+    .map((t) => {
+      const planned = days.flatMap((d) => dosesOn(t, d)).filter((d) => d.at <= now).length;
+      // Une prise par moment et par jour (deux clics simultanés ne comptent qu'une fois)
+      const given = new Set(meds.filter((e) => e.data.treatment_id === t.id).map((e) => `${parisDayKey(new Date(e.started_at))}-${String(e.data.slot)}`)).size;
+      return { name: t.name, dose: t.dose, times: slotTimesLabel(t), starts_on: t.starts_on, ends_on: t.ends_on, given, planned };
+    });
+  const doses = meds.map((e) => ({
+    at: e.started_at,
+    name: str(e.data.name) ?? "Médicament",
+    dose: str(e.data.dose),
+    kind: str(e.data.treatment_id) ? `Traitement${isSlot(e.data.slot) ? ` · ${SLOT_LABELS[e.data.slot].toLowerCase()}` : ""}` : "Prise ponctuelle",
+  }));
+  return { treatments: rows, doses: doses.slice(0, REPORT_MAX_DOSES), more: Math.max(0, doses.length - REPORT_MAX_DOSES) };
+}
 
 const INK = hex("#1e2a2e");
 const MUTED = hex("#4f5d63");
@@ -45,6 +88,7 @@ const kg = (n: number) => `${n.toLocaleString("fr-FR", { maximumFractionDigits: 
 const dayFormatter = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 /** « sam. 5 déc. » (le mois lève l'ambiguïté sur 30 jours). */
 const dayLabel = (key: string) => dayFormatter.format(new Date(`${key}T12:00:00Z`));
+const shortDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
 const sum = (stats: DayStats[], key: keyof Omit<DayStats, "day">) => stats.reduce((acc, s) => acc + s[key], 0);
 
 /** Nom de fichier sûr : rapport-suivi-lina-2026-12-11.pdf */
@@ -61,7 +105,7 @@ export function reportFileName(firstName: string, todayKey: string): string {
 type Column = { title: string; x: number; align: "left" | "right" };
 
 export function buildTrackingReport(input: ReportInput): Uint8Array {
-  const { baby, stats, avg, todayKey, growth, generatedAt } = input;
+  const { baby, stats, avg, todayKey, growth, medication, generatedAt } = input;
   const first = stats[0]?.day ?? todayKey;
   const last = stats.at(-1)?.day ?? todayKey;
   const doc = new PdfDocument({ title: `Rapport de suivi de ${baby.first_name}`, author: "Baby 360" });
@@ -222,7 +266,78 @@ export function buildTrackingReport(input: ReportInput): Uint8Array {
       cells.forEach((cell, j) => doc.text(gcols[j].x, y + 11.5, cell, { size: 9, color: INK, align: gcols[j].align }));
       y += rowH;
     });
-    if (growth.length > recent.length) paragraph(`${growth.length - recent.length} mesure(s) plus ancienne(s) non reprise(s).`, 8.5);
+    if (growth.length > recent.length) {
+      y += 13;
+      paragraph(`${growth.length - recent.length} mesure(s) plus ancienne(s) non reprise(s).`, 8.5);
+    }
+  }
+
+  // --- Médicaments -----------------------------------------------------------
+  if (medication) {
+    heading("Médicaments");
+    const year = todayKey.slice(0, 4);
+    const short = (key: string) => shortDate.format(new Date(`${key}T12:00:00Z`)).replace(/^1 /, "1er ") + (key.slice(0, 4) !== year ? ` ${key.slice(0, 4)}` : "");
+    /** Coupe un texte trop long pour sa colonne (« … »). */
+    const fit = (value: string, width: number, size = 9) => {
+      if (textWidth(value, size) <= width) return value;
+      let s = value;
+      while (s.length > 1 && textWidth(`${s}…`, size) > width) s = s.slice(0, -1);
+      return `${s.trimEnd()}…`;
+    };
+    const table = (cols: (Column & { width: number })[], rows: string[][]) => {
+      const header = () => {
+        doc.rect(M, y, W - 2 * M, rowH + 2, BRAND_SOFT);
+        for (const c of cols) doc.text(c.x, y + 12, c.title, { size: 8.5, bold: true, color: BRAND, align: c.align });
+        y += rowH + 2;
+      };
+      ensure(rowH * 3);
+      header();
+      rows.forEach((cells, i) => {
+        ensure(rowH, header);
+        if (i % 2 === 1) doc.rect(M, y, W - 2 * M, rowH, ZEBRA);
+        cells.forEach((cell, j) => doc.text(cols[j].x, y + 11.5, fit(cell, cols[j].width), { size: 9, color: INK, align: cols[j].align }));
+        y += rowH;
+      });
+    };
+
+    if (medication.treatments.length === 0 && medication.doses.length === 0) {
+      paragraph("Aucun médicament noté sur la période.");
+    } else {
+      if (medication.treatments.length > 0) {
+        table(
+          [
+            { title: "Traitement", x: M + 6, align: "left", width: 160 },
+            { title: "Heures", x: 212, align: "left", width: 150 },
+            { title: "Période", x: 368, align: "left", width: 120 },
+            { title: "Prises notées", x: W - M - 6, align: "right", width: 60 },
+          ],
+          medication.treatments.map((t) => [
+            t.dose ? `${t.name} · ${t.dose}` : t.name,
+            t.times,
+            t.ends_on ? `du ${short(t.starts_on)} au ${short(t.ends_on)}` : `depuis le ${short(t.starts_on)}`,
+            `${t.given} / ${t.planned}`,
+          ]),
+        );
+        y += 13; // ligne de base sous le tableau
+        paragraph("Prises notées sur la période / prises prévues jusqu'à maintenant.", 8.5);
+      }
+      if (medication.doses.length > 0) {
+        y += 8;
+        table(
+          [
+            { title: "Date", x: M + 6, align: "left", width: 120 },
+            { title: "Médicament", x: 170, align: "left", width: 160 },
+            { title: "Dose", x: 336, align: "left", width: 100 },
+            { title: "Type", x: W - M - 6, align: "right", width: 110 },
+          ],
+          medication.doses.map((d) => [`${dayLabel(parisDayKey(new Date(d.at)))} ${formatTime(new Date(d.at))}`, d.name, d.dose ?? "–", d.kind]),
+        );
+        if (medication.more > 0) {
+          y += 13;
+          paragraph(`${medication.more} prise(s) plus ancienne(s) non reprise(s).`, 8.5);
+        }
+      }
+    }
   }
 
   // --- Pieds de page ---------------------------------------------------------

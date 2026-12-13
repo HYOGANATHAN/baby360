@@ -1,7 +1,8 @@
 import { writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PdfDocument, textWidth, toWinAnsi, wrapText } from "@/lib/pdf/writer";
-import { buildTrackingReport, isReportDays, reportFileName } from "@/lib/report/tracking-report";
+import type { Treatment } from "@/lib/health/treatments";
+import { buildTrackingReport, isReportDays, reportFileName, summarizeMedication } from "@/lib/report/tracking-report";
 import { addDays } from "@/lib/time";
 import { type DayStats, periodAverages } from "@/lib/tracking/stats";
 
@@ -101,6 +102,47 @@ describe("rapport de suivi", () => {
     );
     expect(pdf).toContain("(Du 1er d\\351cembre 2026 au 2 d\\351cembre 2026 \\(2 jours, aujourd'hui en cours, depuis la naissance\\).) Tj");
     expect(pdf).toContain("(Aucune mesure enregistr\\351e.) Tj");
+  });
+
+  it("médicaments : prises notées / prévues, détail des prises, ponctuelles", () => {
+    const vitD: Treatment = {
+      id: "t1", name: "Vitamine D", dose: "1 goutte", starts_on: "2026-12-01", ends_on: null,
+      morning: 1, noon: 0, evening: 1, morning_at: "08:00:00", noon_at: "12:00:00", evening_at: "19:00:00",
+    };
+    const later: Treatment = { ...vitD, id: "t2", name: "Fer", starts_on: "2026-12-20" };
+    const ev = (at: string, data: Record<string, string>) => ({ type: "medication" as const, started_at: at, ended_at: null, data });
+    const events = [
+      ev("2026-12-10T07:05:00Z", { name: "Vitamine D", dose: "1 goutte", treatment_id: "t1", slot: "morning" }),
+      ev("2026-12-10T07:06:00Z", { name: "Vitamine D", dose: "1 goutte", treatment_id: "t1", slot: "morning" }), // double clic
+      ev("2026-12-11T07:00:00Z", { name: "Vitamine D", dose: "1 goutte", treatment_id: "t1", slot: "morning" }),
+      ev("2026-12-11T09:30:00Z", { name: "Paracétamol", dose: "2,5 ml" }),
+      ev("2026-12-01T09:30:00Z", { name: "Hors période" }),
+      { type: "bottle" as const, started_at: "2026-12-11T08:00:00Z", ended_at: null, data: {} },
+    ];
+    // 11 décembre, 10 h 30 à Paris : prévues = 10 déc. matin + soir, 11 déc. matin = 3
+    const med = summarizeMedication([vitD, later], events, ["2026-12-10", "2026-12-11"], new Date("2026-12-11T09:30:00Z"));
+    expect(med.treatments).toEqual([
+      { name: "Vitamine D", dose: "1 goutte", times: "Matin 08:00 · Soir 19:00", starts_on: "2026-12-01", ends_on: null, given: 2, planned: 3 },
+    ]);
+    expect(med.doses.map((d) => `${d.name}|${d.kind}`)).toEqual([
+      "Paracétamol|Prise ponctuelle",
+      "Vitamine D|Traitement · matin",
+      "Vitamine D|Traitement · matin",
+      "Vitamine D|Traitement · matin",
+    ]);
+    const bytes = buildTrackingReport({ ...input(7), medication: med });
+    const pdf = latin1(bytes);
+    checkStructure(pdf);
+    expect(pdf).toContain("(M\\351dicaments) Tj");
+    expect(pdf).toContain("(Vitamine D \\267 1 goutte) Tj");
+    expect(pdf).toContain("(2 / 3) Tj");
+    expect(pdf).toContain("(depuis le 1er d\\351c.) Tj");
+    expect(pdf).toContain("(Prise ponctuelle) Tj");
+    if (process.env.REPORT_SAMPLE) writeFileSync(process.env.REPORT_SAMPLE.replace(".pdf", "-med.pdf"), bytes);
+
+    const empty = latin1(buildTrackingReport({ ...input(7), medication: { treatments: [], doses: [], more: 0 } }));
+    expect(empty).toContain("(Aucun m\\351dicament not\\351 sur la p\\351riode.) Tj");
+    expect(empty).toContain("/Count 1");
   });
 
   it("nom de fichier et durées acceptées", () => {
