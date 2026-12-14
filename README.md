@@ -91,6 +91,20 @@ Baby 360 s'installe comme une application, depuis le site en ligne (HTTPS obliga
 
 L'application s'ouvre ensuite en plein écran depuis son icône. Sans réseau, elle affiche « Hors ligne » : les pages et les données ne sont jamais gardées sur l'appareil (seuls les fichiers statiques publics le sont). Le service worker n'est actif qu'en production (`npm run build` puis `npm start`, ou le site en ligne), pas avec `npm run dev`. Icônes : `node scripts/make-icons.mjs`.
 
+## Notifications (rappels repas, change, médicament)
+
+Rappels envoyés même application fermée : repas et change 10 min avant l'heure prévue (celle de « Prochain repas » et « Prochain change »), puis 10 min après si rien n'est noté ; médicament 20 min avant chaque prise d'un traitement. Chaque appareil les active dans **Paramètres → Notifications** (sur iPhone : application installée, iOS 16.4 ou plus).
+
+Mise en service, une seule fois :
+
+1. Supabase, éditeur SQL : exécuter la migration `supabase/migrations/20261228000100_push_notifications.sql`.
+2. Sur le PC : `node scripts/notifications-keys.mjs` ajoute 4 variables à `.env.local` sans les afficher.
+3. Vercel → Settings → Environment Variables : y copier `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` et `CRON_SECRET` depuis `.env.local`, puis redéployer.
+4. Supabase, éditeur SQL : coller le contenu de `supabase/cron/rappels-notifications.sql`, y remplacer `<CRON_SECRET>` par la même valeur, exécuter (sans enregistrer le fichier modifié).
+5. Vérifier : `select status_code, created from net._http_response order by created desc limit 5;` doit montrer des 200 chaque minute.
+
+Arrêter : `select cron.unschedule('baby360-rappels');`.
+
 ## Tests
 
 | Commande | Contenu | Prérequis |

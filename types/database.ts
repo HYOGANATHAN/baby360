@@ -1521,6 +1521,65 @@ export type Database = {
           },
         ]
       }
+      push_sent: {
+        Row: {
+          key: string
+          sent_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          key: string
+          sent_at?: string
+          user_id: string
+        }
+        Update: {
+          key?: string
+          sent_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          diaper: boolean
+          endpoint: string
+          feed: boolean
+          id: string
+          last_sent_at: string | null
+          medication: boolean
+          p256dh: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth: string
+          created_at?: string
+          diaper?: boolean
+          endpoint: string
+          feed?: boolean
+          id?: string
+          last_sent_at?: string | null
+          medication?: boolean
+          p256dh: string
+          user_id?: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          diaper?: boolean
+          endpoint?: string
+          feed?: boolean
+          id?: string
+          last_sent_at?: string | null
+          medication?: boolean
+          p256dh?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       rate_limit_hits: {
         Row: {
           action: string
@@ -1959,6 +2018,15 @@ export type Database = {
       my_household_ids_for: { Args: { p_area: string }; Returns: string[] }
       purge_anonymous_users: { Args: { p_days?: number }; Returns: number }
       purge_audit_logs: { Args: { p_keep?: string }; Returns: number }
+      push_claim: {
+        Args: { p_gone?: string[]; p_items: Json; p_secret: string }
+        Returns: Json
+      }
+      push_mark_sent: {
+        Args: { p_ids: string[]; p_secret: string }
+        Returns: undefined
+      }
+      push_tick_data: { Args: { p_secret: string }; Returns: Json }
       remove_household_member: {
         Args: { p_user_id: string }
         Returns: undefined
@@ -1966,6 +2034,17 @@ export type Database = {
       revoke_household_invitation: {
         Args: { p_invitation_id: string }
         Returns: undefined
+      }
+      save_push_subscription: {
+        Args: {
+          p_auth: string
+          p_diaper: boolean
+          p_endpoint: string
+          p_feed: boolean
+          p_medication: boolean
+          p_p256dh: string
+        }
+        Returns: string
       }
       search_care_places: {
         Args: {

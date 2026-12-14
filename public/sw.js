@@ -6,8 +6,11 @@
  * jour. Seuls sont gardés les fichiers statiques publics (scripts et styles
  * versionnés de Next.js, icônes) et la page « Hors ligne », affichée quand une
  * page ne peut pas être chargée faute de réseau.
+ *
+ * Notifications : affiche les rappels envoyés par le site (repas, change,
+ * médicament) ; un toucher ouvre la page indiquée (toujours sur ce site).
  */
-const VERSION = "baby360-v1";
+const VERSION = "baby360-v2";
 const STATIC_CACHE = `${VERSION}-static`;
 const OFFLINE_URL = "/hors-ligne";
 const PRECACHE = [OFFLINE_URL, "/icons/icon-192.png", "/icons/icon-512.png"];
@@ -64,4 +67,38 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).catch(() => caches.match(OFFLINE_URL).then((page) => page ?? Response.error())));
   }
+});
+
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || "Baby 360", {
+      body: data.body || "",
+      tag: data.tag || undefined,
+      renotify: Boolean(data.tag),
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      lang: "fr",
+      data: { url: data.url || "/tableau-de-bord" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || "/tableau-de-bord", self.location.origin);
+  if (target.origin !== self.location.origin) return;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (windows) => {
+      const open = windows.find((w) => new URL(w.url).origin === target.origin);
+      if (!open) return self.clients.openWindow(target.href);
+      await open.focus();
+      return open.navigate(target.href);
+    }),
+  );
 });

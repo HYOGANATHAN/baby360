@@ -1,13 +1,15 @@
 // Baby 360 - compile l'application pour la pile Supabase locale puis lance Playwright.
 // Prérequis : npm run supabase:start (Docker). Arguments transmis à Playwright.
 import { spawnSync } from "node:child_process";
-import { LOCAL_SUPABASE_URL, localAnonKey } from "./local-keys.mjs";
+import { LOCAL_SUPABASE_URL, localAnonKey, localPushEnv } from "./local-keys.mjs";
 
 const env = {
   ...process.env,
   NEXT_PUBLIC_SUPABASE_URL: LOCAL_SUPABASE_URL,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: localAnonKey(),
   NEXT_PUBLIC_SITE_URL: "http://localhost:3100",
+  // Notifications : clés de test publiques et envoi vers un serveur local du test
+  ...localPushEnv(),
 };
 
 try {

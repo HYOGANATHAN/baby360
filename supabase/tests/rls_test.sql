@@ -637,6 +637,36 @@ select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
 select tests.expect('soins : un autre foyer ne peut pas les retirer', (select count(*) from public.household_care_favorites) = 1);
 
 -- -----------------------------------------------------------------------------
+-- Notifications : abonnements personnels, journal et données de la tâche fermés
+-- -----------------------------------------------------------------------------
+select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
+select tests.expect('notifications : abonnement de l''appareil',
+  public.save_push_subscription('https://fcm.googleapis.com/fcm/send/test-a', repeat('A', 87), repeat('B', 22), true, true, true) is not null);
+select tests.expect('notifications : visible par son titulaire', (select count(*) from public.push_subscriptions) = 1);
+select tests.expect_error('notifications : pas d''insertion directe (adresse choisie par le site seulement)',
+  $q$insert into public.push_subscriptions (endpoint, p256dh, auth) values ('https://fcm.googleapis.com/x', repeat('A', 87), repeat('B', 22))$q$, array['42501']);
+select tests.expect_error('notifications : journal des envois inaccessible', 'select * from public.push_sent', array['42501']);
+select tests.expect_error('notifications : données de la tâche refusées sans secret', $q$select public.push_tick_data(repeat('y', 40))$q$, array['42501']);
+select tests.expect_error('notifications : réservation refusée sans secret', $q$select public.push_claim(repeat('y', 40), '[]')$q$, array['42501']);
+select tests.login('cccccccc-0000-4000-8000-000000000003');
+select tests.expect('notifications : un autre compte ne voit pas l''abonnement', (select count(*) from public.push_subscriptions) = 0);
+select tests.expect('notifications : le même appareil passe au compte qui s''y abonne',
+  public.save_push_subscription('https://fcm.googleapis.com/fcm/send/test-a', repeat('C', 87), repeat('D', 22), false, false, true) is not null);
+select tests.expect('notifications : abonnement repris par ce compte', (select count(*) from public.push_subscriptions) = 1);
+select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
+select tests.expect('notifications : l''ancien compte ne l''a plus', (select count(*) from public.push_subscriptions) = 0);
+reset role;
+insert into private.push_cron (id, secret_hash) values (1, extensions.digest('secret-de-test-secret-de-test-0123456789', 'sha256'))
+  on conflict (id) do update set secret_hash = excluded.secret_hash;
+set role anon;
+select set_config('request.jwt.claim.sub', '', true);
+select tests.expect('notifications : la tâche lit ses données avec le secret',
+  jsonb_array_length(public.push_tick_data('secret-de-test-secret-de-test-0123456789') -> 'subscriptions') = 1);
+select tests.expect_error('notifications : mauvais secret refusé', $q$select public.push_tick_data('mauvais-secret-mauvais-secret-0123456789')$q$, array['42501']);
+select tests.expect_error('notifications : abonnements illisibles sans compte', 'select * from public.push_subscriptions', array['42501']);
+select tests.expect_error('notifications : schéma privé fermé', 'select * from private.push_cron', array['42501']);
+
+-- -----------------------------------------------------------------------------
 -- Visiteur non connecté : aucun accès
 -- -----------------------------------------------------------------------------
 reset role;

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
+import { NotificationSettings } from "@/components/pwa/notification-settings";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAppContext } from "@/lib/auth/dal";
 import { DeleteAccountForm } from "./account-forms";
@@ -75,6 +76,16 @@ export default async function SettingsPage() {
             <Link href="/famille" className="text-sm font-semibold text-sage-strong hover:underline">
               Ajouter un membre, régler les droits →
             </Link>
+          </CardContent>
+        </Card>
+
+        <Card id="notifications" className="scroll-mt-24">
+          <CardHeader>
+            <CardTitle>Notifications</CardTitle>
+            <CardDescription>Rappels de repas, de change et de médicament sur ce téléphone, même application fermée.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <NotificationSettings />
           </CardContent>
         </Card>
 

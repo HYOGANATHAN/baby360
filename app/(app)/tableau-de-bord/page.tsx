@@ -6,6 +6,7 @@ import { BabySwitcher } from "@/components/baby/baby-switcher";
 import { NoBabyCard } from "@/components/baby/no-baby-card";
 import { Elapsed } from "@/components/tracking/elapsed";
 import { QuickAdd } from "@/components/tracking/quick-add";
+import { PushPrompt } from "@/components/pwa/push-prompt";
 import { RealtimeRefresh } from "@/components/tracking/realtime-refresh";
 import { RunningTimers } from "@/components/tracking/running-timers";
 import { AddToListButton } from "@/components/stock/stock-forms";
@@ -223,6 +224,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/tablea
             </CardContent>
           </Card>
         )}
+
+        {canTrack && <PushPrompt />}
 
         {canTrack && (
           <RunningTimers

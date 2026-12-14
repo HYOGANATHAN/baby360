@@ -84,6 +84,14 @@ Les informations de santé d'un enfant sont des données sensibles au sens du RG
 - HSTS (production), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` (caméra, micro, paiement coupés ; géolocalisation permise au site seul, pour « Autour de moi »), en-tête `X-Powered-By` retiré.
 - Limitation de débit par utilisateur, comptée en base (commune à toutes les instances) : invitations 10/h, documents 30/h, photos 20/h, export 5/h, suppression 5/h.
 
+## Notifications
+
+- Web Push standard, sans dépendance : message chiffré pour l'appareil (RFC 8291, aes128gcm) et signé par le site (VAPID, RFC 8292). Le service de notification (Google, Apple, Microsoft, Mozilla) ne lit pas le contenu ; il contient seulement le prénom du bébé, l'heure prévue et, pour un médicament, son nom et sa dose.
+- Le site n'envoie qu'aux services de notification connus, en HTTPS (`lib/push/endpoints.ts`) : une adresse enregistrée par un tiers ne peut pas viser un service interne. Vérifié à l'abonnement et à chaque envoi.
+- La tâche planifiée (pg_cron de Supabase, chaque minute) appelle `/notifications/envoi` avec `CRON_SECRET` ; la base vérifie elle-même ce secret (empreinte dans le schéma `private`) avant de rendre les données utiles aux rappels. Aucune clé de service Supabase n'est donnée au site.
+- Clés : `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (publique), `VAPID_PRIVATE_KEY` et `CRON_SECRET` (secrets, dans Vercel seulement), générées par `node scripts/notifications-keys.mjs` dans `.env.local` sans être affichées. Le secret de la tâche est gardé chiffré dans Vault côté Supabase.
+- Notification d'essai limitée à 10 par heure et par compte. Un appareil désabonné (réponse 404 ou 410) est oublié.
+
 ## Reste à faire
 
 | Sujet | Phase |
