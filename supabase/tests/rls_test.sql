@@ -637,6 +637,53 @@ select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
 select tests.expect('soins : un autre foyer ne peut pas les retirer', (select count(*) from public.household_care_favorites) = 1);
 
 -- -----------------------------------------------------------------------------
+-- Mes soignants : partagés par le foyer (domaine santé), adresse e-mail vérifiée
+-- -----------------------------------------------------------------------------
+select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
+set role authenticated;
+insert into public.care_contacts (household_id, kind, name, phone, email, created_by)
+  select ha, 'pediatrician', 'Dr Test', '01 02 03 04 05', 'dr.test@exemple.test', 'cccccccc-0000-4000-8000-000000000003' from ctx;
+select tests.expect('soignants : ajouté au foyer, auteur imposé par la base',
+  (select created_by from public.care_contacts where name = 'Dr Test') = 'aaaaaaaa-0000-4000-8000-000000000001');
+select tests.expect_error('soignants : e-mail invalide refusé',
+  $q$insert into public.care_contacts (household_id, kind, name, email) select ha, 'pharmacy', 'Pharmacie', 'pas-un-email' from ctx$q$, array['23514']);
+select tests.expect_error('soignants : type inconnu refusé',
+  $q$insert into public.care_contacts (household_id, kind, name) select ha, 'garage', 'X' from ctx$q$, array['23514']);
+select tests.expect_error('soignants : dans un autre foyer refusé',
+  $q$insert into public.care_contacts (household_id, kind, name) select hc, 'pharmacy', 'X' from ctx$q$, array['42501']);
+select tests.login('bbbbbbbb-0000-4000-8000-000000000002');
+update public.care_contacts set notes = 'Le mardi';
+select tests.expect('soignants : l''autre parent le voit et le modifie',
+  (select count(*) from public.care_contacts where notes = 'Le mardi') = 1);
+select tests.login('cccccccc-0000-4000-8000-000000000003');
+select tests.expect('soignants : invisible pour un autre foyer', (select count(*) from public.care_contacts) = 0);
+delete from public.care_contacts;
+select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
+select tests.expect('soignants : un autre foyer ne peut pas le supprimer', (select count(*) from public.care_contacts) = 1);
+delete from public.care_contacts;
+
+-- Lait infantile déduit à chaque biberon (fraction de boîte, corrigée si le biberon change)
+insert into public.inventories (household_id, name, category, unit, deduct_on_bottle, ml_per_unit)
+  select ha, 'Lait test', 'formula', 'boîtes', true, 5600 from ctx;
+insert into public.inventory_movements (household_id, inventory_id, kind, quantity)
+  select ha, (select id from public.inventories where name = 'Lait test'), 'initial', 2 from ctx;
+insert into public.baby_events (id, household_id, baby_id, type, started_at, data)
+  select 'b0000000-0000-4000-8000-00000000f001', ha, 'b0000000-0000-4000-8000-0000000000b1', 'bottle', now() - interval '1 hour', '{"volume_ml": 140, "milk_type": "formula"}' from ctx;
+select tests.expect('lait : 140 ml retirent 0,025 boîte',
+  (select remaining from public.inventory_levels where name = 'Lait test') = 1.975);
+update public.baby_events set data = '{"volume_ml": 140, "milk_type": "breast_milk"}' where id = 'b0000000-0000-4000-8000-00000000f001';
+select tests.expect('lait : un biberon de lait maternel ne compte pas',
+  (select remaining from public.inventory_levels where name = 'Lait test') = 2);
+select tests.expect_error('lait : déduction sans ml par boîte refusée',
+  $q$insert into public.inventories (household_id, name, category, unit, deduct_on_bottle) select ha, 'Lait sans ml', 'formula', 'boîtes', true from ctx$q$, array['23514']);
+select tests.expect_error('lait : déduction réservée au lait infantile',
+  $q$insert into public.inventories (household_id, name, category, unit, deduct_on_bottle, ml_per_unit) select ha, 'Lingettes x', 'wipes', 'lingettes', true, 500 from ctx$q$, array['23514']);
+delete from public.baby_events where id = 'b0000000-0000-4000-8000-00000000f001';
+reset role;
+delete from public.inventories where name = 'Lait test';
+set role authenticated;
+
+-- -----------------------------------------------------------------------------
 -- Notifications : abonnements personnels, journal et données de la tâche fermés
 -- -----------------------------------------------------------------------------
 select tests.login('aaaaaaaa-0000-4000-8000-000000000001');

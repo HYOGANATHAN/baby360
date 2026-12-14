@@ -52,6 +52,9 @@ export const inventorySchema = z
       .transform((v) => v ?? null),
     initial_quantity: optionalNumber(0, 100_000, "Quantité actuelle"),
     deduct_on_diaper_change: checkbox,
+    // Lait infantile : ml de biberon préparés avec une boîte (inscrit sur la boîte) ; déduction à chaque biberon
+    deduct_on_bottle: checkbox,
+    ml_per_unit: optionalNumber(100, 20_000, "Ml par boîte"),
     // Lait en poudre (ou autre produit daté) : péremption et ouverture de la boîte en cours
     expires_on: optionalDay("Date de péremption"),
     opened_on: optionalDay("Date d'ouverture"),
@@ -60,6 +63,11 @@ export const inventorySchema = z
     path: ["deduct_on_diaper_change"],
     error: "La déduction automatique ne concerne que les couches.",
   })
+  .refine((v) => !v.deduct_on_bottle || v.category === "formula", {
+    path: ["deduct_on_bottle"],
+    error: "La déduction à chaque biberon ne concerne que le lait infantile.",
+  })
+  .refine((v) => !v.deduct_on_bottle || v.ml_per_unit !== null, { path: ["ml_per_unit"], error: "Indiquez les ml de biberon par boîte (inscrit sur la boîte)." })
   .refine((v) => v.size_label === null || v.category === "diapers", { path: ["size_label"], error: "La taille ne concerne que les couches." })
   .refine((v) => !v.opened_on || !v.expires_on || v.opened_on <= v.expires_on, { path: ["opened_on"], error: "Ouverte après la date de péremption ?" })
   // Unité laissée vide : celle de la catégorie (« couches », « lingettes »…).

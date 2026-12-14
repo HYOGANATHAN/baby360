@@ -64,27 +64,35 @@ describe("rapport de suivi", () => {
     };
   };
 
-  it("7 jours : une page, titre, synthèse, jour en cours signalé, croissance", () => {
+  it("7 jours : titre, synthèse, jour en cours signalé, croissance avec courbes", () => {
     const bytes = buildTrackingReport(input(7));
     const pdf = latin1(bytes);
     checkStructure(pdf);
-    expect(pdf).toContain("/Count 1");
+    expect(pdf).toContain("/Count 2");
+    // Courbes poids et taille : zones OMS (surfaces), médiane en pointillés, mesures reliées et points
+    expect(pdf).toContain("(Poids \\(kg\\)) Tj");
+    expect(pdf).toContain("(Taille \\(cm\\)) Tj");
+    expect(pdf.match(/ h f\n/g)?.length).toBeGreaterThanOrEqual(4);
+    expect(pdf).toContain("[3 2] 0 d");
+    expect(pdf.match(/ c f\n/g)?.length).toBe(4); // 2 mesures × 2 courbes
+    expect(pdf).toContain("Zones de r\\351f\\351rence de l'OMS");
     expect(pdf).toContain("(Rapport de suivi de L\\351a) Tj");
     expect(pdf).toContain("aujourd'hui en cours");
     expect(pdf).toContain("\\(en cours\\)");
     expect(pdf).toContain("(Repas par jour) Tj");
     expect(pdf).toContain("(P\\351rim\\350tre cr\\342nien) Tj");
     expect(pdf).toContain("\\(naissance\\)");
-    expect(pdf).toContain("(Page 1/1) Tj");
+    expect(pdf).toContain("(Page 1/2) Tj");
     expect(pdf).toContain("Document de suivi personnel");
     if (process.env.REPORT_SAMPLE) writeFileSync(process.env.REPORT_SAMPLE, bytes);
   });
 
-  it("30 jours : le tableau continue sur une 2e page, numérotée", () => {
+  it("30 jours : le tableau continue sur les pages suivantes, numérotées", () => {
     const pdf = latin1(buildTrackingReport(input(30)));
     checkStructure(pdf);
-    expect(pdf).toContain("/Count 2");
-    expect(pdf).toContain("(Page 2/2) Tj");
+    const pages = Number(pdf.match(/\/Count (\d+)/)?.[1]);
+    expect(pages).toBeGreaterThanOrEqual(2);
+    expect(pdf).toContain(`(Page ${pages}/${pages}) Tj`);
     expect(pdf.match(/\(dont selles\) Tj/g)?.length).toBe(2); // en-tête du tableau répété
   });
 
@@ -142,7 +150,7 @@ describe("rapport de suivi", () => {
 
     const empty = latin1(buildTrackingReport({ ...input(7), medication: { treatments: [], doses: [], more: 0 } }));
     expect(empty).toContain("(Aucun m\\351dicament not\\351 sur la p\\351riode.) Tj");
-    expect(empty).toContain("/Count 1");
+    expect(empty).toContain("/Count 2");
   });
 
   it("nom de fichier et durées acceptées", () => {

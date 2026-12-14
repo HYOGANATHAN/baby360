@@ -1,8 +1,8 @@
 /**
  * Rappels à envoyer maintenant (fonction pure, testable) :
- * - repas et change : 10 min avant l'heure prévue (même calcul que « Prochain
- *   repas » et « Prochain change » de l'accueil), puis 10 min après si rien n'a
- *   été noté entre-temps (une nouvelle saisie déplace l'heure prévue) ;
+ * - repas et change : relance 10 min après l'heure prévue (même calcul que
+ *   « Prochain repas » et « Prochain change » de l'accueil) si rien n'a été noté
+ *   entre-temps (une nouvelle saisie déplace l'heure prévue) ;
  * - médicament : 20 min avant chaque prise d'un traitement pas encore donnée.
  * Chaque rappel a une clé stable : il n'est envoyé qu'une fois par personne.
  */
@@ -12,7 +12,6 @@ import { formatTime, parisDayKey } from "@/lib/time";
 import type { EventType } from "@/lib/tracking/events";
 import { nextDiaper, nextFeed } from "@/lib/tracking/rhythm";
 
-export const FEED_DIAPER_BEFORE_MIN = 10;
 export const FEED_DIAPER_AFTER_MIN = 10;
 export const MEDICATION_BEFORE_MIN = 20;
 /** Tâche planifiée en retard : le rappel part encore pendant ce délai, puis il est abandonné (jamais de rappel périmé). */
@@ -73,15 +72,7 @@ export function dueReminders({ babies, events, treatments, now }: { babies: Tick
       if (!next) continue;
       const at = next.getTime();
       const time = formatTime(next);
-      if (within(now, at - FEED_DIAPER_BEFORE_MIN * MIN, at)) {
-        out.push({
-          kind,
-          babyId: baby.id,
-          key: `${kind}-avant:${baby.id}:${stamp(next)}`,
-          userIds,
-          message: { title: `${what} de ${name} dans ${FEED_DIAPER_BEFORE_MIN} min`, body: `${detail} vers ${time}.`, url: "/tableau-de-bord", tag: `${kind}-${baby.id}` },
-        });
-      } else if (within(now, at + FEED_DIAPER_AFTER_MIN * MIN)) {
+      if (within(now, at + FEED_DIAPER_AFTER_MIN * MIN)) {
         out.push({
           kind,
           babyId: baby.id,

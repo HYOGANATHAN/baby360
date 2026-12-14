@@ -425,6 +425,62 @@ export type Database = {
           },
         ]
       }
+      care_contacts: {
+        Row: {
+          address: string | null
+          created_at: string
+          created_by: string | null
+          email: string | null
+          household_id: string
+          id: string
+          kind: string
+          name: string
+          notes: string | null
+          phone: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          created_at?: string
+          created_by?: string | null
+          email?: string | null
+          household_id: string
+          id?: string
+          kind: string
+          name: string
+          notes?: string | null
+          phone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          created_by?: string | null
+          email?: string | null
+          household_id?: string
+          id?: string
+          kind?: string
+          name?: string
+          notes?: string | null
+          phone?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "care_contacts_created_by_fkey"
+            columns: ["created_by"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "care_contacts_household_id_fkey"
+            columns: ["household_id"]
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       care_places: {
         Row: {
           address: string | null
@@ -944,11 +1000,13 @@ export type Database = {
           category: string
           created_at: string
           created_by: string | null
+          deduct_on_bottle: boolean
           deduct_on_diaper_change: boolean
           expires_on: string | null
           household_id: string
           id: string
           is_active: boolean
+          ml_per_unit: number | null
           name: string
           opened_on: string | null
           product_id: string | null
@@ -961,11 +1019,13 @@ export type Database = {
           category: string
           created_at?: string
           created_by?: string | null
+          deduct_on_bottle?: boolean
           deduct_on_diaper_change?: boolean
           expires_on?: string | null
           household_id: string
           id?: string
           is_active?: boolean
+          ml_per_unit?: number | null
           name: string
           opened_on?: string | null
           product_id?: string | null
@@ -977,11 +1037,13 @@ export type Database = {
           category?: string
           created_at?: string
           created_by?: string | null
+          deduct_on_bottle?: boolean
           deduct_on_diaper_change?: boolean
           expires_on?: string | null
           household_id?: string
           id?: string
           is_active?: boolean
+          ml_per_unit?: number | null
           name?: string
           opened_on?: string | null
           product_id?: string | null
@@ -1829,11 +1891,13 @@ export type Database = {
         Row: {
           category: string | null
           consumed_14d: number | null
+          deduct_on_bottle: boolean | null
           deduct_on_diaper_change: boolean | null
           expires_on: string | null
           first_movement_at: string | null
           household_id: string | null
           inventory_id: string | null
+          ml_per_unit: number | null
           name: string | null
           opened_on: string | null
           product_id: string | null

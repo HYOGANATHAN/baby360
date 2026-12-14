@@ -1,6 +1,8 @@
 import "server-only";
 import { monthEndExclusive, monthStart } from "@/lib/budget";
+import { CONSUMPTION_WINDOW_DAYS } from "@/lib/stock-consumption";
 import { createClient } from "@/lib/supabase/server";
+import { addDays, parisDayKey, startOfParisDay } from "@/lib/time";
 
 /** Lectures du foyer (stocks, courses, budget). RLS limite au foyer de l'utilisateur. */
 
@@ -16,17 +18,19 @@ export type StockRow = {
   deduct_on_diaper_change: boolean;
   expires_on: string | null;
   opened_on: string | null;
+  deduct_on_bottle: boolean;
+  ml_per_unit: number | null;
 };
 
 export async function getStockLevels(householdId: string): Promise<StockRow[]> {
   const supabase = await createClient();
   const base = "inventory_id, name, category, unit, size_label, remaining, consumed_14d, first_movement_at, deduct_on_diaper_change";
-  let { data, error } = await supabase.from("inventory_levels").select(`${base}, expires_on, opened_on`).eq("household_id", householdId).order("name");
+  let { data, error } = await supabase.from("inventory_levels").select(`${base}, expires_on, opened_on, deduct_on_bottle, ml_per_unit`).eq("household_id", householdId).order("name");
   if (error) {
     // Dates de boîte absentes (migration 0024 pas encore appliquée) : stocks sans dates plutôt qu'une page en erreur.
     const retry = await supabase.from("inventory_levels").select(base).eq("household_id", householdId).order("name");
     if (retry.error) throw new Error("Impossible de charger les stocks.");
-    data = retry.data.map((r) => ({ ...r, expires_on: null, opened_on: null }));
+    data = retry.data.map((r) => ({ ...r, expires_on: null, opened_on: null, deduct_on_bottle: false, ml_per_unit: null }));
     error = null;
   }
   return (data ?? []).map((r) => ({
@@ -41,6 +45,8 @@ export async function getStockLevels(householdId: string): Promise<StockRow[]> {
     deduct_on_diaper_change: Boolean(r.deduct_on_diaper_change),
     expires_on: r.expires_on ?? null,
     opened_on: r.opened_on ?? null,
+    deduct_on_bottle: Boolean(r.deduct_on_bottle),
+    ml_per_unit: r.ml_per_unit == null ? null : Number(r.ml_per_unit),
   }));
 }
 
@@ -106,4 +112,19 @@ export async function getMilkStocks(householdId: string) {
     .order("pumped_at", { ascending: true });
   if (error) throw new Error("Impossible de charger le stock de lait.");
   return data.map((r) => ({ ...r, id: r.id!, pumped_at: r.pumped_at!, storage: r.storage!, volume_ml: r.volume_ml!, remaining_ml: r.remaining_ml! }));
+}
+
+/** Changes de couche et biberons du foyer sur les 30 derniers jours (consommation, RLS). */
+export async function getConsumptionEvents(householdId: string, now = new Date()) {
+  const supabase = await createClient();
+  const from = startOfParisDay(addDays(parisDayKey(now), -(CONSUMPTION_WINDOW_DAYS - 1))).toISOString();
+  const { data, error } = await supabase
+    .from("baby_events")
+    .select("type, started_at, data")
+    .eq("household_id", householdId)
+    .in("type", ["diaper", "bottle"])
+    .gte("started_at", from)
+    .limit(5000);
+  if (error) return [];
+  return (data ?? []).map((e) => ({ type: e.type, started_at: e.started_at, data: (e.data ?? null) as Record<string, unknown> | null }));
 }

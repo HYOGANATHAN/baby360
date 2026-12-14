@@ -6,7 +6,9 @@ import { StockStatusBadge } from "@/components/stock/stock-status";
 import { StockVoiceEntry } from "@/components/stock/stock-voice";
 import { RealtimeRefresh } from "@/components/tracking/realtime-refresh";
 import { getAppContext, requireArea } from "@/lib/auth/dal";
-import { getRecentMovements, getStockLevels } from "@/lib/household/queries";
+import { ConsumptionCard } from "@/components/stock/consumption-card";
+import { getConsumptionEvents, getRecentMovements, getStockLevels } from "@/lib/household/queries";
+import { consumption } from "@/lib/stock-consumption";
 import { STOCK_CATEGORIES, autonomyLabel, dailyUse, formatQuantity, unitFor, needsAlert, stockStatus, type StockCategory } from "@/lib/stock";
 import { formatTime, parisDayKey, formatDate } from "@/lib/time";
 import { stockDateReminders } from "@/lib/reminders";
@@ -25,7 +27,14 @@ export default async function StocksPage() {
   const { household } = await getAppContext();
   const now = new Date();
   const today = parisDayKey(now);
-  const [stocks, movements] = await Promise.all([getStockLevels(household.id), getRecentMovements(household.id)]);
+  const [stocks, movements, consumptionEvents] = await Promise.all([
+    getStockLevels(household.id),
+    getRecentMovements(household.id),
+    getConsumptionEvents(household.id, now),
+  ]);
+  const used = consumption(consumptionEvents, now);
+  // Équivalent en boîtes : le stock de lait déduit à chaque biberon, sinon le premier qui indique ses ml par boîte
+  const mlPerBox = (stocks.find((s) => s.deduct_on_bottle) ?? stocks.find((s) => s.category === "formula" && s.ml_per_unit))?.ml_per_unit ?? null;
   const rows = stocks.map((s) => ({ ...s, status: stockStatus(s, now), perDay: dailyUse(s, now) }));
   const alerts = rows.filter((r) => needsAlert(r.status));
 
@@ -50,6 +59,8 @@ export default async function StocksPage() {
           {alerts.map((a) => a.name).join(", ")}.
         </p>
       )}
+
+      <ConsumptionCard diapers={used.diapers} formulaMl={used.formulaMl} mlPerBox={mlPerBox} />
 
       {rows.length === 0 ? (
         <div className="grid justify-items-start gap-3 rounded-[28px] glass ring-1 ring-white/70 p-6">
@@ -84,8 +95,21 @@ export default async function StocksPage() {
                   </p>
                   <p className="text-sm font-medium">{autonomyLabel(s, now)}</p>
                 </div>
+                {s.category === "formula" && s.ml_per_unit && s.remaining > 0 && (
+                  <p className="-mt-2 text-sm text-muted-foreground">
+                    ≈ {formatQuantity(Math.round((s.remaining * s.ml_per_unit) / 10) * 10)} ml de biberon ({formatQuantity(s.ml_per_unit)} ml par boîte)
+                  </p>
+                )}
                 <p className="text-xs text-muted-foreground">
-                  {s.perDay === null ? "Pas de consommation sur les 14 derniers jours." : `≈ ${formatQuantity(Math.round(s.perDay * 10) / 10)} par jour en moyenne (14 derniers jours).`}
+                  {s.perDay === null ? "Pas de consommation sur les 14 derniers jours." : `≈ ${formatQuantity(s.perDay < 1 ? Math.round(s.perDay * 100) / 100 : Math.round(s.perDay * 10) / 10)} par jour en moyenne (14 derniers jours).`}
+                  {s.deduct_on_bottle && (
+                    <>
+                      {" "}
+                      <span className="inline-flex items-center gap-1 font-medium text-sage-strong">
+                        <RefreshCwIcon className="size-3" aria-hidden /> Déduit à chaque biberon
+                      </span>
+                    </>
+                  )}
                   {s.deduct_on_diaper_change && (
                     <>
                       {" "}

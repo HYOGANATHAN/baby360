@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAppContext, getBabies } from "@/lib/auth/dal";
+import { CONTACT_KINDS, careContactSchema } from "@/lib/care/contacts";
 import { TRIAL_LOCKED } from "@/lib/auth/trial";
 import { MAX_DOCUMENT_BYTES } from "@/lib/health";
 import { RATE_LIMIT_MESSAGE, consumeRateLimit } from "@/lib/rate-limit";
@@ -90,6 +91,33 @@ export async function deleteDocument(id: string): Promise<{ ok: boolean }> {
     .select("storage_path");
   if (error || !data.length) return { ok: false };
   await removeFromStorage("medical-documents", data[0].storage_path);
+  revalidatePath("/sante", "layout");
+  return { ok: true };
+}
+
+/* ------------------------------ Mes soignants ------------------------------ */
+
+export async function saveCareContact(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { household } = await getAppContext();
+  const values = formValues(formData);
+  const parsed = careContactSchema.safeParse(values);
+  if (!parsed.success) return { status: "error", fieldErrors: toFieldErrors(parsed.error), values };
+  const { id, ...row } = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = id
+    ? await supabase.from("care_contacts").update(row).eq("id", id).eq("household_id", household.id).select("id")
+    : await supabase.from("care_contacts").insert({ ...row, household_id: household.id }).select("id");
+  if (error || !data?.length) return { status: "error", message: "L'enregistrement n'a pas abouti.", values };
+  revalidatePath("/sante", "layout");
+  return { status: "success", message: id ? "Modification enregistrée." : `${CONTACT_KINDS[row.kind]} ajouté.` };
+}
+
+export async function deleteCareContact(id: string): Promise<{ ok: boolean }> {
+  const { household } = await getAppContext();
+  if (!z.uuid().safeParse(id).success) return { ok: false };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("care_contacts").delete().eq("id", id).eq("household_id", household.id).select("id");
+  if (error || !data.length) return { ok: false };
   revalidatePath("/sante", "layout");
   return { ok: true };
 }

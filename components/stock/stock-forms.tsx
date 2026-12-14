@@ -30,6 +30,8 @@ export type Stock = {
   deduct_on_diaper_change: boolean;
   expires_on?: string | null;
   opened_on?: string | null;
+  deduct_on_bottle?: boolean;
+  ml_per_unit?: number | null;
 };
 
 const CATEGORY_OPTIONS = Object.entries(STOCK_CATEGORIES).map(([value, c]) => ({ value, label: c.label }));
@@ -92,6 +94,28 @@ export function InventoryForm({ stock, onDone, idPrefix = "stock" }: { stock?: S
           />
         )}
       </div>
+      <fieldset className="grid gap-3 rounded-2xl border p-3">
+        <legend className="px-1 text-sm font-medium">Lait infantile : déduit à chaque biberon</legend>
+        <FormField
+          id={id("ml-boite")}
+          name="ml_per_unit"
+          label="Ml de biberon par boîte"
+          inputMode="decimal"
+          hint="Inscrit sur la boîte (« permet de préparer … ml »), ou d'après la mesurette : environ 5 600 ml pour 800 g."
+          defaultValue={f.pick("ml_per_unit", stock?.ml_per_unit == null ? null : String(stock.ml_per_unit))}
+          errors={f.e.ml_per_unit}
+        />
+        <div>
+          <CheckboxField
+            name="deduct_on_bottle"
+            label="Retirer chaque biberon de lait infantile noté"
+            defaultChecked={f.checked("deduct_on_bottle", stock?.deduct_on_bottle ?? false)}
+          />
+          <p className={f.e.deduct_on_bottle ? "text-xs text-low" : "text-xs text-muted-foreground"}>
+            {f.e.deduct_on_bottle?.[0] ?? "Un seul stock de lait à la fois : cocher ici décoche l'autre. Le reste s'affiche en boîtes et en ml."}
+          </p>
+        </div>
+      </fieldset>
       <fieldset className="grid gap-3 rounded-2xl border p-3">
         <legend className="px-1 text-sm font-medium">Dates de la boîte (lait en poudre)</legend>
         <div className="grid gap-4 sm:grid-cols-2">

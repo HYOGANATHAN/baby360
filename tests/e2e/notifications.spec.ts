@@ -55,13 +55,13 @@ test.describe("notifications : rappels repas, change et médicament", () => {
       const [babyId, householdId] = psql(`select id || '|' || household_id from public.babies where household_id in
         (select household_id from public.household_members where user_id = '${userId}')`).split("|");
 
-      // Lina : repas toutes les 3 h, change toutes les 2 h. Biberon il y a 2 h 55 → repas dans 5 min ;
+      // Lina : repas toutes les 3 h, change toutes les 2 h. Biberon il y a 3 h 15 → repas en retard de 15 min ;
       // change il y a 2 h 15 → 15 min de retard ; Vitamine D dans 15 min.
       const now = new Date();
       psql(`
         update public.babies set feed_interval_min = 180, diaper_interval_min = 120 where id = '${babyId}';
         insert into public.baby_events (household_id, baby_id, type, started_at, data) values
-          ('${householdId}', '${babyId}', 'bottle', now() - interval '175 minutes', '{"volume_ml": 120}'),
+          ('${householdId}', '${babyId}', 'bottle', now() - interval '195 minutes', '{"volume_ml": 120}'),
           ('${householdId}', '${babyId}', 'diaper', now() - interval '135 minutes', '{"kind": "wet"}');
         insert into public.treatments (household_id, baby_id, name, dose, starts_on, morning, morning_at)
           values ('${householdId}', '${babyId}', 'Vitamine D', '1 goutte', '${parisDay(now)}', 1, '${parisClock(new Date(now.getTime() + 15 * 60_000))}');`);
@@ -88,7 +88,7 @@ test.describe("notifications : rappels repas, change et médicament", () => {
         expect(r.headers.authorization).toMatch(/^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=[\w-]{87}$/);
       }
       const messages = mine().map((r) => JSON.parse(decryptPayload(r.body, phone.getPrivateKey(), auth).toString()));
-      expect(messages.map((m) => m.title).sort()).toEqual(["Change de Lina : 10 min de retard", "Repas de Lina dans 10 min", "Vitamine D dans 20 min"]);
+      expect(messages.map((m) => m.title).sort()).toEqual(["Change de Lina : 10 min de retard", "Repas de Lina : 10 min de retard", "Vitamine D dans 20 min"]);
       expect(messages.find((m) => m.title.startsWith("Vitamine D")).body).toMatch(/^Prise du matin de Lina à \d{2}:\d{2} \(1 goutte\)\.$/);
       expect(messages.every((m) => m.url === "/tableau-de-bord")).toBe(true);
 

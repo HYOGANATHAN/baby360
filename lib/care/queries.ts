@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import type { CareContact } from "./contacts";
 import { type CareKind, type CarePlace, type Commune, type Radius, distanceKm } from "./search";
 
 export const CARE_RESULT_LIMIT = 100;
@@ -78,3 +79,15 @@ export const getCareSources = cache(async (): Promise<CareSource[]> => {
   const { data } = await supabase.from("care_sources").select("source, label, file_date, row_count").order("source");
   return (data ?? []) as CareSource[];
 });
+
+/** Mes soignants (saisis à la main, partagés par le foyer, RLS domaine santé). */
+export const getCareContacts = cache(async (): Promise<CareContact[]> => {
+  const supabase = await createClient();
+  const { data } = await supabase.from("care_contacts").select("id, kind, name, address, phone, email, notes").order("kind").order("name");
+  return (data ?? []) as CareContact[];
+});
+
+/** Soignants qui ont une adresse e-mail (destinataires proposés pour un envoi). */
+export async function getEmailContacts() {
+  return (await getCareContacts()).filter((c): c is CareContact & { email: string } => Boolean(c.email)).map(({ id, name, email, kind }) => ({ id, name, email, kind }));
+}

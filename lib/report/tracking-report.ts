@@ -4,6 +4,7 @@
  * entrée, octets PDF en sortie) : testable sans base ni navigateur.
  */
 import { formatAge } from "@/lib/baby/age";
+import { type GrowthMeasure, growthCurve } from "@/lib/growth/curves";
 import { PdfDocument, hex, textWidth, wrapText } from "@/lib/pdf/writer";
 import { formatDate as formatDateBase, formatDuration, formatTime } from "@/lib/time";
 import { SLOT_LABELS, type Treatment, dosesOn, isSlot, slotTimesLabel } from "@/lib/health/treatments";
@@ -22,6 +23,8 @@ export type ReportInput = {
     sex: string | null;
     birth_weight_kg: number | null;
     birth_length_cm: number | null;
+    /** Terme prévu : âge corrigé des courbes pour un bébé né avant terme. */
+    due_date?: string | null;
   };
   stats: DayStats[];
   avg: PeriodTotals;
@@ -77,6 +80,9 @@ const BRAND_SOFT = hex("#ddf4f2");
 const ZEBRA = hex("#f4f8f8");
 const RULE = hex("#cde2e2");
 const WHITE = hex("#ffffff");
+const BAND_OUTER = hex("#e2f3f1");
+const BAND_INNER = hex("#c2e5e1");
+const MEDIAN = hex("#5fa9a2");
 const CARD_TONES = [hex("#ddeffa"), hex("#e9e3f7"), hex("#f8dce6"), hex("#f6eedc")];
 
 const M = 40; // marge
@@ -237,6 +243,75 @@ export function buildTrackingReport(input: ReportInput): Uint8Array {
 
   // --- Croissance ------------------------------------------------------------
   heading("Croissance");
+  const sex = baby.sex === "male" || baby.sex === "female" ? baby.sex : null;
+  /** Courbe d'une mesure (zones OMS et mesures du bébé) dans le cadre (x0, top, w, h) ; false si aucune mesure. */
+  const growthChart = (x0: number, top: number, w: number, h: number, measure: Extract<GrowthMeasure, "weight" | "length">) => {
+    const points = growth.flatMap((g) => {
+      const value = measure === "weight" ? g.weight : g.length;
+      return value === null ? [] : [{ day: g.day, value }];
+    });
+    const title = measure === "weight" ? "Poids (kg)" : "Taille (cm)";
+    doc.text(x0, top + 10, title, { size: 10, bold: true, color: INK });
+    if (points.length === 0) {
+      doc.text(x0, top + 30, "Aucune mesure.", { size: 9, color: MUTED });
+      return false;
+    }
+    const curve = growthCurve({ measure, sex, birthDate: baby.birth_date, dueDate: baby.due_date ?? null, points, todayKey });
+    const values = curve.rows.flatMap((r) => [r.outer?.[0], r.outer?.[1], r.baby]).filter((v): v is number => v !== undefined && Number.isFinite(v));
+    const lo = Math.min(...values);
+    const hi = Math.max(...values);
+    const step = measure === "weight" ? (hi - lo > 12 ? 2 : 1) : hi - lo > 40 ? 10 : 5;
+    const yMin = Math.floor(lo / step) * step;
+    const yMax = Math.max(yMin + step, Math.ceil(hi / step) * step);
+    const [px0, px1, py0, py1] = [x0 + 26, x0 + w - 4, top + 20, top + h - 16];
+    const X = (age: number) => px0 + ((age - curve.xMin) / (curve.xMax - curve.xMin || 1)) * (px1 - px0);
+    const Y = (v: number) => py1 - ((v - yMin) / (yMax - yMin)) * (py1 - py0);
+
+    for (let v = yMin; v <= yMax + 1e-9; v += step) {
+      doc.line(px0, Y(v), px1, Y(v), RULE, 0.4);
+      doc.text(px0 - 4, Y(v) + 2.5, fr(v), { size: 7, color: MUTED, align: "right" });
+    }
+    const span = curve.xMax - curve.xMin;
+    const tick = span <= 6 ? 1 : span <= 12 ? 2 : span <= 24 ? 3 : 6;
+    for (let m = Math.ceil(curve.xMin / tick) * tick; m <= curve.xMax; m += tick) {
+      doc.line(X(m), py1, X(m), py1 + 3, MUTED, 0.5);
+      doc.text(X(m), py1 + 11, m === 0 ? "0" : `${m} m`, { size: 7, color: MUTED, align: "center" });
+    }
+
+    const ref = curve.rows.filter((r) => r.outer && r.inner && r.p50 !== undefined && r.age >= curve.xMin && r.age <= curve.xMax);
+    if (ref.length > 1) {
+      const band = (pick: (r: (typeof ref)[number]) => [number, number]) =>
+        doc.polygon([...ref.map((r) => [X(r.age), Y(pick(r)[1])] as const), ...[...ref].reverse().map((r) => [X(r.age), Y(pick(r)[0])] as const)], BAND_OUTER);
+      band((r) => r.outer!);
+      doc.polygon(
+        [...ref.map((r) => [X(r.age), Y(r.inner![1])] as const), ...[...ref].reverse().map((r) => [X(r.age), Y(r.inner![0])] as const)],
+        BAND_INNER,
+      );
+      doc.polyline(ref.map((r) => [X(r.age), Y(r.p50!)] as const), MEDIAN, 0.8, [3, 2]);
+    }
+    doc.line(px0, py1, px1, py1, MUTED, 0.6);
+    const mine = curve.rows.filter((r) => r.baby !== undefined).map((r) => [X(r.age), Y(r.baby!)] as const);
+    doc.polyline(mine, BRAND, 1.6);
+    for (const [x, y2] of mine) doc.dot(x, y2, 2.4, BRAND);
+    return true;
+  };
+
+  if (growth.length > 0) {
+    const chartW = (W - 2 * M - 18) / 2;
+    const chartH = 175;
+    ensure(chartH + 40);
+    growthChart(M, y, chartW, chartH, "weight");
+    growthChart(M + chartW + 18, y, chartW, chartH, "length");
+    y += chartH + 8;
+    paragraph(
+      sex
+        ? `Zones de référence de l'OMS : 3e–97e percentile (clair) et 15e–85e (foncé), médiane en pointillés. Points : mesures de ${baby.first_name}${baby.due_date ? " (âge corrigé si né avant terme)" : ""}. Âge en mois.`
+        : `Sexe non renseigné dans le profil : pas de zones de référence. Points : mesures de ${baby.first_name}. Âge en mois.`,
+      8,
+    );
+    y += 6;
+  }
+
   const recent = growth.slice(-10);
   if (recent.length === 0) {
     paragraph("Aucune mesure enregistrée.");

@@ -84,6 +84,13 @@ Les informations de santé d'un enfant sont des données sensibles au sens du RG
 - HSTS (production), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` (caméra, micro, paiement coupés ; géolocalisation permise au site seul, pour « Autour de moi »), en-tête `X-Powered-By` retiré.
 - Limitation de débit par utilisateur, comptée en base (commune à toutes les instances) : invitations 10/h, documents 30/h, photos 20/h, export 5/h, suppression 5/h.
 
+## Envoi par e-mail
+
+- Le site n'envoie aucun e-mail : il ouvre la messagerie de l'utilisateur (lien mailto:) avec un lien Supabase signé vers le fichier, valable 7 jours, créé seulement si la RLS autorise la lecture (domaine santé, et suivi pour le rapport). Toute personne qui reçoit le lien peut ouvrir le fichier jusqu'à son expiration : l'écran d'envoi le dit. Limite : 20 liens par heure et par compte.
+- Les rapports envoyés sont rangés dans l'espace privé du foyer (`envois/`) et effacés après 7 jours lors d'un envoi suivant. Essai sans compte : envoi indisponible.
+- Adresse lue sur un QR code : photo décodée sur l'appareil (lecteur du navigateur ou jsQR), rien n'est envoyé.
+- Prix en ligne (azlabs.ai, désactivé par défaut) : seuls des mots de recherche génériques partent vers l'API, réponse vérifiée, liens https uniquement ; la clé reste côté serveur (`AZLABS_API_KEY`).
+
 ## Notifications
 
 - Web Push standard, sans dépendance : message chiffré pour l'appareil (RFC 8291, aes128gcm) et signé par le site (VAPID, RFC 8292). Le service de notification (Google, Apple, Microsoft, Mozilla) ne lit pas le contenu ; il contient seulement le prénom du bébé, l'heure prévue et, pour un médicament, son nom et sa dose.

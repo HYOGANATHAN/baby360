@@ -145,6 +145,33 @@ export class PdfDocument {
     this.current.push(`${color(stroke)} RG ${num(width)} w ${num(x1)} ${num(this.height - y1)} m ${num(x2)} ${num(this.height - y2)} l S`);
   }
 
+  /** Surface fermée remplie (zones des courbes de croissance). */
+  polygon(points: readonly (readonly [number, number])[], fill: Rgb) {
+    if (points.length < 3) return;
+    const path = points.map(([x, y], i) => `${num(x)} ${num(this.height - y)} ${i === 0 ? "m" : "l"}`).join(" ");
+    this.current.push(`${color(fill)} rg ${path} h f`);
+  }
+
+  /** Ligne brisée ; dash : pointillés [trait, espace]. */
+  polyline(points: readonly (readonly [number, number])[], stroke: Rgb, width = 1, dash?: [number, number]) {
+    if (points.length < 2) return;
+    const path = points.map(([x, y], i) => `${num(x)} ${num(this.height - y)} ${i === 0 ? "m" : "l"}`).join(" ");
+    this.current.push(`${color(stroke)} RG ${num(width)} w 1 J 1 j ${dash ? `[${dash.map(num).join(" ")}] 0 d ` : ""}${path} S${dash ? " [] 0 d" : ""}`);
+  }
+
+  /** Disque plein (point de mesure), approché par 4 courbes de Bézier. */
+  dot(x: number, y: number, r: number, fill: Rgb) {
+    const k = 0.5523 * r;
+    const cy = this.height - y;
+    this.current.push(
+      `${color(fill)} rg ${num(x + r)} ${num(cy)} m ` +
+        `${num(x + r)} ${num(cy + k)} ${num(x + k)} ${num(cy + r)} ${num(x)} ${num(cy + r)} c ` +
+        `${num(x - k)} ${num(cy + r)} ${num(x - r)} ${num(cy + k)} ${num(x - r)} ${num(cy)} c ` +
+        `${num(x - r)} ${num(cy - k)} ${num(x - k)} ${num(cy - r)} ${num(x)} ${num(cy - r)} c ` +
+        `${num(x + k)} ${num(cy - r)} ${num(x + r)} ${num(cy - k)} ${num(x + r)} ${num(cy)} c f`,
+    );
+  }
+
   /** Fichier PDF 1.4 complet (objets, table xref, trailer). */
   toBytes(): Uint8Array {
     const objects: string[] = [];

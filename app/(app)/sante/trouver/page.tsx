@@ -3,6 +3,7 @@ import { ExternalLinkIcon, MapPinIcon, PhoneIcon, SearchIcon, SirenIcon } from "
 import Link from "next/link";
 import { ChipLinks } from "@/components/catalog/chip-links";
 import { FavoriteButton } from "@/components/catalog/favorite-button";
+import { CareContactsSection } from "@/components/care/care-contacts";
 import { CommuneCombobox } from "@/components/care/commune-combobox";
 import { LocateButton } from "@/components/care/locate-button";
 import { PageHeader } from "@/components/layout/page-header";
@@ -14,6 +15,7 @@ import {
   CARE_RESULT_LIMIT,
   type CareFavorite,
   getCareFavoriteIds,
+  getCareContacts,
   getCareFavorites,
   getCareSources,
   getCommune,
@@ -86,7 +88,8 @@ export default async function FindCarePage({ searchParams }: PageProps<"/sante/t
     } else unknownPlace = true;
   }
 
-  const [sources, favoriteIds, places, favorites] = await Promise.all([
+  const [contacts, sources, favoriteIds, places, favorites] = await Promise.all([
+    getCareContacts(),
     getCareSources(),
     getCareFavoriteIds(),
     origin && !favOnly ? searchCarePlaces(origin.lat, origin.lon, rayon, CARE_FILTERS[filtre].kinds) : Promise.resolve(null),
@@ -108,6 +111,8 @@ export default async function FindCarePage({ searchParams }: PageProps<"/sante/t
       <SectionTabs label="Santé" current="/sante/trouver" tabs={HEALTH_TABS} />
 
       <EmergencyNotice />
+
+      <CareContactsSection contacts={contacts} />
 
       <section aria-labelledby="care-search-title" className="relative z-20 mb-5 rounded-[28px] glass ring-1 ring-white/70 p-4 sm:p-5">
         <h2 id="care-search-title" className="mb-3 text-lg font-bold">

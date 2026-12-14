@@ -1,5 +1,7 @@
 import { DownloadIcon, ExternalLinkIcon, FileTextIcon, ImageIcon } from "lucide-react";
 import { ChipLinks } from "@/components/catalog/chip-links";
+import { SendByEmailButton } from "@/components/email/send-by-email";
+import { getEmailContacts } from "@/lib/care/queries";
 import { DeleteDocumentButton, UploadDocumentButton } from "@/components/health/health-forms";
 import { HealthNotice } from "@/components/health/health-notice";
 import { HEALTH_TABS, SectionTabs } from "@/components/layout/section-tabs";
@@ -22,6 +24,9 @@ export async function DocumentsView({ section, typeParam }: { section: DocSectio
   const docs = type ? all.filter((d) => d.doc_type === type) : all;
   const babyName = new Map(babies.map((b) => [b.id, b.first_name]));
   const present = new Set(all.map((d) => d.doc_type));
+  const contacts = user.isAnonymous ? [] : await getEmailContacts();
+  // Carte mutuelle et ordonnances : d'abord la pharmacie ; le reste : d'abord le pédiatre
+  const suggested = section === "mutuelle" || section === "ordonnances" ? "pharmacy" : "pediatrician";
 
   return (
     <>
@@ -111,6 +116,14 @@ export async function DocumentsView({ section, typeParam }: { section: DocSectio
                       >
                         <DownloadIcon className="size-4" aria-hidden /> Télécharger
                       </a>
+                      {!user.isAnonymous && (
+                        <SendByEmailButton
+                          target={{ type: "document", id: d.id, title: d.title, mutuelle: section === "mutuelle" }}
+                          contacts={contacts}
+                          suggested={suggested}
+                          label="Envoyer"
+                        />
+                      )}
                     </div>
                   </div>
                   <DeleteDocumentButton id={d.id} title={d.title} />

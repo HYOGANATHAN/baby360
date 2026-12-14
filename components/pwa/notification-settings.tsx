@@ -9,8 +9,8 @@ import { InstallAppButton } from "./install-app-button";
 import { ALL_PREFS, usePush } from "./use-push";
 
 const CHOICES: { key: keyof PushPrefs; label: string; hint: string }[] = [
-  { key: "feed", label: "Repas", hint: "10 min avant l'heure prévue, puis 10 min après si rien n'est noté" },
-  { key: "diaper", label: "Change", hint: "10 min avant l'heure prévue, puis 10 min après si rien n'est noté" },
+  { key: "feed", label: "Repas", hint: "Relance 10 min après l'heure prévue si rien n'est noté" },
+  { key: "diaper", label: "Change", hint: "Relance 10 min après l'heure prévue si rien n'est noté" },
   { key: "medication", label: "Médicament", hint: "20 min avant chaque prise d'un traitement" },
 ];
 

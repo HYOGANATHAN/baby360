@@ -8,6 +8,7 @@ import { GrowthCurveChart } from "@/components/stats/growth-curve";
 import { growthCurve, prematureOffsetDays } from "@/lib/growth/curves";
 import { dailyMilkGuide, milkGuideText } from "@/lib/growth/milk";
 import { computeAge } from "@/lib/baby/age";
+import { ReportSendButton } from "@/components/email/report-send";
 import { ReportForm } from "@/components/stats/report-form";
 import { CHART_COLORS } from "@/components/stats/colors";
 import { RealtimeRefresh } from "@/components/tracking/realtime-refresh";
@@ -116,7 +117,10 @@ export default async function StatsPage({ searchParams }: PageProps<"/statistiqu
           </Link>
         ))}
       </nav>
-      <ReportForm babyId={baby.id} defaultDays={period === "mois" ? 30 : 7} idPrefix="stats" />
+      <div className="flex flex-wrap items-center gap-2">
+        <ReportForm babyId={baby.id} defaultDays={period === "mois" ? 30 : 7} idPrefix="stats" />
+        <ReportSendButton babyId={baby.id} babyName={baby.first_name} />
+      </div>
       </div>
 
       <section aria-label="Moyennes" className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">

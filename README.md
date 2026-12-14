@@ -12,18 +12,19 @@ Application web gratuite, en français, qui réunit le suivi quotidien de bébé
 | --- | --- |
 | Inscription, connexion, mot de passe oublié, déconnexion | Déploiement (préparé, non réalisé) |
 | Profil bébé (plusieurs bébés par foyer), photo privée | Hébergement certifié HDS : aucune donnée de santé réelle |
-| Suivi : 10 types d'activités saisies à la main (biberon en plusieurs prises), historique modifiable | Notifications (e-mail, push) : les rappels s'affichent dans l'application |
+| Suivi : 10 types d'activités saisies à la main (biberon en plusieurs prises), historique modifiable | Rappels par e-mail (les notifications push, elles, sont en place) |
 | Tableau de bord du jour, statistiques 1 / 7 / 30 jours, courbes de croissance | Envoi de l'invitation par e-mail (le lien est à transmettre soi-même) |
 | Mise à jour en temps réel entre les deux parents | Courbes de référence OMS |
-| Comparateur de couches (prix par couche, livré, par taille), d'équipements (sécurité d'abord), favoris | |
+| Comparateur de couches (prix par couche, livré, par taille), d'équipements (sécurité d'abord), favoris ; essentiels 0-2 ans par âge (vers le catalogue et la liste de courses) | Prix en ligne azlabs.ai : branchement prêt, désactivé (API à fournir) |
 | Promotions en cours (filtres, tri, expiration automatique) ; administration du catalogue | |
-| Stocks : déduction automatique à chaque change, autonomie en jours, alertes, recomptage | |
+| Stocks : déduction automatique à chaque change et, pour le lait infantile, à chaque biberon ; autonomie en jours, alertes, recomptage ; consommation moyenne de couches et de lait par jour, 7 jours, mois | |
 | Liste de courses partagée en temps réel, alimentée depuis les alertes ; budget mensuel et dépenses | |
 | Dossier de santé (vaccins, traitements, allergies, notes) et documents privés (PDF, images, 10 Mo) | Mentions légales : champs à compléter par l'éditeur |
 | Stock de lait maternel (réfrigérateur, congélateur, repères de conservation indicatifs) | |
 | Export JSON des données, suppression du compte, politique de confidentialité | |
 | Calendrier partagé, rappels dans l'application ; foyer jusqu'à 8 membres (papa, maman, proches) avec droits on/off par domaine, invitation par lien, retrait ; tâches partagées | |
-| Trouver un soin : pédiatres, PMI, urgences pédiatriques, à 5–30 km (données FINESS et Annuaire Santé, `npm run data:soins`) | Horaires des urgences (non publiés en données ouvertes) |
+| Trouver un soin : pédiatres, PMI, urgences pédiatriques, à 5–30 km (données FINESS et Annuaire Santé, `npm run data:soins`) ; « Mes soignants » (pédiatre, médecin, pharmacie saisis à la main) | Horaires des urgences (non publiés en données ouvertes) |
+| Envoi par e-mail du rapport PDF (courbes de croissance OMS comprises), de la carte mutuelle ou d'une ordonnance : depuis sa messagerie, lien valable 7 jours ; adresse lue sur un QR code ou collée | Envoi d'e-mail par le site lui-même |
 | Schéma complet (31 tables) avec RLS testée, jeu de démonstration local | |
 
 La maquette HTML de l'application complète est dans [docs/maquette/baby360-maquette.html](docs/maquette/baby360-maquette.html) (s'ouvre directement dans un navigateur).
@@ -91,9 +92,19 @@ Baby 360 s'installe comme une application, depuis le site en ligne (HTTPS obliga
 
 L'application s'ouvre ensuite en plein écran depuis son icône. Sans réseau, elle affiche « Hors ligne » : les pages et les données ne sont jamais gardées sur l'appareil (seuls les fichiers statiques publics le sont). Le service worker n'est actif qu'en production (`npm run build` puis `npm start`, ou le site en ligne), pas avec `npm run dev`. Icônes : `node scripts/make-icons.mjs`.
 
+## Annuaire des pédiatres sur le site en ligne
+
+La page **Santé → Trouver un soin** lit l'annuaire public (pédiatres, PMI, urgences). Sur Supabase hébergé, il faut le charger une fois :
+
+1. Sur le PC : `npm run data:soins -- --no-load` (fichiers dans `supabase/deploy/care-data/`, déjà présents s'ils datent de moins d'une semaine).
+2. Supabase → **Table Editor**, pour chaque table dans cet ordre : `communes`, `care_places`, `care_sources` → menu « Insert » → **Import data from CSV** → choisir le fichier du même nom → « Import ».
+3. Recharger la page Trouver un soin : la recherche par ville fonctionne.
+
+Votre propre pédiatre (ou médecin, pharmacie) s'ajoute en haut de la même page avec **Ajouter un pédiatre** ; son e-mail sert ensuite à envoyer le rapport.
+
 ## Notifications (rappels repas, change, médicament)
 
-Rappels envoyés même application fermée : repas et change 10 min avant l'heure prévue (celle de « Prochain repas » et « Prochain change »), puis 10 min après si rien n'est noté ; médicament 20 min avant chaque prise d'un traitement. Chaque appareil les active dans **Paramètres → Notifications** (sur iPhone : application installée, iOS 16.4 ou plus).
+Rappels envoyés même application fermée : repas et change : relance 10 min après l'heure prévue (celle de « Prochain repas » et « Prochain change ») si rien n'est noté ; médicament 20 min avant chaque prise d'un traitement. Chaque appareil les active dans **Paramètres → Notifications** (sur iPhone : application installée, iOS 16.4 ou plus).
 
 Mise en service, une seule fois :
 

@@ -41,11 +41,12 @@ export function DemoNotice({ show }: { show: boolean }) {
   );
 }
 
-/** Onglets Couches / Équipements du comparateur. */
-export function ComparatorTabs({ current }: { current: "couches" | "equipements" }) {
+/** Onglets Couches / Équipements / Essentiels du comparateur. */
+export function ComparatorTabs({ current }: { current: "couches" | "equipements" | "essentiels" }) {
   const tabs = [
     { key: "couches", href: "/comparateur", label: "Couches" },
     { key: "equipements", href: "/comparateur/equipements", label: "Équipements" },
+    { key: "essentiels", href: "/comparateur/essentiels", label: "Essentiels 0-2 ans" },
   ] as const;
   return (
     <nav aria-label="Comparateur" className="mb-5 inline-flex rounded-full glass ring-1 ring-white/70 p-1">

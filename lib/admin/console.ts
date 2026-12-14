@@ -69,6 +69,7 @@ export const TABLE_LABELS: Record<string, { label: string; group: string }> = {
   promotions: { label: "Promotions", group: "Catalogue" },
   favorites: { label: "Favoris (produits et promotions)", group: "Catalogue" },
   household_care_favorites: { label: "Lieux de soins favoris des foyers", group: "Santé et calendrier" },
+  care_contacts: { label: "Soignants enregistrés par les foyers", group: "Santé et calendrier" },
   communes: { label: "Communes (données publiques)", group: "Annuaire de soins" },
   care_places: { label: "Pédiatres, PMI et urgences (données publiques)", group: "Annuaire de soins" },
   care_sources: { label: "Sources de l'annuaire", group: "Annuaire de soins" },

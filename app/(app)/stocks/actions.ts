@@ -52,6 +52,11 @@ export async function saveInventory(_prev: FormState, formData: FormData): Promi
     if (id) q = q.neq("id", id);
     await q;
   }
+  if (row.deduct_on_bottle) {
+    let q = supabase.from("inventories").update({ deduct_on_bottle: false }).eq("household_id", household.id).eq("deduct_on_bottle", true);
+    if (id) q = q.neq("id", id);
+    await q;
+  }
   if (id) {
     const { data, error } = await supabase.from("inventories").update(row).eq("id", id).eq("household_id", household.id).select("id");
     if (error || !data.length) {
@@ -149,7 +154,7 @@ export async function archiveInventory(id: string): Promise<{ ok: boolean }> {
   if (!inventory) return { ok: false };
   const { error } = await supabase
     .from("inventories")
-    .update({ is_active: false, deduct_on_diaper_change: false })
+    .update({ is_active: false, deduct_on_diaper_change: false, deduct_on_bottle: false })
     .eq("id", inventory.id);
   if (error) return { ok: false };
   refresh();

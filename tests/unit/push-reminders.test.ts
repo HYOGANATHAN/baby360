@@ -17,31 +17,30 @@ const at = (paris: string) => new Date(`2026-12-14T${paris}:00+01:00`);
 const run = (now: Date, extra: TickEvent[] = [], treatments: TickTreatment[] = []) => dueReminders({ babies: [baby], events: [...events, ...extra], treatments, now });
 
 describe("rappels à envoyer", () => {
-  it("repas : 10 min avant, puis 10 min après si rien n'est noté", () => {
-    expect(run(at("12:49")).filter((r) => r.kind === "feed")).toEqual([]);
-    const before = run(at("12:50")).find((r) => r.kind === "feed")!;
-    expect(before.key).toBe("feed-avant:b1:2026-12-14T12:00");
-    expect(before.message).toMatchObject({ title: "Repas de Lina dans 10 min", body: "Biberon ou tétée prévu vers 13:00.", url: "/tableau-de-bord" });
-    expect(before.userIds).toEqual(["u1", "u2"]);
-    expect(run(at("13:05")).filter((r) => r.kind === "feed")).toEqual([]); // entre les deux : rien
-    const after = run(at("13:12")).find((r) => r.kind === "feed")!;
+  it("repas : pas de rappel avant, relance 10 min après si rien n'est noté", () => {
+    for (const time of ["12:50", "12:59", "13:00", "13:09"]) expect(run(at(time)).filter((r) => r.kind === "feed")).toEqual([]);
+    const after = run(at("13:10")).find((r) => r.kind === "feed")!;
     expect(after.key).toBe("feed-apres:b1:2026-12-14T12:00");
-    expect(after.message.title).toBe("Repas de Lina : 10 min de retard");
+    expect(after.message).toMatchObject({
+      title: "Repas de Lina : 10 min de retard",
+      body: "Biberon ou tétée prévu vers 13:00, rien n'est encore noté. Touchez pour l'enregistrer.",
+      url: "/tableau-de-bord",
+    });
+    expect(after.userIds).toEqual(["u1", "u2"]);
     // Repas noté à 13 h 05 : plus de relance, le prochain est à 16 h 05
     expect(run(at("13:12"), [ev("bottle", "2026-12-14T12:05:00Z")]).filter((r) => r.kind === "feed")).toEqual([]);
   });
 
   it("tâche en retard : rappel envoyé dans les 15 min, jamais au-delà", () => {
-    expect(run(at("12:58")).some((r) => r.key.startsWith("feed-avant"))).toBe(true);
     expect(run(at("13:24")).some((r) => r.key.startsWith("feed-apres"))).toBe(true);
     expect(run(at("13:26")).some((r) => r.kind === "feed")).toBe(false);
   });
 
   it("change : mêmes règles, et biberon en cours (sans quantité) ignoré", () => {
-    expect(run(at("12:20")).find((r) => r.kind === "diaper")?.message.title).toBe("Change de Lina dans 10 min");
+    expect(run(at("12:20")).filter((r) => r.kind === "diaper")).toEqual([]);
     expect(run(at("12:40")).find((r) => r.kind === "diaper")?.message.title).toBe("Change de Lina : 10 min de retard");
     // Biberon commencé à 12 h 30 sans quantité : en cours, ne compte pas encore comme repas
-    expect(run(at("12:50"), [ev("bottle", "2026-12-14T11:30:00Z", { volume_ml: null })]).some((r) => r.key === "feed-avant:b1:2026-12-14T12:00")).toBe(true);
+    expect(run(at("13:10"), [ev("bottle", "2026-12-14T11:30:00Z", { volume_ml: null })]).some((r) => r.key === "feed-apres:b1:2026-12-14T12:00")).toBe(true);
   });
 
   it("médicament : 20 min avant la prise, pas si elle est déjà donnée", () => {
@@ -55,8 +54,8 @@ describe("rappels à envoyer", () => {
   });
 
   it("aucun destinataire, aucune activité : aucun rappel", () => {
-    expect(dueReminders({ babies: [{ ...baby, user_ids: null }], events, treatments: [], now: at("12:50") })).toEqual([]);
-    expect(dueReminders({ babies: [baby], events: [], treatments: [], now: at("12:50") })).toEqual([]);
+    expect(dueReminders({ babies: [{ ...baby, user_ids: null }], events, treatments: [], now: at("13:10") })).toEqual([]);
+    expect(dueReminders({ babies: [baby], events: [], treatments: [], now: at("13:10") })).toEqual([]);
   });
 });
 

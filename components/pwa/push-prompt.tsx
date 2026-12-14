@@ -27,7 +27,7 @@ export function PushPrompt() {
       </span>
       <p className="min-w-0 flex-1 text-sm">
         <span className="font-semibold">Être prévenu sur ce téléphone ?</span>
-        <span className="block text-xs text-muted-foreground">Repas et change : 10 min avant et 10 min après. Médicament : 20 min avant.</span>
+        <span className="block text-xs text-muted-foreground">Repas et change : relance 10 min après l&apos;heure prévue. Médicament : 20 min avant.</span>
       </p>
       <Button
         type="button"
