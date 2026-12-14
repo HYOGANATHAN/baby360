@@ -1,15 +1,15 @@
 "use client";
 
-import { ExternalLinkIcon, ListPlusIcon, TagIcon } from "lucide-react";
+import { ExternalLinkIcon, ListPlusIcon, StoreIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import type { ExternalOffer } from "@/lib/catalog/external-prices";
+import type { ExternalOffer } from "@/lib/catalog/azlabs";
 import { addEssentialToList, externalOffersFor } from "@/app/(app)/comparateur/essentiels/actions";
 
 const euro = (n: number) => n.toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
 
-export function EssentialActions({ id, name, canList, online }: { id: string; name: string; canList: boolean; online: boolean }) {
+export function EssentialActions({ id, name, canList, grocery }: { id: string; name: string; canList: boolean; grocery: boolean }) {
   const [pending, startTransition] = useTransition();
   const [offers, setOffers] = useState<ExternalOffer[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -36,9 +36,9 @@ export function EssentialActions({ id, name, canList, online }: { id: string; na
             <ListPlusIcon aria-hidden /> Liste de courses
           </Button>
         )}
-        {online && offers === null && (
-          <Button type="button" variant="outline" size="sm" onClick={prices} disabled={pending} aria-label={`Voir les prix en ligne : ${name}`}>
-            <TagIcon aria-hidden /> {pending ? "Recherche…" : "Prix en ligne"}
+        {grocery && offers === null && (
+          <Button type="button" variant="outline" size="sm" onClick={prices} disabled={pending} aria-label={`Prix en supermarché : ${name}`}>
+            <StoreIcon aria-hidden /> {pending ? "Recherche…" : "Prix en supermarché"}
           </Button>
         )}
       </div>
@@ -48,19 +48,38 @@ export function EssentialActions({ id, name, canList, online }: { id: string; na
         </p>
       )}
       {offers && (
-        <ul className="grid gap-1 text-sm" aria-label={`Prix en ligne : ${name}`}>
-          {offers.length === 0 && <li className="text-xs text-muted-foreground">Aucune offre trouvée.</li>}
-          {offers.map((o) => (
-            <li key={o.url} className="flex items-baseline justify-between gap-2">
-              <a href={o.url} target="_blank" rel="noopener noreferrer nofollow" className="min-w-0 truncate underline-offset-4 hover:underline">
-                {[o.brand, o.name].filter(Boolean).join(" ")}
-                {o.merchant && <span className="text-muted-foreground"> · {o.merchant}</span>}
-                <ExternalLinkIcon aria-hidden className="ml-1 inline size-3" />
-              </a>
-              <span className="shrink-0 font-semibold tabular-nums">{euro(o.priceEur)}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="grid gap-1">
+          <ul className="grid gap-1.5 text-sm" aria-label={`Prix en supermarché : ${name}`}>
+            {offers.length === 0 && <li className="text-xs text-muted-foreground">Aucun prix trouvé en supermarché.</li>}
+            {offers.map((o) => {
+              const label = [o.name, o.size].filter(Boolean).join(" · ");
+              return (
+                <li key={`${o.store}|${o.name}|${o.priceEur}`} className="flex items-baseline justify-between gap-2">
+                  <span className="min-w-0">
+                    {o.url ? (
+                      <a href={o.url} target="_blank" rel="noopener noreferrer nofollow" className="underline-offset-4 hover:underline">
+                        {label}
+                        <ExternalLinkIcon aria-hidden className="ml-1 inline size-3" />
+                      </a>
+                    ) : (
+                      label
+                    )}
+                    <span className="block text-xs text-muted-foreground">
+                      {o.store}
+                      {!o.inStock && " · en rupture"}
+                      {o.promotion && ` · ${o.promotion}`}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right tabular-nums">
+                    <strong>{euro(o.priceEur)}</strong>
+                    {o.oldPriceEur && <s className="block text-xs text-muted-foreground">{euro(o.oldPriceEur)}</s>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="text-xs text-muted-foreground">Prix relevés par AZ Labs, en magasin ou en drive : ils peuvent varier selon le lieu.</p>
+        </div>
       )}
     </div>
   );

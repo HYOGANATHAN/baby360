@@ -60,6 +60,7 @@ export default async function EssentialsPage({ searchParams }: PageProps<"/compa
       <p className="mb-5 text-sm text-muted-foreground">
         Liste indicative, à adapter à votre situation{baby ? ` (${baby.first_name} : ${ESSENTIAL_STAGES[stageForAge(Math.max(0, months))].label})` : ""}.
         {" "}« Prix réels » ouvre les comparateurs publics dans un nouvel onglet, avec seulement le nom du produit.
+        {online && " « Prix en supermarché » compare Leclerc, Auchan, Carrefour… (AZ Labs)."}
       </p>
 
       <ul className="grid gap-3 md:grid-cols-2" aria-label={`Essentiels ${ESSENTIAL_STAGES[stage].label}`}>
@@ -111,7 +112,7 @@ export default async function EssentialsPage({ searchParams }: PageProps<"/compa
                   ))}
                 </div>
                 <div className="mt-auto">
-                  <EssentialActions id={e.id} name={e.name} canList={areas.has("stocks")} online={online} />
+                  <EssentialActions id={e.id} name={e.name} canList={areas.has("stocks")} grocery={online && Boolean(e.grocery)} />
                 </div>
               </article>
             </li>

@@ -79,13 +79,14 @@ test.describe("soignants, envoi par e-mail, lait, essentiels", () => {
     await form.getByRole("button", { name: "Créer le stock" }).click();
     await expect(dialog(page)).toBeHidden();
 
-    // 140 ml de lait infantile et 2 changes notés (directement en base, comme depuis le suivi)
+    // 140 ml de lait infantile et 2 changes notés aujourd'hui (heure de Paris), directement en base comme depuis le suivi
+    const today = "date_trunc('day', now() at time zone 'Europe/Paris') at time zone 'Europe/Paris'";
     const [babyId, householdId, userId] = psql(`select b.id || '|' || b.household_id || '|' || u.id from public.babies b
       join public.household_members m on m.household_id = b.household_id join auth.users u on u.id = m.user_id where u.email = '${email}'`).split("|");
     psql(`insert into public.baby_events (household_id, baby_id, type, started_at, data, created_by) values
-      ('${householdId}', '${babyId}', 'bottle', now() - interval '1 hour', '{"volume_ml": 140, "milk_type": "formula"}', '${userId}'),
-      ('${householdId}', '${babyId}', 'diaper', now() - interval '2 hours', '{"kind": "wet"}', '${userId}'),
-      ('${householdId}', '${babyId}', 'diaper', now() - interval '3 hours', '{"kind": "wet"}', '${userId}');`);
+      ('${householdId}', '${babyId}', 'bottle', ${today} + interval '3 seconds', '{"volume_ml": 140, "milk_type": "formula"}', '${userId}'),
+      ('${householdId}', '${babyId}', 'diaper', ${today} + interval '2 seconds', '{"kind": "wet"}', '${userId}'),
+      ('${householdId}', '${babyId}', 'diaper', ${today} + interval '1 second', '{"kind": "wet"}', '${userId}');`);
     await page.reload();
     const stock = page.getByRole("article", { name: "Lait 1er âge" });
     await expect(stock.getByText("1,98")).toBeVisible();
@@ -115,6 +116,8 @@ test.describe("soignants, envoi par e-mail, lait, essentiels", () => {
     );
     await expect(prices.getByRole("link", { name: /leDénicheur/ })).toHaveAttribute("href", "https://ledenicheur.fr/search?search=gigoteuse%20b%C3%A9b%C3%A9");
     await expect(prices.getByRole("link", { name: /Google Shopping/ })).toHaveAttribute("target", "_blank");
+    // Sans clé AZ Labs (AZLABS_API_KEY), pas de bouton de prix en supermarché
+    await expect(page.getByRole("button", { name: /^Prix en supermarché/ })).toHaveCount(0);
     await list.getByRole("button", { name: "Ajouter à la liste de courses : Gigoteuse (turbulette)" }).click();
     await expect(page.getByText("Ajouté à la liste de courses.")).toBeVisible();
     await page.getByRole("link", { name: "12-24 mois" }).click();

@@ -4,15 +4,21 @@ import { revalidatePath } from "next/cache";
 import { getAccess, getAppContext, requireUser } from "@/lib/auth/dal";
 import { ESSENTIALS } from "@/lib/catalog/essentials";
 import { type ExternalOffer, searchExternalPrices } from "@/lib/catalog/external-prices";
+import { consumeRateLimit } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 
-/** Prix en ligne d'un essentiel (source externe, si elle est configurée). */
+/** Prix en supermarché d'un essentiel (AZ Labs), à la demande de l'utilisateur. */
 export async function externalOffersFor(essentialId: string): Promise<{ ok: true; offers: ExternalOffer[] } | { ok: false; message: string }> {
   await requireUser();
   const item = ESSENTIALS.find((e) => e.id === essentialId);
-  if (!item) return { ok: false, message: "Produit inconnu." };
-  const offers = await searchExternalPrices(item.query);
-  return offers === null ? { ok: false, message: "Prix en ligne indisponibles pour le moment." } : { ok: true, offers };
+  if (!item?.grocery) return { ok: false, message: "Produit inconnu." };
+  if (!(await consumeRateLimit("prices"))) return { ok: false, message: "Limite du jour atteinte pour les prix en supermarché. Réessayez demain." };
+  const res = await searchExternalPrices(item.grocery);
+  if (res.ok) return res;
+  return {
+    ok: false,
+    message: res.reason === "quota" ? "Le quota du jour du service de prix est atteint. Réessayez demain." : "Prix en supermarché indisponibles pour le moment.",
+  };
 }
 
 /** Ajoute un essentiel à la liste de courses (s'il n'y est pas déjà). */

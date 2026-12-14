@@ -15,7 +15,7 @@ Application web gratuite, en français, qui réunit le suivi quotidien de bébé
 | Suivi : 10 types d'activités saisies à la main (biberon en plusieurs prises), historique modifiable | Rappels par e-mail (les notifications push, elles, sont en place) |
 | Tableau de bord du jour, statistiques 1 / 7 / 30 jours, courbes de croissance | Envoi de l'invitation par e-mail (le lien est à transmettre soi-même) |
 | Mise à jour en temps réel entre les deux parents | Courbes de référence OMS |
-| Comparateur de couches (prix par couche, livré, par taille), d'équipements (sécurité d'abord), favoris ; essentiels 0-2 ans par âge (vers le catalogue, les prix réels d'idealo, leDénicheur et Google Shopping, et la liste de courses) | Prix en ligne azlabs.ai : branchement prêt, désactivé (API à fournir) |
+| Comparateur de couches (prix par couche, livré, par taille), d'équipements (sécurité d'abord), favoris ; essentiels 0-2 ans par âge (vers le catalogue, les prix réels d'idealo, leDénicheur et Google Shopping, les prix en supermarché AZ Labs, et la liste de courses) | |
 | Promotions en cours (filtres, tri, expiration automatique) ; administration du catalogue | |
 | Stocks : déduction automatique à chaque change et, pour le lait infantile, à chaque biberon ; autonomie en jours, alertes, recomptage ; consommation moyenne de couches et de lait par jour, 7 jours, mois | |
 | Liste de courses partagée en temps réel, alimentée depuis les alertes ; budget mensuel et dépenses | |
@@ -101,6 +101,14 @@ La page **Santé → Trouver un soin** lit l'annuaire public (pédiatres, PMI, u
 3. Recharger la page Trouver un soin : la recherche par ville fonctionne.
 
 Votre propre pédiatre (ou médecin, pharmacie) s'ajoute en haut de la même page avec **Ajouter un pédiatre** ; son e-mail sert ensuite à envoyer le rapport.
+
+## Prix en supermarché des essentiels (AZ Labs)
+
+Dans **Achats → Essentiels 0-2 ans**, le bouton **Prix en supermarché** compare les couches, les lingettes, les laits infantiles et le sérum physiologique chez Leclerc, Auchan, Carrefour… Il est fourni par l'API d'AZ Labs et n'apparaît que si la clé est définie.
+
+1. Sur https://azlabs.ai/account → **API Keys** : créer une clé (offre gratuite : 50 requêtes par jour, 250 par mois).
+2. Vercel → projet → **Settings → Environment Variables** : ajouter `AZLABS_API_KEY` avec la clé (Production), puis **Deployments → Redeploy**. En local, l'ajouter vous-même dans `.env.local`, puis relancer `npm run dev`.
+3. La clé reste sur le serveur : seul le nom générique du produit est envoyé. Les réponses sont gardées 6 heures, et chaque compte est limité à 15 recherches par jour, pour ménager le quota.
 
 ## Notifications (rappels repas, change, médicament)
 
