@@ -10,7 +10,7 @@
  * Notifications : affiche les rappels envoyés par le site (repas, change,
  * médicament) ; un toucher ouvre la page indiquée (toujours sur ce site).
  */
-const VERSION = "baby360-v2";
+const VERSION = "baby360-v3";
 const STATIC_CACHE = `${VERSION}-static`;
 const OFFLINE_URL = "/hors-ligne";
 const PRECACHE = [OFFLINE_URL, "/icons/icon-192.png", "/icons/icon-512.png"];
