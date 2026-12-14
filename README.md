@@ -15,7 +15,7 @@ Application web gratuite, en français, qui réunit le suivi quotidien de bébé
 | Suivi : 10 types d'activités saisies à la main (biberon en plusieurs prises), historique modifiable | Rappels par e-mail (les notifications push, elles, sont en place) |
 | Tableau de bord du jour, statistiques 1 / 7 / 30 jours, courbes de croissance | Envoi de l'invitation par e-mail (le lien est à transmettre soi-même) |
 | Mise à jour en temps réel entre les deux parents | Courbes de référence OMS |
-| Comparateur de couches (prix par couche, livré, par taille), d'équipements (sécurité d'abord), favoris ; essentiels 0-2 ans par âge (vers le catalogue et la liste de courses) | Prix en ligne azlabs.ai : branchement prêt, désactivé (API à fournir) |
+| Comparateur de couches (prix par couche, livré, par taille), d'équipements (sécurité d'abord), favoris ; essentiels 0-2 ans par âge (vers le catalogue, les prix réels d'idealo, leDénicheur et Google Shopping, et la liste de courses) | Prix en ligne azlabs.ai : branchement prêt, désactivé (API à fournir) |
 | Promotions en cours (filtres, tri, expiration automatique) ; administration du catalogue | |
 | Stocks : déduction automatique à chaque change et, pour le lait infantile, à chaque biberon ; autonomie en jours, alertes, recomptage ; consommation moyenne de couches et de lait par jour, 7 jours, mois | |
 | Liste de courses partagée en temps réel, alimentée depuis les alertes ; budget mensuel et dépenses | |

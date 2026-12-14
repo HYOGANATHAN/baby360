@@ -107,7 +107,14 @@ test.describe("soignants, envoi par e-mail, lait, essentiels", () => {
     await expect(page.getByRole("link", { name: "Essentiels 0-2 ans" })).toHaveAttribute("aria-current", "page");
     const list = page.getByRole("list", { name: "Essentiels 0-6 mois" });
     await expect(list.getByRole("article", { name: "Siège auto dos à la route" }).getByText(/règlement R129/)).toBeVisible();
-    await expect(list.getByRole("article", { name: "Couches" }).getByRole("link", { name: "Comparer" })).toHaveAttribute("href", "/comparateur");
+    await expect(list.getByRole("article", { name: "Couches" }).getByRole("link", { name: "Comparer", exact: true })).toHaveAttribute("href", "/comparateur");
+    const prices = list.getByRole("article", { name: "Gigoteuse (turbulette)" });
+    await expect(prices.getByRole("link", { name: "Comparer les prix sur idealo : Gigoteuse (turbulette) (nouvel onglet)" })).toHaveAttribute(
+      "href",
+      "https://www.idealo.fr/prechcat.html?q=gigoteuse%20b%C3%A9b%C3%A9",
+    );
+    await expect(prices.getByRole("link", { name: /leDénicheur/ })).toHaveAttribute("href", "https://ledenicheur.fr/search?search=gigoteuse%20b%C3%A9b%C3%A9");
+    await expect(prices.getByRole("link", { name: /Google Shopping/ })).toHaveAttribute("target", "_blank");
     await list.getByRole("button", { name: "Ajouter à la liste de courses : Gigoteuse (turbulette)" }).click();
     await expect(page.getByText("Ajouté à la liste de courses.")).toBeVisible();
     await page.getByRole("link", { name: "12-24 mois" }).click();

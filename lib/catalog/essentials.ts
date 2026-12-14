@@ -47,6 +47,18 @@ export const ESSENTIALS: Essential[] = [
   { id: "poussette-canne", stage: "12-24", name: "Poussette canne", why: "Légère et compacte pour les sorties.", category: "poussettes", safety: "norme EN 1888", query: "poussette canne" },
 ];
 
+/**
+ * Comparateurs de prix publics : recherche avec les seuls mots génériques de
+ * l'essentiel (« poussette canne »), rien sur l'utilisateur ni sur le bébé.
+ */
+export const PRICE_SITES = [
+  { name: "idealo", search: (q: string) => `https://www.idealo.fr/prechcat.html?q=${encodeURIComponent(q)}` },
+  { name: "leDénicheur", search: (q: string) => `https://ledenicheur.fr/search?search=${encodeURIComponent(q)}` },
+  { name: "Google Shopping", search: (q: string) => `https://www.google.com/search?udm=28&q=${encodeURIComponent(q)}` },
+] as const;
+
+export const priceLinks = (e: Pick<Essential, "query">) => PRICE_SITES.map((s) => ({ name: s.name, href: s.search(e.query) }));
+
 /** Étape conseillée d'après l'âge en mois. */
 export function stageForAge(months: number): EssentialStage {
   if (months < 6) return "naissance";

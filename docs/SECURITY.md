@@ -89,6 +89,7 @@ Les informations de santé d'un enfant sont des données sensibles au sens du RG
 - Le site n'envoie aucun e-mail : il ouvre la messagerie de l'utilisateur (lien mailto:) avec un lien Supabase signé vers le fichier, valable 7 jours, créé seulement si la RLS autorise la lecture (domaine santé, et suivi pour le rapport). Toute personne qui reçoit le lien peut ouvrir le fichier jusqu'à son expiration : l'écran d'envoi le dit. Limite : 20 liens par heure et par compte.
 - Les rapports envoyés sont rangés dans l'espace privé du foyer (`envois/`) et effacés après 7 jours lors d'un envoi suivant. Essai sans compte : envoi indisponible.
 - Adresse lue sur un QR code : photo décodée sur l'appareil (lecteur du navigateur ou jsQR), rien n'est envoyé.
+- Liens « Prix réels » des essentiels : simples liens sortants (nouvel onglet, noopener, noreferrer) avec les mots génériques du produit ; aucune donnée de l'utilisateur ni du bébé dans l'adresse.
 - Prix en ligne (azlabs.ai, désactivé par défaut) : seuls des mots de recherche génériques partent vers l'API, réponse vérifiée, liens https uniquement ; la clé reste côté serveur (`AZLABS_API_KEY`).
 
 ## Notifications

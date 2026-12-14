@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { ArrowRightIcon, ShieldCheckIcon } from "lucide-react";
+import { ArrowRightIcon, ExternalLinkIcon, ShieldCheckIcon } from "lucide-react";
 import Link from "next/link";
 import { ChipLinks, ComparatorTabs, DemoNotice } from "@/components/catalog/chip-links";
 import { EssentialActions } from "@/components/catalog/essential-actions";
 import { PageHeader } from "@/components/layout/page-header";
 import { computeAge } from "@/lib/baby/age";
 import { getAccess, getCurrentBaby } from "@/lib/auth/dal";
-import { ESSENTIALS, ESSENTIAL_STAGES, type EssentialStage, isEssentialStage, stageForAge } from "@/lib/catalog/essentials";
+import { ESSENTIALS, ESSENTIAL_STAGES, type EssentialStage, isEssentialStage, priceLinks, stageForAge } from "@/lib/catalog/essentials";
 import { externalPricesEnabled } from "@/lib/catalog/external-prices";
 import { bestOffer, deliveredPrice, formatEuro } from "@/lib/catalog/pricing";
 import { getCatalogProducts } from "@/lib/catalog/queries";
@@ -59,7 +59,7 @@ export default async function EssentialsPage({ searchParams }: PageProps<"/compa
       </div>
       <p className="mb-5 text-sm text-muted-foreground">
         Liste indicative, à adapter à votre situation{baby ? ` (${baby.first_name} : ${ESSENTIAL_STAGES[stageForAge(Math.max(0, months))].label})` : ""}.
-        {!online && " Prix en ligne : branchement à la source azlabs.ai prêt, pas encore activé."}
+        {" "}« Prix réels » ouvre les comparateurs publics dans un nouvel onglet, avec seulement le nom du produit.
       </p>
 
       <ul className="grid gap-3 md:grid-cols-2" aria-label={`Essentiels ${ESSENTIAL_STAGES[stage].label}`}>
@@ -94,9 +94,22 @@ export default async function EssentialsPage({ searchParams }: PageProps<"/compa
                       </>
                     )}
                   </p>
-                ) : (
-                  <p className="text-xs text-muted-foreground">Pas encore au catalogue.</p>
-                )}
+                ) : null}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                  <span className="font-semibold">Prix réels :</span>
+                  {priceLinks(e).map((l) => (
+                    <a
+                      key={l.name}
+                      href={l.href}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      aria-label={`Comparer les prix sur ${l.name} : ${e.name} (nouvel onglet)`}
+                      className="inline-flex items-center gap-1 font-medium text-primary underline-offset-4 hover:underline"
+                    >
+                      {l.name} <ExternalLinkIcon aria-hidden className="size-3" />
+                    </a>
+                  ))}
+                </div>
                 <div className="mt-auto">
                   <EssentialActions id={e.id} name={e.name} canList={areas.has("stocks")} online={online} />
                 </div>
