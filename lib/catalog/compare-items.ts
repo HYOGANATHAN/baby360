@@ -124,9 +124,12 @@ export const PRICE_SITES = [
   { name: "Google Shopping", search: (q: string) => `https://www.google.com/search?udm=28&q=${encodeURIComponent(q)}` },
 ] as const;
 
-/** La marque préférée, si elle fait partie de la liste du produit. */
-export const knownBrand = (item: CompareItemId, label: string | null | undefined): Brand | null =>
-  (label && compareItem(item).brands.find((b) => b.label === label)) || null;
+/** Marques préférées par produit : 3 au plus (une recherche de prix par marque). */
+export const MAX_BRANDS = 3;
+
+/** Les marques préférées qui font partie de la liste du produit, dans l'ordre de la liste, sans doublon. */
+export const knownBrands = (item: CompareItemId, labels: readonly string[] | null | undefined): Brand[] =>
+  compareItem(item).brands.filter((b) => labels?.includes(b.label)).slice(0, MAX_BRANDS);
 
 /** Mots envoyés à AZ Labs : « couches bébé pampers taille 2 », « lait 1er âge guigoz ». */
 export function compareQuery(item: CompareItemId, options: { brand?: Brand | null; size?: number | null; milk?: MilkType | null }): string {

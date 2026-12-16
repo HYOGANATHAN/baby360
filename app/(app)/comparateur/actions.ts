@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getAccess, getAppContext, requireUser } from "@/lib/auth/dal";
-import { diaperFits } from "@/lib/catalog/azlabs";
+import { diaperFits, mergeOffers } from "@/lib/catalog/azlabs";
 import { getBabyShoppingContext } from "@/lib/catalog/baby-context";
 import { getBrandPreferences } from "@/lib/catalog/brand-preferences";
 import {
@@ -13,8 +13,9 @@ import {
   compareQuery,
   isCompareItem,
   isDiaperSizeChoice,
+  MAX_BRANDS,
   isMilkType,
-  knownBrand,
+  knownBrands,
   offerHasBrand,
 } from "@/lib/catalog/compare-items";
 import { type ExternalOffer, searchExternalPrices } from "@/lib/catalog/external-prices";
@@ -37,30 +38,40 @@ function readInput(input: CompareInput) {
 }
 
 /**
- * Prix en supermarché d'un produit du comparateur (AZ Labs), avec la marque
- * préférée du foyer, lue en base (pas envoyée par le navigateur). Couches :
- * taille choisie, sinon celle du bébé ; offres d'une autre taille écartées.
+ * Prix en supermarché d'un produit du comparateur (AZ Labs), avec les marques
+ * préférées du foyer, lues en base (pas envoyées par le navigateur) : une
+ * recherche par marque, en parallèle, puis les offres fusionnées et classées.
+ * Couches : taille choisie, sinon celle du bébé ; offres d'une autre taille écartées.
  */
 export async function compareOffers(raw: CompareInput): Promise<CompareResult> {
   await requireUser();
   const input = readInput(raw);
   if (!input) return { ok: false, message: "Produit inconnu." };
   const [prefs, baby] = await Promise.all([getBrandPreferences(), getBabyShoppingContext()]);
-  const brand = knownBrand(input.item, prefs[input.item]);
+  const brands = knownBrands(input.item, prefs[input.item]);
   const size = input.item === "couches" ? (input.size ?? baby.diaper?.size ?? null) : null;
   const milk = input.item === "lait" ? (input.milk ?? baby.milk) : null;
 
-  if (!(await consumeRateLimit("prices"))) return { ok: false, message: "Limite du jour atteinte pour les prix en supermarché. Réessayez demain." };
-  const res = await searchExternalPrices(compareQuery(input.item, { brand, size, milk }), compareItem(input.item).unit);
-  if (!res.ok) {
+  // Une recherche par marque (ou une seule, toutes marques) ; chacune compte dans la limite du jour.
+  const searches = brands.length ? brands : [null];
+  for (let i = 0; i < searches.length; i++) {
+    if (!(await consumeRateLimit("prices"))) return { ok: false, message: "Limite du jour atteinte pour les prix en supermarché. Réessayez demain." };
+  }
+  const unit = compareItem(input.item).unit;
+  const results = await Promise.all(searches.map((brand) => searchExternalPrices(compareQuery(input.item, { brand, size, milk }), unit)));
+  const found = results.flatMap((r) => (r.ok ? [r.offers] : []));
+  if (!found.length) {
     return {
       ok: false,
-      message: res.reason === "quota" ? "Le quota du jour du service de prix est atteint. Réessayez demain." : "Prix en supermarché indisponibles pour le moment.",
+      message: results.some((r) => !r.ok && r.reason === "quota")
+        ? "Le quota du jour du service de prix est atteint. Réessayez demain."
+        : "Prix en supermarché indisponibles pour le moment.",
     };
   }
 
   const notes: string[] = [];
-  let offers = res.offers;
+  if (found.length < results.length) notes.push("Une partie des marques n'a pas pu être cherchée : réessayez plus tard.");
+  let offers = mergeOffers(found);
   if (size) {
     // La taille du bébé se vérifie sur la plage de poids du paquet ; une taille choisie à la main, sur le numéro.
     const fits = (o: ExternalOffer) =>
@@ -69,28 +80,42 @@ export async function compareOffers(raw: CompareInput): Promise<CompareResult> {
     if (sized.length) offers = sized;
     else notes.push(`Aucune offre trouvée en taille ${size} : vérifiez la taille sur le paquet.`);
   }
-  if (brand) {
-    const branded = offers.filter((o) => offerHasBrand(o.name, brand));
+  if (brands.length) {
+    const branded = offers.filter((o) => brands.some((b) => offerHasBrand(o.name, b)));
+    const missing = brands.filter((b) => !branded.some((o) => offerHasBrand(o.name, b))).map((b) => b.label);
     if (branded.length) offers = branded;
-    else notes.push(`Aucune offre ${brand.label} trouvée : voici les autres marques.`);
+    if (!branded.length) notes.push(`Aucune offre ${list(missing)} trouvée : voici les autres marques.`);
+    else if (missing.length) notes.push(`Aucune offre ${list(missing)} trouvée pour ce choix.`);
   }
   return { ok: true, offers: offers.slice(0, OFFERS_SHOWN), notes };
 }
 
-/** Marque préférée d'un produit, partagée par le foyer ; null = toutes les marques. */
-export async function setBrandPreference(item: CompareItemId, label: string | null): Promise<{ ok: boolean; message: string }> {
+/** « Pampers », « Pampers ou Huggies », « Pampers, Huggies ou Joone ». */
+const list = (labels: string[]) => (labels.length < 2 ? (labels[0] ?? "") : `${labels.slice(0, -1).join(", ")} ou ${labels.at(-1)}`);
+
+/** Marques préférées d'un produit (3 au plus), partagées par le foyer ; liste vide = toutes les marques. */
+export async function setBrandPreferences(item: CompareItemId, labels: string[]): Promise<{ ok: boolean; message: string }> {
   await requireUser();
-  if (!isCompareItem(item)) return { ok: false, message: "Produit inconnu." };
-  const brand = label === null ? null : knownBrand(item, label);
-  if (label !== null && !brand) return { ok: false, message: "Marque inconnue." };
+  if (!isCompareItem(item) || !Array.isArray(labels)) return { ok: false, message: "Produit inconnu." };
+  if (labels.length > MAX_BRANDS) return { ok: false, message: `${MAX_BRANDS} marques au plus.` };
+  const brands = knownBrands(item, labels);
+  if (brands.length !== new Set(labels).size) return { ok: false, message: "Marque inconnue." };
   const { household } = await getAppContext();
   const supabase = await createClient();
-  const { error } = brand
-    ? await supabase.from("brand_preferences").upsert({ household_id: household.id, item, brand: brand.label }, { onConflict: "household_id,item" })
+  const { error } = brands.length
+    ? await supabase
+        .from("brand_preferences")
+        .upsert({ household_id: household.id, item, brands: brands.map((b) => b.label) }, { onConflict: "household_id,item" })
     : await supabase.from("brand_preferences").delete().eq("household_id", household.id).eq("item", item);
-  if (error) return { ok: false, message: "La marque n'a pas pu être enregistrée." };
+  if (error) return { ok: false, message: "Les marques n'ont pas pu être enregistrées." };
   revalidatePath("/comparateur");
-  return { ok: true, message: brand ? `${brand.label} : marque préférée du foyer pour ${compareItem(item).label.toLowerCase()}.` : "Toutes les marques." };
+  const what = compareItem(item).label.toLowerCase();
+  return {
+    ok: true,
+    message: brands.length
+      ? `Marques préférées du foyer pour ${what} : ${brands.map((b) => b.label).join(", ")}.`
+      : `Toutes les marques pour ${what}.`,
+  };
 }
 
 /** Ajoute le produit choisi à la liste de courses (« Couches Pampers T2 »), s'il n'y est pas déjà. */
@@ -99,11 +124,11 @@ export async function addCompareItemToList(raw: CompareInput): Promise<{ ok: boo
   if (!input) return { ok: false, message: "Produit inconnu." };
   const [{ household }, { areas }, prefs] = await Promise.all([getAppContext(), getAccess(), getBrandPreferences()]);
   if (!areas.has("stocks")) return { ok: false, message: "Vous n'avez pas accès à la liste de courses." };
-  const brand = knownBrand(input.item, prefs[input.item]);
+  const brands = knownBrands(input.item, prefs[input.item]);
   const item = compareItem(input.item);
   const label = [
     input.item === "lait" ? `Lait ${MILK_TYPES[input.milk ?? "1"].label}` : item.label,
-    brand?.label,
+    brands.length ? list(brands.map((b) => b.label)) : null,
     input.item === "couches" && input.size ? `T${input.size}` : null,
   ]
     .filter(Boolean)

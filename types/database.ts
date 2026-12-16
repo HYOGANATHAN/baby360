@@ -243,7 +243,7 @@ export type Database = {
       }
       brand_preferences: {
         Row: {
-          brand: string
+          brands: string[]
           household_id: string
           item: string
           updated_at: string
@@ -251,14 +251,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          brand: string
+          brands: string[]
           household_id: string
           item: string
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
-          brand?: string
+          brands?: string[]
           household_id?: string
           item?: string
           updated_at?: string

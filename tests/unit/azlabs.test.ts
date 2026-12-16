@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diaperFits, diaperSizeForWeight, diaperSizeOf, diaperWeightRange, packCount, packKg, parseGrocerySearch } from "@/lib/catalog/azlabs";
+import { diaperFits, diaperSizeForWeight, diaperSizeOf, diaperWeightRange, mergeOffers, packCount, packKg, parseGrocerySearch } from "@/lib/catalog/azlabs";
 import { diaperTarget } from "@/lib/catalog/diaper-target";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -176,5 +176,23 @@ describe("prix en supermarché (AZ Labs)", () => {
       expect(svg, file).toContain("<svg");
       expect(svg, file).not.toMatch(/<script|\son[a-z]+\s*=|foreignObject|<!ENTITY|href\s*=\s*["'](https?:|\/\/|javascript:)/i);
     }
+  });
+});
+
+describe("plusieurs marques : une recherche par marque, offres fusionnées", () => {
+  const search = (products: { storeName: string; name: string; price: number; stockState?: string }[]) =>
+    parseGrocerySearch({ currency: "EUR", products: products.map((p) => ({ inStock: true, promotions: [], ...p })) }, { unit: "couche" })!;
+
+  it("sans doublon, du moins cher au plus cher à la couche, ruptures en dernier", () => {
+    const pampers = search([
+      { storeName: "E.Leclerc", name: "Couches Pampers Baby Dry Taille 2 x58", price: 15.9 },
+      { storeName: "Auchan", name: "Couches Pampers Premium T2 x30", price: 12.5, stockState: "out_of_stock" },
+    ]);
+    const lotus = search([
+      { storeName: "Carrefour", name: "Couches Lotus Baby Taille 2 x40", price: 9.2 },
+      { storeName: "E.Leclerc", name: "Couches Pampers Baby Dry Taille 2 x58", price: 15.9 },
+    ]);
+    const merged = mergeOffers([pampers, lotus]);
+    expect(merged.map((o) => `${o.store} ${o.priceEur}`)).toEqual(["Carrefour 9.2", "E.Leclerc 15.9", "Auchan 12.5"]);
   });
 });

@@ -139,19 +139,19 @@ const searchResponse = z.object({
 });
 
 /**
- * Prix unitaire et rang de tri : les prix au kilo (lait en poudre) et au litre
- * (lait liquide) ne se comparent pas, ils sont rangés à part (rang 0 puis 1).
+ * Prix unitaire : au kilo pour le lait en poudre, au litre pour le lait
+ * liquide (les deux ne se comparent pas : voir byBestOffer).
  */
-function unitPrice(p: z.infer<typeof product>, price: number, unit: GroceryUnit | undefined): { eur: number; label: string; rank: number } | null {
+function unitPrice(p: z.infer<typeof product>, price: number, unit: GroceryUnit | undefined): { eur: number; label: string } | null {
   if (!unit) return null;
   if (unit === "kg") {
-    if (p.unitPrice?.per === "100ml") return { eur: p.unitPrice.value * 10, label: "le litre", rank: 1 };
-    if (p.unitPrice?.per === "100g") return { eur: p.unitPrice.value * 10, label: "le kg", rank: 0 };
+    if (p.unitPrice?.per === "100ml") return { eur: p.unitPrice.value * 10, label: "le litre" };
+    if (p.unitPrice?.per === "100g") return { eur: p.unitPrice.value * 10, label: "le kg" };
     const kg = packKg(p.size) ?? packKg(p.name);
-    return kg ? { eur: price / kg, label: "le kg", rank: 0 } : null;
+    return kg ? { eur: price / kg, label: "le kg" } : null;
   }
   const count = packCount(p.name) ?? packCount(p.size);
-  return count ? { eur: (price / count) * UNIT_BASIS[unit].per, label: UNIT_BASIS[unit].label, rank: 0 } : null;
+  return count ? { eur: (price / count) * UNIT_BASIS[unit].per, label: UNIT_BASIS[unit].label } : null;
 }
 
 /**
@@ -166,7 +166,6 @@ export function parseGrocerySearch(json: unknown, options: { unit?: GroceryUnit 
   if (parsed.data.currency && parsed.data.currency !== "EUR") return null;
   const seen = new Set<string>();
   const offers: ExternalOffer[] = [];
-  const rank = new Map<ExternalOffer, number>();
   for (const raw of parsed.data.products) {
     const p = product.safeParse(raw);
     if (!p.success || p.data.price === null) continue;
@@ -181,7 +180,7 @@ export function parseGrocerySearch(json: unknown, options: { unit?: GroceryUnit 
       size: p.data.size ?? null,
       priceEur: price,
       oldPriceEur: p.data.oldPrice && p.data.oldPrice > price ? p.data.oldPrice : null,
-      unitPrice: unit && { eur: unit.eur, label: unit.label },
+      unitPrice: unit,
       store: p.data.storeName,
       url: httpsUrl(p.data.url) ?? httpsUrl(p.data.retailerUrl),
       stock: p.data.stockState ?? (p.data.inStock ? "in_stock" : "unknown"),
@@ -190,14 +189,31 @@ export function parseGrocerySearch(json: unknown, options: { unit?: GroceryUnit 
       diaperSize: diaper ? diaperSizeOf(p.data.name) : null,
     };
     offers.push(offer);
-    rank.set(offer, unit ? unit.rank : 2);
   }
-  const outOfStock = (o: ExternalOffer) => Number(o.stock === "out_of_stock");
-  return offers.sort(
-    (a, b) =>
-      outOfStock(a) - outOfStock(b) ||
-      rank.get(a)! - rank.get(b)! ||
-      (a.unitPrice && b.unitPrice ? a.unitPrice.eur - b.unitPrice.eur : 0) ||
-      a.priceEur - b.priceEur,
-  );
+  return offers.sort(byBestOffer);
+}
+
+/** Rang de tri : prix au kilo et à l'unité (0), au litre, à part (1), sans prix unitaire (2). */
+const unitRank = (o: ExternalOffer) => (!o.unitPrice ? 2 : o.unitPrice.label === "le litre" ? 1 : 0);
+const outOfStock = (o: ExternalOffer) => Number(o.stock === "out_of_stock");
+
+/** Ordre des offres : ruptures confirmées en dernier, puis prix unitaire, puis prix du paquet. */
+export const byBestOffer = (a: ExternalOffer, b: ExternalOffer) =>
+  outOfStock(a) - outOfStock(b) ||
+  unitRank(a) - unitRank(b) ||
+  (a.unitPrice && b.unitPrice ? a.unitPrice.eur - b.unitPrice.eur : 0) ||
+  a.priceEur - b.priceEur;
+
+/** Offres de plusieurs recherches (une par marque) : sans doublon, dans l'ordre des meilleures. */
+export function mergeOffers(lists: ExternalOffer[][]): ExternalOffer[] {
+  const seen = new Set<string>();
+  return lists
+    .flat()
+    .filter((o) => {
+      const key = `${o.store}|${o.name}|${o.priceEur}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort(byBestOffer);
 }

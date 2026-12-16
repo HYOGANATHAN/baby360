@@ -22,35 +22,50 @@ test.describe("achats : comparateur et promotions (catalogue fictif)", () => {
     await sizes.getByRole("button", { name: /^T3/ }).click();
     await expect(sizes.getByRole("button", { name: /^T3/ })).toHaveAttribute("aria-pressed", "true");
 
-    // Marque préférée : enregistrée pour le foyer, reprise dans la recherche
-    await page.getByLabel("Marque préférée").selectOption("Pampers");
-    await expect(page.getByText("Pampers : marque préférée du foyer pour couches.")).toBeVisible();
+    // Marques préférées : plusieurs (3 au plus), enregistrées pour le foyer
+    const brands = page.getByRole("group", { name: /^Marques préférées/ });
+    await expect(brands.getByRole("button", { name: "Toutes" })).toHaveAttribute("aria-pressed", "true");
+    await brands.getByRole("button", { name: "Pampers" }).click();
     await expect(page.getByRole("link", { name: /^Comparer sur idealo : couches bébé pampers taille 3/ })).toHaveAttribute(
       "href",
       "https://www.idealo.fr/prechcat.html?q=couches%20b%C3%A9b%C3%A9%20pampers%20taille%203",
     );
+    await brands.getByRole("button", { name: "Huggies" }).click();
+    await brands.getByRole("button", { name: "Lotus Baby" }).click();
+    for (const name of ["Pampers", "Huggies", "Lotus Baby"]) await expect(brands.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
+    await expect(brands.getByRole("button", { name: "Biolane" })).toBeDisabled();
+    await expect(page.getByText("3 marques choisies : retirez-en une pour en ajouter une autre.")).toBeVisible();
+    // Plusieurs marques : les comparateurs publics cherchent sans marque
+    await expect(page.getByRole("link", { name: /^Comparer sur idealo : couches bébé taille 3/ })).toBeVisible();
+    await brands.getByRole("button", { name: "Huggies" }).click();
+    await expect(brands.getByRole("button", { name: "Huggies" })).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByText("Enregistrées pour toute la famille.")).toBeVisible();
     await page.getByRole("button", { name: "Liste de courses" }).click();
-    await expect(page.getByText("« Couches Pampers T3 » ajouté à la liste de courses.")).toBeVisible();
+    await expect(page.getByText("« Couches Pampers ou Lotus Baby T3 » ajouté à la liste de courses.")).toBeVisible();
 
-    // Lait infantile : sa propre marque, formule conseillée selon l'âge
+    // Lait infantile : ses propres marques, formule conseillée selon l'âge
     await products.getByRole("button", { name: "Lait infantile" }).click();
     await expect(page).toHaveURL(/produit=lait/);
-    await expect(page.getByLabel("Marque préférée")).toHaveValue("");
+    await expect(brands.getByRole("button", { name: "Toutes" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("group", { name: "Formule" }).getByRole("button", { name: /^1er âge/ })).toContainText("conseillée");
-    await page.getByLabel("Marque préférée").selectOption("Guigoz");
-    await expect(page.getByText("Guigoz : marque préférée du foyer pour lait infantile.")).toBeVisible();
+    await brands.getByRole("button", { name: "Guigoz" }).click();
+    await expect(page.getByText("Enregistrées pour toute la famille.")).toBeVisible();
 
     // Les préférences restent après rechargement
     await page.reload();
     await expect(products.getByRole("button", { name: "Lait infantile" })).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByLabel("Marque préférée")).toHaveValue("Guigoz");
+    await expect(brands.getByRole("button", { name: "Guigoz" })).toHaveAttribute("aria-pressed", "true");
     await products.getByRole("button", { name: "Couches" }).click();
-    await expect(page.getByLabel("Marque préférée")).toHaveValue("Pampers");
-    await page.getByLabel("Marque préférée").selectOption("");
-    await expect(page.getByText("Toutes les marques.")).toBeVisible();
+    await expect(brands.getByRole("button", { name: "Pampers" })).toHaveAttribute("aria-pressed", "true");
+    await expect(brands.getByRole("button", { name: "Lotus Baby" })).toHaveAttribute("aria-pressed", "true");
+    await brands.getByRole("button", { name: "Toutes" }).click();
+    await expect(brands.getByRole("button", { name: "Pampers" })).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByText("Enregistrées pour toute la famille.")).toBeVisible();
+    await page.reload();
+    await expect(brands.getByRole("button", { name: "Toutes" })).toHaveAttribute("aria-pressed", "true");
 
     await page.goto("/stocks/courses");
-    await expect(page.getByText("Couches Pampers T3")).toBeVisible();
+    await expect(page.getByText("Couches Pampers ou Lotus Baby T3")).toBeVisible();
   });
 
   test("anciens onglets du comparateur : redirigés", async ({ page }) => {

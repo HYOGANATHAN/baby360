@@ -1,9 +1,9 @@
 "use client";
 
-import { BabyIcon, DropletIcon, DropletsIcon, ExternalLinkIcon, FlaskRoundIcon, ListPlusIcon, MilkIcon, RefreshCwIcon, TrophyIcon, type LucideIcon } from "lucide-react";
+import { BabyIcon, CheckIcon, DropletIcon, DropletsIcon, ExternalLinkIcon, FlaskRoundIcon, ListPlusIcon, MilkIcon, RefreshCwIcon, TrophyIcon, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { type CompareResult, addCompareItemToList, compareOffers, setBrandPreference } from "@/app/(app)/comparateur/actions";
+import { type CompareResult, addCompareItemToList, compareOffers, setBrandPreferences } from "@/app/(app)/comparateur/actions";
 import { StoreBadge, euro, offerLabel, unitEuro } from "@/components/catalog/offer-parts";
 import { Button } from "@/components/ui/button";
 import type { ExternalOffer } from "@/lib/catalog/azlabs";
@@ -11,12 +11,13 @@ import {
   COMPARE_ITEMS,
   type CompareItemId,
   DIAPER_SIZE_CHOICES,
+  MAX_BRANDS,
   MILK_TYPES,
   type MilkType,
   PRICE_SITES,
   compareItem,
   compareQuery,
-  knownBrand,
+  knownBrands,
 } from "@/lib/catalog/compare-items";
 import { cn } from "@/lib/utils";
 
@@ -88,7 +89,7 @@ export function Comparator({
 }: {
   online: boolean;
   initialItem: CompareItemId;
-  initialPrefs: Partial<Record<CompareItemId, string>>;
+  initialPrefs: Partial<Record<CompareItemId, string[]>>;
   diaperSize: number | null;
   diaperBasis: string | null;
   initialMilk: MilkType;
@@ -102,12 +103,13 @@ export function Comparator({
   const [results, setResults] = useState<Record<string, CompareResult>>({});
   const [loading, startLoading] = useTransition();
   const [saving, startSaving] = useTransition();
+  const [adding, startAdding] = useTransition();
   const requested = useRef(new Set<string>());
 
   const current = compareItem(item);
-  const brand = knownBrand(item, prefs[item]);
+  const brands = knownBrands(item, prefs[item]);
   const choice = { item, size: item === "couches" ? size : null, milk: item === "lait" ? milk : null };
-  const key = `${item}|${brand?.label ?? ""}|${choice.size ?? ""}|${choice.milk ?? ""}`;
+  const key = `${item}|${brands.map((b) => b.label).join("+")}|${choice.size ?? ""}|${choice.milk ?? ""}`;
   const result = results[key];
 
   const load = (force = false) => {
@@ -119,9 +121,13 @@ export function Comparator({
       setResults((r) => ({ ...r, [k]: res }));
     });
   };
-  // Une recherche par choix (produit, marque, taille, lait) ; les réponses sont gardées pour la visite.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => load(), [key]);
+  // Une recherche par choix (produit, marques, taille, lait), lancée après une courte pause pour
+  // qu'une série de clics sur les marques n'en fasse qu'une ; les réponses sont gardées pour la visite.
+  useEffect(() => {
+    const timer = setTimeout(() => load(), 450);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 
   // Mobile : la barre de produits défile, le produit choisi reste visible.
   const nav = useRef<HTMLElement>(null);
@@ -136,25 +142,34 @@ export function Comparator({
     window.history.replaceState(null, "", url);
   };
 
-  const chooseBrand = (label: string) =>
+  // Affichées tout de suite, enregistrées pour le foyer ensuite (remises comme avant si l'enregistrement échoue).
+  const saveBrands = (labels: string[]) => {
+    const target = item;
+    const before = prefs[target];
+    setPrefs((p) => ({ ...p, [target]: labels }));
     startSaving(async () => {
-      const res = await setBrandPreference(item, label || null);
+      const res = await setBrandPreferences(target, labels);
       if (!res.ok) {
+        setPrefs((p) => ({ ...p, [target]: before }));
         toast.error(res.message);
-        return;
       }
-      setPrefs((p) => ({ ...p, [item]: label || undefined }));
-      toast.success(res.message);
     });
+  };
+  const toggleBrand = (label: string) => {
+    const chosen = brands.map((b) => b.label);
+    if (chosen.includes(label)) saveBrands(chosen.filter((l) => l !== label));
+    else if (chosen.length < MAX_BRANDS) saveBrands([...chosen, label]);
+  };
 
   const addToList = () =>
-    startSaving(async () => {
+    startAdding(async () => {
       const res = await addCompareItemToList(choice);
       if (res.ok) toast.success(res.message);
       else toast.error(res.message);
     });
 
-  const query = compareQuery(item, { brand, size: choice.size, milk: choice.milk });
+  // Comparateurs publics : une seule recherche, avec la marque s'il n'y en a qu'une.
+  const query = compareQuery(item, { brand: brands.length === 1 ? brands[0] : null, size: choice.size, milk: choice.milk });
   const offers = result?.ok ? result.offers : [];
   const [best, ...others] = offers;
 
@@ -172,26 +187,36 @@ export function Comparator({
         })}
       </nav>
 
-      <section aria-label={`Réglages : ${current.label}`} className="grid gap-4 rounded-[24px] glass p-4 ring-1 ring-white/70 md:grid-cols-[minmax(0,16rem)_1fr]">
+      <section aria-label={`Réglages : ${current.label}`} className="grid gap-4 rounded-[24px] glass p-4 ring-1 ring-white/70">
         <div className="grid content-start gap-1.5">
-          <label htmlFor="marque" className="text-sm font-medium">
-            Marque préférée
-          </label>
-          <select
-            id="marque"
-            value={brand?.label ?? ""}
-            disabled={saving}
-            onChange={(e) => chooseBrand(e.target.value)}
-            className="h-11 rounded-2xl border border-input bg-white/85 px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
-          >
-            <option value="">Toutes les marques</option>
-            {current.brands.map((b) => (
-              <option key={b.label} value={b.label}>
-                {b.label}
-              </option>
-            ))}
-          </select>
-          <p className="text-xs text-muted-foreground">Enregistrée pour toute la famille.</p>
+          <span id="marques-libelle" className="text-sm font-medium">
+            Marques préférées <span className="font-normal text-muted-foreground">({MAX_BRANDS} au plus)</span>
+          </span>
+          <div role="group" aria-labelledby="marques-libelle" aria-describedby="marques-aide" className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => brands.length && saveBrands([])} aria-pressed={!brands.length} className={chip(!brands.length)}>
+              Toutes
+            </button>
+            {current.brands.map((b) => {
+              const on = brands.some((x) => x.label === b.label);
+              return (
+                <button
+                  key={b.label}
+                  type="button"
+                  onClick={() => toggleBrand(b.label)}
+                  aria-pressed={on}
+                  disabled={!on && brands.length >= MAX_BRANDS}
+                  className={cn(chip(on), "disabled:opacity-45")}
+                >
+                  {on && <CheckIcon aria-hidden className="size-3.5" />}
+                  {b.label}
+                </button>
+              );
+            })}
+          </div>
+          <p id="marques-aide" role="status" className="text-xs text-muted-foreground">
+            {saving ? "Enregistrement…" : "Enregistrées pour toute la famille."}
+            {brands.length >= MAX_BRANDS && ` ${MAX_BRANDS} marques choisies : retirez-en une pour en ajouter une autre.`}
+          </p>
         </div>
 
         {item === "couches" && (
@@ -329,7 +354,7 @@ export function Comparator({
             ))}
           </span>
           {canList && (
-            <Button type="button" variant="outline" size="sm" onClick={addToList} disabled={saving}>
+            <Button type="button" variant="outline" size="sm" onClick={addToList} disabled={adding || saving}>
               <ListPlusIcon aria-hidden /> Liste de courses
             </Button>
           )}
