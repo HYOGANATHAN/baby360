@@ -1,11 +1,12 @@
 "use client";
 
-import { type ReactNode, useId, useRef, useState, useTransition } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState, useTransition } from "react";
 import { MicIcon, PencilIcon, SquareIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { randomId } from "@/lib/random-id";
+import { mergeTranscript } from "@/lib/voice/transcript";
 import { cn } from "@/lib/utils";
 
 type Item<D> = { key: string; draft: D; error?: string };
@@ -55,12 +56,20 @@ function recognitionCtor(): RecognitionCtor | null {
 }
 
 const ERRORS: Record<string, string> = {
-  "not-allowed": "Micro refusé : autorisez le micro pour ce site, ou tapez la phrase.",
-  "service-not-allowed": "Micro refusé : autorisez le micro pour ce site, ou tapez la phrase.",
-  "no-speech": "Je n'ai rien entendu. Réessayez en parlant près du téléphone.",
+  "not-allowed": "Micro refusé : autorisez le micro pour ce site (réglages du navigateur), ou tapez la phrase.",
+  // iPhone : Siri et Dictée désactivés, ou dictée refusée dans l'application installée
+  "service-not-allowed":
+    "La dictée n'est pas permise ici. Sur iPhone : Réglages › Siri, et Réglages › Général › Clavier › Dictée. Sinon, utilisez le micro du clavier.",
+  "language-not-supported": "La dictée en français n'est pas disponible sur cet appareil. Utilisez le micro du clavier.",
+  "no-speech": "Je n'ai rien entendu. Appuyez sur le micro et parlez près du téléphone.",
   "audio-capture": "Aucun micro trouvé. Tapez la phrase.",
   network: "Dictée indisponible sans réseau. Tapez la phrase.",
 };
+
+/** Fin de phrase : silence après la dernière parole entendue. */
+const SILENCE_MS = 1_800;
+/** Écoute la plus longue (plusieurs activités d'une traite). */
+const MAX_LISTEN_MS = 30_000;
 
 /**
  * Saisie vocale commune (suivi, santé) : la phrase est dictée (reconnaissance vocale
@@ -116,37 +125,47 @@ export function VoiceCapture<D>({ buttonLabel, description, examples, listLabel,
     });
   }
 
+  // Écoute continue : la phrase n'est plus coupée à la première hésitation ; elle se termine après
+  // un court silence, sur « Arrêter », ou au bout de 30 s. Le texte est reconstruit à chaque résultat
+  // (Android renvoie des morceaux répétés ou cumulés), puis interprété.
   function listen() {
     const Ctor = recognitionCtor();
     if (!Ctor) {
       setCanDictate(false);
       return;
     }
+    cancelListening(); // ancienne écoute éventuelle, sans l'interpréter
     const rec = new Ctor();
     rec.lang = "fr-FR";
     rec.interimResults = true;
-    rec.continuous = false;
+    rec.continuous = true;
     rec.maxAlternatives = 1;
     let heard = "";
     let failed = false;
+    let silence: ReturnType<typeof setTimeout> | undefined;
+    const limit = setTimeout(() => rec.stop(), MAX_LISTEN_MS);
     rec.onresult = (event) => {
-      let interim = "";
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const r = event.results[i];
-        if (r.isFinal) heard += r[0].transcript;
-        else interim += r[0].transcript;
-      }
-      setText(`${heard}${interim}`.trim());
+      const chunks = Array.from(event.results, (res) => ({ transcript: res[0]?.transcript ?? "", isFinal: res.isFinal }));
+      const { text } = mergeTranscript(chunks);
+      heard = text;
+      setText(text);
+      clearTimeout(silence);
+      if (text) silence = setTimeout(() => rec.stop(), SILENCE_MS);
     };
     rec.onerror = (event) => {
       if (event.error === "aborted") return;
+      // « Rien entendu » après quelques mots : la phrase est gardée.
+      if (event.error === "no-speech" && heard) return;
       failed = true;
-      setMessage(ERRORS[event.error] ?? "La dictée a échoué. Tapez la phrase.");
+      setMessage(ERRORS[event.error] ?? "La dictée a échoué. Tapez la phrase, ou utilisez le micro du clavier.");
     };
     rec.onend = () => {
+      clearTimeout(silence);
+      clearTimeout(limit);
+      if (recognition.current === rec) recognition.current = null;
       setListening(false);
-      recognition.current = null;
-      if (!failed && heard.trim()) interpret(heard.trim()); // fin de phrase : interprétation directe
+      // Le dernier texte entendu compte, même provisoire (Safari ne marque pas toujours la fin).
+      if (!failed && heard) interpret(heard);
     };
     recognition.current = rec;
     setText("");
@@ -155,10 +174,37 @@ export function VoiceCapture<D>({ buttonLabel, description, examples, listLabel,
     try {
       rec.start();
     } catch {
+      clearTimeout(limit);
+      recognition.current = null;
       setListening(false);
-      setMessage("La dictée n'a pas démarré. Tapez la phrase.");
+      setMessage("La dictée n'a pas démarré. Appuyez à nouveau sur le micro, ou tapez la phrase.");
     }
   }
+
+  /** Coupe l'écoute sans interpréter ce qui a été entendu (fermeture, phrase tapée puis « Interpréter »). */
+  function cancelListening() {
+    const rec = recognition.current;
+    recognition.current = null;
+    if (rec) {
+      rec.onresult = null;
+      rec.onerror = null;
+      rec.onend = null;
+      rec.abort();
+    }
+    setListening(false);
+  }
+
+  // Écoute coupée si le composant disparaît (changement de page).
+  useEffect(
+    () => () => {
+      const rec = recognition.current;
+      if (rec) {
+        rec.onend = null;
+        rec.abort();
+      }
+    },
+    [],
+  );
 
   function stop() {
     recognition.current?.stop();
@@ -176,9 +222,7 @@ export function VoiceCapture<D>({ buttonLabel, description, examples, listLabel,
 
   function close(next: boolean) {
     if (next) return;
-    recognition.current?.abort();
-    recognition.current = null;
-    setListening(false);
+    cancelListening();
     setOpen(false);
   }
 
@@ -238,7 +282,7 @@ export function VoiceCapture<D>({ buttonLabel, description, examples, listLabel,
           className="grid gap-4"
           onSubmit={(e) => {
             e.preventDefault();
-            stop();
+            cancelListening();
             interpret(text);
           }}
         >

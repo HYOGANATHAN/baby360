@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PdfDocument, textWidth, toWinAnsi, wrapText } from "@/lib/pdf/writer";
 import type { Treatment } from "@/lib/health/treatments";
-import { buildTrackingReport, isReportDays, reportFileName, summarizeMedication } from "@/lib/report/tracking-report";
+import { buildTrackingReport, drawTrackingReport, isReportDays, reportFileName, summarizeMedication } from "@/lib/report/tracking-report";
 import { addDays } from "@/lib/time";
 import { type DayStats, periodAverages } from "@/lib/tracking/stats";
 
@@ -158,5 +158,42 @@ describe("rapport de suivi", () => {
     expect(reportFileName("😀", today)).toBe("rapport-suivi-bebe-2026-12-11.pdf");
     expect([7, 14, 30, "14"].every(isReportDays)).toBe(true);
     expect([1, 31, "x", null].some(isReportDays)).toBe(false);
+  });
+});
+
+describe("aperçu du rapport (pages SVG)", () => {
+  it("une image par page du PDF, même dessin, textes échappés", () => {
+    const doc = new PdfDocument({ title: "Test" });
+    doc.text(40, 60, "Lou <b>&\"moi\"", { size: 12, bold: true, align: "right", color: [0, 0.5, 1] });
+    doc.rect(10, 20, 100, 30, [1, 0, 0]);
+    doc.polyline([[0, 0], [10, 10]], [0, 0, 0], 1, [2, 2]);
+    doc.addPage();
+    doc.dot(5, 5, 2, [0, 0, 0]);
+    const pages = doc.toSvgPages();
+    expect(pages).toHaveLength(2);
+    expect(pages[0]).toContain("Lou &lt;b&gt;&amp;&quot;moi&quot;");
+    expect(pages[0]).not.toContain("<b>");
+    expect(pages[0]).toContain('<rect x="10" y="20" width="100" height="30" fill="rgb(255,0,0)"/>');
+    expect(pages[0]).toContain('stroke-dasharray="2 2"');
+    expect(pages[1]).toContain('<circle cx="5" cy="5" r="2"');
+  });
+
+  it("rapport complet : autant de pages SVG que de pages PDF, sans script", () => {
+    const base = drawTrackingReport({
+      baby: { first_name: "Léa", birth_date: "2026-09-23", sex: "female", birth_weight_kg: 3.42, birth_length_cm: 50 },
+      stats: [day("2026-12-10"), day("2026-12-11")],
+      avg: periodAverages([day("2026-12-10"), day("2026-12-11")], "2026-12-11"),
+      todayKey: "2026-12-11",
+      growth: [],
+      medication: { treatments: [], doses: [], more: 0 },
+      generatedAt: new Date("2026-12-11T15:00:00Z"),
+    });
+    const pages = base.toSvgPages();
+    expect(pages.length).toBe(base.pageCount);
+    for (const svg of pages) {
+      expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
+      expect(svg).not.toMatch(/<script|on[a-z]+=/i);
+    }
+    expect(pages[0]).toContain("Rapport de suivi de Léa");
   });
 });

@@ -100,6 +100,11 @@ function pdfString(text: string): string {
 const num = (v: number) => (Math.round(v * 100) / 100).toString();
 const color = (c: Rgb) => c.map(num).join(" ");
 
+// Aperçu : chaque page est aussi dessinée en SVG (affichée en image, sans lecteur PDF).
+const svgColor = (c: Rgb) => `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`;
+const svgPoints = (points: readonly (readonly [number, number])[]) => points.map(([x, y]) => `${num(x)},${num(y)}`).join(" ");
+const xml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
 // ---------------------------------------------------------------------------
 // Document
 // ---------------------------------------------------------------------------
@@ -109,6 +114,8 @@ export type TextOptions = { size?: number; bold?: boolean; color?: Rgb; align?: 
 export class PdfDocument {
   private pages: string[][] = [];
   private current: string[] = [];
+  private svgPages: string[][] = [];
+  private svg: string[] = [];
   readonly width = A4.width;
   readonly height = A4.height;
 
@@ -123,11 +130,14 @@ export class PdfDocument {
   addPage() {
     this.current = [];
     this.pages.push(this.current);
+    this.svg = [];
+    this.svgPages.push(this.svg);
   }
 
   /** Revient sur une page déjà créée (pied de page « Page 1/3 » écrit à la fin). */
   usePage(index: number) {
     this.current = this.pages[index];
+    this.svg = this.svgPages[index];
   }
 
   /** Texte sur une ligne ; `y` = ligne de base, depuis le haut de la page. */
@@ -135,14 +145,22 @@ export class PdfDocument {
     const w = align === "left" ? 0 : textWidth(value, size, bold);
     const left = align === "right" ? x - w : align === "center" ? x - w / 2 : x;
     this.current.push(`BT ${color(c)} rg /${bold ? "F2" : "F1"} ${num(size)} Tf ${num(left)} ${num(this.height - y)} Td ${pdfString(value)} Tj ET`);
+    // Même position que le PDF (largeur Helvetica calculée), rétrécie si la police de l'appareil est plus large.
+    const width = textWidth(value, size, bold);
+    this.svg.push(
+      `<text x="${num(left)}" y="${num(y)}" font-size="${num(size)}"${bold ? ' font-weight="bold"' : ""} fill="${svgColor(c)}"` +
+        `${width > 0 ? ` textLength="${num(width)}" lengthAdjust="spacingAndGlyphs"` : ""}>${xml(value)}</text>`,
+    );
   }
 
   rect(x: number, y: number, w: number, h: number, fill: Rgb) {
     this.current.push(`${color(fill)} rg ${num(x)} ${num(this.height - y - h)} ${num(w)} ${num(h)} re f`);
+    this.svg.push(`<rect x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" fill="${svgColor(fill)}"/>`);
   }
 
   line(x1: number, y1: number, x2: number, y2: number, stroke: Rgb, width = 0.5) {
     this.current.push(`${color(stroke)} RG ${num(width)} w ${num(x1)} ${num(this.height - y1)} m ${num(x2)} ${num(this.height - y2)} l S`);
+    this.svg.push(`<line x1="${num(x1)}" y1="${num(y1)}" x2="${num(x2)}" y2="${num(y2)}" stroke="${svgColor(stroke)}" stroke-width="${num(width)}"/>`);
   }
 
   /** Surface fermée remplie (zones des courbes de croissance). */
@@ -150,6 +168,7 @@ export class PdfDocument {
     if (points.length < 3) return;
     const path = points.map(([x, y], i) => `${num(x)} ${num(this.height - y)} ${i === 0 ? "m" : "l"}`).join(" ");
     this.current.push(`${color(fill)} rg ${path} h f`);
+    this.svg.push(`<polygon points="${svgPoints(points)}" fill="${svgColor(fill)}"/>`);
   }
 
   /** Ligne brisée ; dash : pointillés [trait, espace]. */
@@ -157,6 +176,10 @@ export class PdfDocument {
     if (points.length < 2) return;
     const path = points.map(([x, y], i) => `${num(x)} ${num(this.height - y)} ${i === 0 ? "m" : "l"}`).join(" ");
     this.current.push(`${color(stroke)} RG ${num(width)} w 1 J 1 j ${dash ? `[${dash.map(num).join(" ")}] 0 d ` : ""}${path} S${dash ? " [] 0 d" : ""}`);
+    this.svg.push(
+      `<polyline points="${svgPoints(points)}" fill="none" stroke="${svgColor(stroke)}" stroke-width="${num(width)}" stroke-linecap="round" stroke-linejoin="round"` +
+        `${dash ? ` stroke-dasharray="${dash.map(num).join(" ")}"` : ""}/>`,
+    );
   }
 
   /** Disque plein (point de mesure), approché par 4 courbes de Bézier. */
@@ -169,6 +192,19 @@ export class PdfDocument {
         `${num(x - k)} ${num(cy + r)} ${num(x - r)} ${num(cy + k)} ${num(x - r)} ${num(cy)} c ` +
         `${num(x - r)} ${num(cy - k)} ${num(x - k)} ${num(cy - r)} ${num(x)} ${num(cy - r)} c ` +
         `${num(x + k)} ${num(cy - r)} ${num(x + r)} ${num(cy - k)} ${num(x + r)} ${num(cy)} c f`,
+    );
+    this.svg.push(`<circle cx="${num(x)}" cy="${num(y)}" r="${num(r)}" fill="${svgColor(fill)}"/>`);
+  }
+
+  /**
+   * Pages en SVG autonomes (aperçu affiché en image : aucun script possible,
+   * textes échappés). Même dessin que le PDF, police Helvetica ou équivalente.
+   */
+  toSvgPages(): string[] {
+    return this.svgPages.map(
+      (ops) =>
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${num(this.width)} ${num(this.height)}" width="${num(this.width)}" height="${num(this.height)}" ` +
+        `font-family="Helvetica, Arial, 'Liberation Sans', sans-serif"><rect width="100%" height="100%" fill="#fff"/>${ops.join("")}</svg>`,
     );
   }
 

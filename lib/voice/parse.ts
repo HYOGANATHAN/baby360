@@ -85,7 +85,9 @@ export function normalizeSpeech(input: string): string {
     .toLowerCase()
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
+    .replace(/(\d{1,2}):(\d{2})(?!\d)/g, "$1 h $2") // « 14:30 » (dictée de l'iPhone)
     .replace(/(\d)[.,](\d)/g, "$1,$2")
+    .replace(/(\d{2}) ?° ?(\d)(?!\d)/g, "$1,$2") // « 38°5 »
     .replace(/°c?/g, " degres ")
     .replace(/[’'`-]/g, " ")
     .replace(/[.!?;:()"«»]/g, " ")
@@ -351,8 +353,12 @@ function interpret(input: string, now: Date, defaultAt?: Date, out?: { explicitA
       if (l || r) {
         data.left_min = l;
         data.right_min = r;
-        if (l) details.push(`gauche ${l} min`);
-        if (r) details.push(`droit ${r} min`);
+        // Côté non dit : la durée est notée à gauche (comme le chronomètre), sans l'annoncer.
+        if (sl === null && sr === null && !r) details.push(`${l} min`);
+        else {
+          if (l) details.push(`gauche ${l} min`);
+          if (r) details.push(`droit ${r} min`);
+        }
       }
       break;
     }
@@ -369,8 +375,6 @@ function interpret(input: string, now: Date, defaultAt?: Date, out?: { explicitA
       break;
     }
     case "sleep": {
-      data.kind = / nuit /.test(s) ? "night" : "nap";
-      details.push(data.kind === "night" ? "nuit" : "sieste");
       if (rangeStart && rangeEnd) {
         started = rangeStart;
         ended = rangeEnd;
@@ -387,11 +391,17 @@ function interpret(input: string, now: Date, defaultAt?: Date, out?: { explicitA
         ended = now; // « endormi à 14 h » : jusqu'à maintenant, à ajuster
       }
       if (ended && ended <= started) ended = null;
+      // Plus de 14 h « jusqu'à maintenant » : l'heure de réveil n'est pas connue (« dodo à 20 h » le lendemain).
+      if (ended === now && now.getTime() - started.getTime() > 14 * 60 * MINUTE) ended = null;
+      // Nuit : dite, ou endormi entre 19 h et 5 h sans parler de sieste
+      const startHour = Number(toParisInputValue(started).slice(11, 13));
+      data.kind = / nuit /.test(s) || (!/ sieste /.test(s) && (startHour >= 19 || startHour < 5)) ? "night" : "nap";
+      details.push(data.kind === "night" ? "nuit" : "sieste");
       break;
     }
     case "diaper": {
       const wet = / (?:pipi|mouillee|urine)/.test(s);
-      const dirty = / (?:caca|selles?|souillee)/.test(s);
+      const dirty = / (?:caca|selles?|souillee|sales?)\b/.test(s);
       const kind = / (?:mixte|les 2)/.test(s) || (wet && dirty) ? "mixed" : dirty ? "dirty" : wet ? "wet" : null;
       if (kind) {
         data.kind = kind;

@@ -1,7 +1,7 @@
 import "server-only";
 import type { getBabies } from "@/lib/auth/dal";
 import { getTreatments } from "@/lib/health/treatment-queries";
-import { buildTrackingReport, reportFileName, summarizeMedication } from "@/lib/report/tracking-report";
+import { drawTrackingReport, reportFileName, summarizeMedication } from "@/lib/report/tracking-report";
 import { createClient } from "@/lib/supabase/server";
 import { addDays, parisDayKey } from "@/lib/time";
 import { getEventsBetween } from "@/lib/tracking/queries";
@@ -9,7 +9,7 @@ import { dailyStats, periodAverages } from "@/lib/tracking/stats";
 
 type Baby = Awaited<ReturnType<typeof getBabies>>[number];
 
-/** Rapport de suivi en PDF d'un bébé sur n jours (données lues avec la session : RLS). */
+/** Rapport de suivi d'un bébé sur n jours (données lues avec la session : RLS) : PDF et pages SVG de l'aperçu. */
 export async function renderTrackingReport(baby: Baby, n: number, now = new Date()) {
   const todayKey = parisDayKey(now);
   // Pas de jours avant la naissance : ils fausseraient les moyennes.
@@ -29,6 +29,6 @@ export async function renderTrackingReport(baby: Baby, n: number, now = new Date
     ...(growthRes.data ?? []).map((g) => ({ day: parisDayKey(new Date(g.measured_at)), weight: g.weight_kg, length: g.length_cm, head: g.head_cm })),
   ];
   const medication = summarizeMedication(treatments, events, days, now);
-  const pdf = buildTrackingReport({ baby, stats, avg: periodAverages(stats, todayKey), todayKey, growth, medication, generatedAt: now });
-  return { pdf, fileName: reportFileName(baby.first_name, todayKey) };
+  const doc = drawTrackingReport({ baby, stats, avg: periodAverages(stats, todayKey), todayKey, growth, medication, generatedAt: now });
+  return { pdf: doc.toBytes(), pages: doc.toSvgPages(), fileName: reportFileName(baby.first_name, todayKey) };
 }

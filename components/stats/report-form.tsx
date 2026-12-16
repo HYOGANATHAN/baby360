@@ -7,7 +7,7 @@ import { REPORT_DAYS, type ReportDays } from "@/lib/report/tracking-report";
 
 /**
  * Rapport de suivi en PDF (Statistiques, Santé) : ouvert dans un aperçu de
- * l'application, avec « Quitter », « Enregistrer » et « Partager ».
+ * l'application, page par page, avec « Quitter », « Enregistrer » et « Partager ».
  * Sans JavaScript, le formulaire GET télécharge directement ; la route vérifie les droits.
  */
 export function ReportForm({ babyId, defaultDays = 7, idPrefix }: { babyId: string; defaultDays?: ReportDays; idPrefix: string }) {
@@ -24,7 +24,7 @@ export function ReportForm({ babyId, defaultDays = 7, idPrefix }: { babyId: stri
           e.preventDefault();
           const data = new FormData(e.currentTarget);
           const days = String(data.get("jours") ?? defaultDays);
-          setPreview({ src: `/statistiques/rapport?${new URLSearchParams({ bebe: babyId, jours: days })}`, days });
+          setPreview({ src: `/statistiques/rapport?${new URLSearchParams({ bebe: babyId, jours: days, apercu: "1" })}`, days });
         }}
       >
         <input type="hidden" name="bebe" value={babyId} />
@@ -54,7 +54,6 @@ export function ReportForm({ babyId, defaultDays = 7, idPrefix }: { babyId: stri
         <FilePreview
           src={preview.src}
           title={`Rapport de suivi : ${preview.days} derniers jours`}
-          fallbackName="rapport-suivi.pdf"
           onClose={() => setPreview(null)}
         />
       )}

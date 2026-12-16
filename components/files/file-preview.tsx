@@ -4,28 +4,31 @@ import { DownloadIcon, Loader2Icon, Share2Icon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 
-type Loaded = { url: string; blob: Blob; fileName: string };
+/** Réponse d'aperçu : pages en SVG et fichier PDF (base64), cf. /statistiques/rapport?apercu=1. */
+type PreviewResponse = { fileName: string; pages: string[]; pdf: string };
+type Loaded = { pdf: Blob; fileName: string; pageUrls: string[] };
 
-/** Nom du fichier annoncé par le serveur (Content-Disposition), sinon celui donné. */
-function fileNameFrom(res: Response, fallback: string) {
-  const m = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "");
-  return m?.[1] ?? fallback;
-}
+const isPreview = (v: unknown): v is PreviewResponse =>
+  typeof v === "object" &&
+  v !== null &&
+  typeof (v as PreviewResponse).fileName === "string" &&
+  typeof (v as PreviewResponse).pdf === "string" &&
+  Array.isArray((v as PreviewResponse).pages) &&
+  (v as PreviewResponse).pages.every((p) => typeof p === "string");
+
+const base64Bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 
 /**
  * Aperçu plein écran d'un PDF produit par l'application, avec « Quitter ».
- * Le fichier est chargé en mémoire et affiché dans la page : l'application
- * installée (PWA) ne quitte jamais son écran, alors qu'un téléchargement direct
- * l'ouvrait sans moyen d'en revenir. « Enregistrer » le télécharge ;
- * « Partager » (téléphones) l'envoie vers Fichiers, une messagerie…
- * Le bouton retour du téléphone et la touche Échap ferment aussi l'aperçu.
+ * Les pages arrivent en SVG et s'affichent en images : même rendu sur iPhone,
+ * Android et ordinateur, sans lecteur PDF. L'application installée (PWA) ne
+ * quitte jamais son écran. « Enregistrer » télécharge le PDF ; « Partager »
+ * (téléphones) l'envoie vers Fichiers, une messagerie… Le retour du téléphone
+ * et la touche Échap ferment aussi l'aperçu.
  */
-export function FilePreview({ src, title, fallbackName, onClose }: { src: string; title: string; fallbackName: string; onClose: () => void }) {
+export function FilePreview({ src, title, onClose }: { src: string; title: string; onClose: () => void }) {
   const [file, setFile] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Sans lecteur PDF intégré (Chrome sur Android), pas d'aperçu : enregistrer ou partager.
-  // (Monté seulement après un clic, jamais côté serveur : navigator existe.)
-  const [inline] = useState(() => (navigator as Navigator & { pdfViewerEnabled?: boolean }).pdfViewerEnabled !== false);
   const [canShare, setCanShare] = useState(false);
   const quit = useRef<HTMLButtonElement>(null);
   const pushed = useRef(false);
@@ -34,30 +37,31 @@ export function FilePreview({ src, title, fallbackName, onClose }: { src: string
     onCloseRef.current = onClose;
   });
 
-  // Chargement du fichier (avec la session de l'utilisateur), libéré à la fermeture.
+  // Pages en images (adresses blob:, libérées à la fermeture) : aucun script possible dans une image SVG.
   useEffect(() => {
-    let url: string | null = null;
     let cancelled = false;
+    let urls: string[] = [];
     (async () => {
       try {
         const res = await fetch(src, { credentials: "same-origin", cache: "no-store" });
-        if (!res.ok) throw new Error((await res.text()).slice(0, 200) || "Fichier indisponible.");
-        const blob = await res.blob();
+        if (!res.ok) throw new Error((await res.text()).slice(0, 200) || "Rapport indisponible.");
+        const body: unknown = await res.json();
+        if (!isPreview(body)) throw new Error("Rapport illisible.");
         if (cancelled) return;
-        url = URL.createObjectURL(blob);
-        const fileName = fileNameFrom(res, fallbackName);
-        setFile({ url, blob, fileName });
-        const shareable = new File([blob], fileName, { type: blob.type });
+        const pdf = new Blob([base64Bytes(body.pdf)], { type: "application/pdf" });
+        urls = body.pages.map((svg) => URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })));
+        setFile({ pdf, fileName: body.fileName, pageUrls: urls });
+        const shareable = new File([pdf], body.fileName, { type: "application/pdf" });
         setCanShare(typeof navigator.canShare === "function" && navigator.canShare({ files: [shareable] }));
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error && e.message ? e.message : "Fichier indisponible.");
+        if (!cancelled) setError(e instanceof Error && e.message ? e.message : "Rapport indisponible.");
       }
     })();
     return () => {
       cancelled = true;
-      if (url) URL.revokeObjectURL(url);
+      urls.forEach((u) => URL.revokeObjectURL(u));
     };
-  }, [src, fallbackName]);
+  }, [src]);
 
   // Retour du téléphone = Quitter : une entrée d'historique est ajoutée à l'ouverture.
   const close = useCallback(() => {
@@ -67,7 +71,7 @@ export function FilePreview({ src, title, fallbackName, onClose }: { src: string
     } else onCloseRef.current();
   }, []);
   useEffect(() => {
-    history.pushState({ apercu: true }, "");
+    history.pushState({ ...history.state, apercu: true }, "");
     pushed.current = true;
     const onPop = () => {
       pushed.current = false;
@@ -88,17 +92,19 @@ export function FilePreview({ src, title, fallbackName, onClose }: { src: string
 
   const save = () => {
     if (!file) return;
+    const url = URL.createObjectURL(file.pdf);
     const a = document.createElement("a");
-    a.href = file.url;
+    a.href = url;
     a.download = file.fileName;
     a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
   };
   const share = async () => {
     if (!file) return;
     try {
-      await navigator.share({ files: [new File([file.blob], file.fileName, { type: file.blob.type })], title });
+      await navigator.share({ files: [new File([file.pdf], file.fileName, { type: "application/pdf" })], title });
     } catch {
-      // Partage annulé par l'utilisateur : rien à faire.
+      // Partage annulé : rien à faire.
     }
   };
 
@@ -110,32 +116,33 @@ export function FilePreview({ src, title, fallbackName, onClose }: { src: string
         </Button>
         <p className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</p>
         {canShare && (
-          <Button type="button" variant="outline" onClick={share} disabled={!file} className="min-h-11 rounded-full">
-            <Share2Icon aria-hidden /> <span className="max-sm:sr-only">Partager</span>
+          <Button type="button" variant="outline" onClick={share} disabled={!file} className="min-h-11 rounded-full" aria-label="Partager le PDF">
+            <Share2Icon aria-hidden /> <span className="max-sm:hidden">Partager</span>
           </Button>
         )}
-        <Button type="button" onClick={save} disabled={!file} className="min-h-11 rounded-full">
-          <DownloadIcon aria-hidden /> <span className="max-sm:sr-only">Enregistrer</span>
+        <Button type="button" onClick={save} disabled={!file} className="min-h-11 rounded-full" aria-label="Enregistrer le PDF">
+          <DownloadIcon aria-hidden /> <span className="max-sm:hidden">Enregistrer</span>
         </Button>
       </div>
-      <div className="relative min-h-0 flex-1 bg-muted/40">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-muted/50 px-3 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {error ? (
-          <p role="alert" className="m-6 rounded-2xl bg-white p-5 text-sm">
+          <p role="alert" className="mx-auto max-w-2xl rounded-2xl bg-white p-5 text-sm">
             {error}
           </p>
         ) : !file ? (
           <p role="status" className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
-            <Loader2Icon aria-hidden className="size-4 animate-spin" /> Préparation du fichier…
+            <Loader2Icon aria-hidden className="size-4 animate-spin" /> Préparation du rapport…
           </p>
-        ) : inline ? (
-          <iframe src={file.url} title={`Aperçu : ${title}`} className="size-full border-0 bg-white" />
         ) : (
-          <div className="m-6 grid gap-3 rounded-2xl bg-white p-5 text-sm">
-            <p>L&apos;aperçu n&apos;est pas disponible sur cet appareil.</p>
-            <p className="text-muted-foreground">
-              {canShare ? "Partagez le fichier (Fichiers, messagerie…) ou enregistrez-le." : "Enregistrez le fichier pour l'ouvrir."}
-            </p>
-          </div>
+          <ol aria-label="Pages du rapport" className="mx-auto grid max-w-3xl gap-4">
+            {file.pageUrls.map((url, i) => (
+              <li key={url} className="overflow-hidden rounded-md bg-white shadow-md ring-1 ring-border">
+                {/* Image SVG locale (blob:) : next/image n'apporte rien. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={url} alt={`Page ${i + 1} sur ${file.pageUrls.length}`} className="block h-auto w-full" />
+              </li>
+            ))}
+          </ol>
         )}
       </div>
     </div>

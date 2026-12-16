@@ -346,10 +346,10 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     // Aperçu dans l'application (jamais une page PDF sans retour), puis « Enregistrer »
     await report.getByRole("button", { name: "Télécharger" }).click();
     const preview = page.getByRole("dialog", { name: "Aperçu : Rapport de suivi : 14 derniers jours" });
-    // Sans lecteur PDF (téléphones Android), un message remplace l'aperçu
-    await expect(
-      preview.getByTitle("Aperçu : Rapport de suivi : 14 derniers jours").or(preview.getByText("L'aperçu n'est pas disponible sur cet appareil.")),
-    ).toBeVisible();
+    // Pages affichées en images, sur tous les appareils (pas de lecteur PDF nécessaire)
+    const pages = preview.getByRole("list", { name: "Pages du rapport" });
+    await expect(pages.getByRole("img", { name: /^Page 1 sur \d$/ })).toBeVisible();
+    expect(await pages.getByRole("img").first().evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
     const [download] = await Promise.all([page.waitForEvent("download"), preview.getByRole("button", { name: "Enregistrer" }).click()]);
     expect(download.suggestedFilename()).toMatch(/^rapport-suivi-noe-\d{4}-\d{2}-\d{2}\.pdf$/);
     const pdf = (await readFile(await download.path())).toString("latin1");

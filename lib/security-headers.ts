@@ -18,8 +18,6 @@ export function securityHeaders({ supabaseUrl, dev }: { supabaseUrl?: string; de
     "font-src 'self' data:",
     `connect-src 'self' ${supabase} ${supabaseWs}${dev ? " ws: wss:" : ""}`.trim(),
     "worker-src 'self' blob:",
-    // Aperçu des PDF de l'application (fichier chargé en mémoire, affiché dans un cadre).
-    "frame-src 'self' blob:",
     "manifest-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",

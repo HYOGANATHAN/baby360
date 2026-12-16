@@ -162,3 +162,26 @@ describe("plusieurs activités dans une phrase", () => {
     expect(parseVoiceAll("il fait beau", NOW).ok).toBe(false);
   });
 });
+
+describe("phrases telles que les dictées les écrivent", () => {
+  it("heure « 14:30 » (iPhone), température « 38°5 »", () => {
+    expect(parse("biberon de 120 mL à 14:30").started_at).toBe("2026-12-11T14:30");
+    expect(parse("38°5 de fièvre").data.celsius).toBe(38.5);
+    expect(normalizeSpeech("à 9:05")).toBe(" a 9 h 05 ");
+  });
+
+  it("couche sale = selles ; tétée sans côté : durée sans « gauche » dans le résumé", () => {
+    expect(parse("Couche sale").data.kind).toBe("dirty");
+    const t = parse("Allaitement 20 min");
+    expect(t.summary).toBe("Tétée · 20 min · à 16:00");
+    expect(t.data).toMatchObject({ left_min: 20, right_min: 0 });
+  });
+
+  it("endormi le soir : nuit, sans réveil inventé", () => {
+    const d = parse("Dodo à 20h");
+    expect(d.data.kind).toBe("night");
+    expect(d.started_at).toBe("2026-12-10T20:00");
+    expect(d.ended_at ?? null).toBeNull();
+    expect(parse("sieste à 14 h").data.kind).toBe("nap");
+  });
+});

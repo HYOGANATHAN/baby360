@@ -111,6 +111,11 @@ export function reportFileName(firstName: string, todayKey: string): string {
 type Column = { title: string; x: number; align: "left" | "right" };
 
 export function buildTrackingReport(input: ReportInput): Uint8Array {
+  return drawTrackingReport(input).toBytes();
+}
+
+/** Rapport dessiné : PDF (toBytes) et aperçu page par page (toSvgPages). */
+export function drawTrackingReport(input: ReportInput): PdfDocument {
   const { baby, stats, avg, todayKey, growth, medication, generatedAt } = input;
   const first = stats[0]?.day ?? todayKey;
   const last = stats.at(-1)?.day ?? todayKey;
@@ -427,5 +432,5 @@ export function buildTrackingReport(input: ReportInput): Uint8Array {
     lines.forEach((l, i) => doc.text(M, fy + 14 + i * 10, l, { size: 7.5, color: MUTED }));
     doc.text(W - M, fy + 14, pageLabel, { size: 8, color: MUTED, align: "right" });
   }
-  return doc.toBytes();
+  return doc;
 }
