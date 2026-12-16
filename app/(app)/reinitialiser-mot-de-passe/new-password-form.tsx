@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { updatePassword } from "@/app/(auth)/actions";
 import { FormField, FormMessage } from "@/components/forms/form-field";
 import { Button } from "@/components/ui/button";
-import { initialFormState } from "@/lib/validation/auth";
+import { initialFormState } from "@/lib/validation/form-state";
 
 export function NewPasswordForm() {
   const [state, action, pending] = useActionState(updatePassword, initialFormState);

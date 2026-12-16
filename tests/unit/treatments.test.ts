@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type Treatment, formatIn, medicationPlan, medicationShortcuts, rhythmLabel, scheduleLabel, slotTimesLabel, slotsFor, treatmentSchema } from "@/lib/health/treatments";
+import { type Treatment, formatIn, medicationPlan, medicationShortcuts, rhythmLabel, scheduleLabel, slotTimesLabel, slotsFor } from "@/lib/health/treatments";
+import { treatmentSchema } from "@/lib/health/treatment-schema";
 import { daysBetween, stockDateReminders } from "@/lib/reminders";
 
 const vitD: Treatment = {

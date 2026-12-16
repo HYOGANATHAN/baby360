@@ -11,7 +11,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { DIAPER_SIZES } from "@/lib/catalog/pricing";
 import { STOCK_CATEGORIES, formatQuantity } from "@/lib/stock";
 import { OPENED_FORMULA_DAYS } from "@/lib/reminders";
-import type { FormState } from "@/lib/validation/auth";
+import type { FormState } from "@/lib/validation/form-state";
 import {
   addStockToShoppingList,
   archiveInventory,

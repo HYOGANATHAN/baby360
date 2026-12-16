@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { addGrowthRecord } from "@/app/(app)/bebe/actions";
 import { FormField, FormMessage } from "@/components/forms/form-field";
 import { Button } from "@/components/ui/button";
-import { initialFormState } from "@/lib/validation/auth";
+import { initialFormState } from "@/lib/validation/form-state";
 
 /** Nouvelle mesure (poids, taille, périmètre crânien) : depuis Statistiques ou la saisie rapide. */
 export function GrowthForm({ babyId, todayKey, onDone }: { babyId: string; todayKey: string; onDone?: () => void }) {

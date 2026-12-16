@@ -29,7 +29,7 @@ import {
 } from "@/lib/health/treatments";
 import { LATE_AFTER_MIN } from "@/lib/health/treatments";
 import { formatDate, formatTime, parisDayKey } from "@/lib/time";
-import { type FormState, initialFormState } from "@/lib/validation/auth";
+import { type FormState, initialFormState } from "@/lib/validation/form-state";
 import { GiveDoseButton } from "./give-dose-button";
 import { MedicationThumb } from "./medication-thumb";
 

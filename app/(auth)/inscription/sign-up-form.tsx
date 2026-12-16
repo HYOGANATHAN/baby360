@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { FormField, FormMessage } from "@/components/forms/form-field";
 import { Button } from "@/components/ui/button";
-import { initialFormState } from "@/lib/validation/auth";
+import { initialFormState } from "@/lib/validation/form-state";
 import { signUp } from "../actions";
 
 export function SignUpForm({ next }: { next: string }) {

@@ -2012,6 +2012,7 @@ export type Database = {
         Args: { p_limit?: number; p_offset?: number; p_search?: string }
         Returns: Json
       }
+      app_context: { Args: Record<PropertyKey, never>; Returns: Json }
       assert_admin: { Args: Record<PropertyKey, never>; Returns: string }
       baby_event_data_is_valid: {
         Args: { p_data: Json; p_ended_at: string; p_type: string }

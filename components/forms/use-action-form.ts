@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect } from "react";
 import { toast } from "sonner";
-import { type FormState, initialFormState } from "@/lib/validation/auth";
+import { type FormState, initialFormState } from "@/lib/validation/form-state";
 
 type Action = (prev: FormState, fd: FormData) => Promise<FormState>;
 

@@ -8,7 +8,7 @@ import { GrowthCurveChart } from "@/components/stats/growth-curve";
 import { growthCurve, prematureOffsetDays } from "@/lib/growth/curves";
 import { dailyMilkGuide, milkGuideText } from "@/lib/growth/milk";
 import { computeAge } from "@/lib/baby/age";
-import { ReportSendButton } from "@/components/email/report-send";
+import { ReportSendButton, preloadReportContacts } from "@/components/email/report-send";
 import { ReportForm } from "@/components/stats/report-form";
 import { CHART_COLORS } from "@/components/stats/colors";
 import { RealtimeRefresh } from "@/components/tracking/realtime-refresh";
@@ -40,7 +40,8 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 }
 
 export default async function StatsPage({ searchParams }: PageProps<"/statistiques">) {
-  await requireArea("suivi");
+  const { areas } = await requireArea("suivi");
+  preloadReportContacts(areas);
   const [{ household }, babies, baby, params] = await Promise.all([getAppContext(), getBabies(), getCurrentBaby(), searchParams]);
   if (!baby) return <NoBabyCard />;
 

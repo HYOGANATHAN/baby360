@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type BabyEventLike, bottleRanks, isRunning, ordinal, parseEventForm, summarizeEvent } from "@/lib/tracking/events";
+import { type BabyEventLike, bottleRanks, isRunning, ordinal, summarizeEvent } from "@/lib/tracking/events";
+import { parseEventForm } from "@/lib/tracking/parse-event";
 import { dailyStats, lastFeed, periodAverages, periodDays } from "@/lib/tracking/stats";
 
 const NOW = new Date("2026-12-11T15:00:00Z"); // 16 h à Paris

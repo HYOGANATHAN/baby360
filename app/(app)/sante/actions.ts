@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAppContext, getBabies } from "@/lib/auth/dal";
-import { CONTACT_KINDS, careContactSchema } from "@/lib/care/contacts";
+import { CONTACT_KINDS } from "@/lib/care/contacts";
+import { careContactSchema } from "@/lib/care/contact-schema";
 import { TRIAL_LOCKED } from "@/lib/auth/trial";
 import { MAX_DOCUMENT_BYTES } from "@/lib/health";
 import { RATE_LIMIT_MESSAGE, consumeRateLimit } from "@/lib/rate-limit";

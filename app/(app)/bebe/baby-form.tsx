@@ -5,7 +5,7 @@ import { FormField, FormMessage } from "@/components/forms/form-field";
 import { Button } from "@/components/ui/button";
 import { formatDuration } from "@/lib/time";
 import { INTERVAL_CHOICES } from "@/lib/tracking/rhythm";
-import { initialFormState } from "@/lib/validation/auth";
+import { initialFormState } from "@/lib/validation/form-state";
 import type { Baby } from "@/types/app";
 import { saveBaby } from "./actions";
 

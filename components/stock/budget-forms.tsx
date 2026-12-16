@@ -9,7 +9,7 @@ import { errorMessage, useActionForm } from "@/components/forms/use-action-form"
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { EXPENSE_CATEGORIES } from "@/lib/budget";
-import type { FormState } from "@/lib/validation/auth";
+import type { FormState } from "@/lib/validation/form-state";
 import { deleteExpense, saveBudget, saveExpense } from "@/app/(app)/budget/actions";
 
 type Expense = {

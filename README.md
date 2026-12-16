@@ -126,6 +126,8 @@ Arrêter : `select cron.unschedule('baby360-rappels');`.
 
 ## Tests
 
+`npm run perf` mesure chaque page avec une base « lointaine » simulée (80 ms par requête, `--delay=` pour changer) et compte les allers-retours vers Supabase (`--trace=all` les liste).
+
 | Commande | Contenu | Prérequis |
 | --- | --- | --- |
 | `npm test` | Tests unitaires (Vitest) : redirections, validation, navigation, fuseau de Paris, âge, saisie, statistiques | aucun |

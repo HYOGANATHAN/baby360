@@ -7,7 +7,7 @@ import { saveEvent } from "@/app/(app)/suivi/actions";
 import { FormField, FormMessage } from "@/components/forms/form-field";
 import { Button } from "@/components/ui/button";
 import { type BabyEventData, DIAPER_KINDS, type EventType, MILK_TYPES, PUMP_SIDES, SLEEP_KINDS } from "@/lib/tracking/events";
-import { initialFormState } from "@/lib/validation/auth";
+import { initialFormState } from "@/lib/validation/form-state";
 import { MAX_PRISES, type Prise, type PriseRow, priseTime, readPrises } from "@/lib/tracking/prises";
 import { toParisInputValue } from "@/lib/time";
 import { PlusIcon, XIcon } from "lucide-react";

@@ -7,7 +7,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { VoiceCapture } from "@/components/voice/voice-capture";
 import { MEDICAL_KINDS, type MedicalKind } from "@/lib/health";
 import { cn } from "@/lib/utils";
-import { initialFormState } from "@/lib/validation/auth";
+import { initialFormState } from "@/lib/validation/form-state";
 import { HEALTH_VOICE_EXAMPLES, type HealthDraft, parseHealthVoice } from "@/lib/voice/health";
 import { RecordForm } from "./health-forms";
 

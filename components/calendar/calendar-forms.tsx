@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { APPOINTMENT_KINDS, type AppointmentKind, REMINDER_PRESETS } from "@/lib/calendar";
 import { toParisInputValue } from "@/lib/time";
-import type { FormState } from "@/lib/validation/auth";
+import type { FormState } from "@/lib/validation/form-state";
 import { cn } from "@/lib/utils";
 import { deleteAppointment, markReminderDone, saveAppointment, saveReminder } from "@/app/(app)/calendrier/actions";
 

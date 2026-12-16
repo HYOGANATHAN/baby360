@@ -9,7 +9,7 @@ import { errorMessage, useActionForm } from "@/components/forms/use-action-form"
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { MILK_STORAGE, type MilkStorage } from "@/lib/milk";
-import type { FormState } from "@/lib/validation/auth";
+import type { FormState } from "@/lib/validation/form-state";
 import { addMilk, discardMilk, moveMilk, recordMilkUse } from "@/app/(app)/stocks/lait/actions";
 
 const STORAGE_OPTIONS = Object.entries(MILK_STORAGE).map(([value, s]) => ({ value, label: `${s.label} (${s.hint})` }));

@@ -2,7 +2,7 @@
 
 import { saveEvent } from "@/app/(app)/suivi/actions";
 import { VoiceCapture } from "@/components/voice/voice-capture";
-import { initialFormState } from "@/lib/validation/auth";
+import { initialFormState } from "@/lib/validation/form-state";
 import { VOICE_EXAMPLES, type VoiceDraft, parseVoiceAll } from "@/lib/voice/parse";
 import { EventIcon } from "./event-icon";
 

@@ -7,7 +7,7 @@ import { FormField, FormMessage } from "@/components/forms/form-field";
 import { errorMessage, useActionForm } from "@/components/forms/use-action-form";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { type FormState, initialFormState } from "@/lib/validation/auth";
+import { type FormState, initialFormState } from "@/lib/validation/form-state";
 import { deleteUser, setUserAdmin, setUserBlocked, setUserPassword } from "../console-actions";
 
 type Target = { id: string; email: string | null; name: string; blocked: boolean; isAdmin: boolean; sharedHousehold: boolean };

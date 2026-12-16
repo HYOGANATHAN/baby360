@@ -21,6 +21,8 @@
 
 ## 2. Site (Vercel ou équivalent)
 
+**Région** : `vercel.json` place les fonctions à Paris (`cdg1`), à côté de la base Supabase (eu-west-3, Paris). Sans ce réglage, Vercel les exécute à Washington (`iad1`) et chaque lecture en base traverse l'Atlantique. Si le projet Supabase change de région, adapter `regions` (Francfort : `fra1`, Irlande : `dub1`). Vérification : l'en-tête `X-Vercel-Id` d'une page dynamique se termine par `::cdg1::…`.
+
 Variables d'environnement (toutes publiques ; aucune n'est un secret) :
 
 | Variable | Valeur |

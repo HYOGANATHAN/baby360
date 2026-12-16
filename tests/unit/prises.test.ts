@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseEventForm, summarizeEvent, type BabyEventLike } from "@/lib/tracking/events";
+import { summarizeEvent, type BabyEventLike } from "@/lib/tracking/events";
+import { parseEventForm } from "@/lib/tracking/parse-event";
 import { parsePriseRows, readPrises } from "@/lib/tracking/prises";
 
 const NOW = new Date("2026-12-11T23:30:00Z"); // 0 h 30 à Paris, le 12

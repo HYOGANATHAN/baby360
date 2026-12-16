@@ -11,7 +11,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { formatTime } from "@/lib/time";
 import { EVENT_META, MILK_TYPES, SLEEP_KINDS, type EventType } from "@/lib/tracking/events";
 import { type Prise, describePrises, prisesTotal } from "@/lib/tracking/prises";
-import { type FormState, initialFormState } from "@/lib/validation/auth";
+import { type FormState, initialFormState } from "@/lib/validation/form-state";
 import { EventIcon } from "./event-icon";
 import { BottleFields, Choice } from "./event-form";
 

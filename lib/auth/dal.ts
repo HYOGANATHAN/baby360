@@ -5,7 +5,21 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { type Area, memberAreas } from "@/lib/household/roles";
 import { createClient } from "@/lib/supabase/server";
+import type { Database } from "@/types/database";
 import { LOGIN_ROUTE } from "./routes";
+
+type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
+type MemberProfile = Pick<Row<"profiles">, "id" | "display_name" | "avatar_color">;
+type Member = Row<"household_members"> & { profile: MemberProfile | null };
+/** Réponse de app_context() (migration 0029). */
+type AppContextRow = {
+  blocked: boolean;
+  household_id?: string | null;
+  profile?: Row<"profiles"> | null;
+  household?: Row<"households"> | null;
+  members?: Member[];
+  babies?: Row<"babies">[];
+};
 
 /**
  * Couche d'accès aux données (DAL) : toute page ou action privée passe par
@@ -30,11 +44,29 @@ export const requireUser = cache(async (): Promise<SessionUser> => {
   return user;
 });
 
-/** Utilisateur, profil, foyer et membres — le foyer est recréé s'il a disparu (accès révoqué). */
+/**
+ * Utilisateur, profil, foyer, membres et bébés — le foyer est recréé s'il a
+ * disparu (accès révoqué). Un seul aller-retour vers la base (app_context) ;
+ * l'ancien chemin sert si la fonction manque (migration 0029 pas encore
+ * appliquée) ou si le foyer est à créer.
+ */
 export const getAppContext = cache(async () => {
   const user = await requireUser();
   const supabase = await createClient();
 
+  const fast = await supabase.rpc("app_context");
+  if (!fast.error && fast.data) {
+    const ctx = fast.data as unknown as AppContextRow;
+    // Compte bloqué : la déconnexion (écriture de cookies) se fait dans un gestionnaire de route.
+    if (ctx.blocked) redirect("/compte-bloque");
+    if (ctx.household_id && ctx.profile && ctx.household) {
+      return { user, profile: ctx.profile, household: ctx.household, members: ctx.members ?? [], babies: ctx.babies ?? null };
+    }
+  }
+  return slowAppContext(user, supabase);
+});
+
+async function slowAppContext(user: SessionUser, supabase: Awaited<ReturnType<typeof createClient>>) {
   const [currentRes, blockedRes] = await Promise.all([supabase.rpc("current_household_id"), supabase.rpc("my_account_blocked")]);
   if (blockedRes.data === true) {
     // Compte bloqué par un administrateur : la base ne lui montre déjà plus rien.
@@ -70,8 +102,9 @@ export const getAppContext = cache(async () => {
       ...m,
       profile: memberProfiles?.find((p) => p.id === m.user_id) ?? null,
     })),
+    babies: null as Row<"babies">[] | null,
   };
-});
+}
 
 /** Droits du membre connecté dans son foyer (la base applique les mêmes règles). */
 export const getAccess = cache(async () => {
@@ -100,7 +133,8 @@ export const CURRENT_BABY_COOKIE = "b360_bebe";
 
 /** Bébés du foyer, du plus âgé au plus jeune (RLS : uniquement ceux du foyer). */
 export const getBabies = cache(async () => {
-  const { household } = await getAppContext();
+  const { household, babies } = await getAppContext();
+  if (babies) return babies;
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("babies")

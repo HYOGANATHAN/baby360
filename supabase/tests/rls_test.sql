@@ -637,6 +637,27 @@ select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
 select tests.expect('soins : un autre foyer ne peut pas les retirer', (select count(*) from public.household_care_favorites) = 1);
 
 -- -----------------------------------------------------------------------------
+-- Contexte de l'application en un appel (0029) : mêmes droits que les lectures séparées
+-- -----------------------------------------------------------------------------
+select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
+set role authenticated;
+select tests.expect('contexte : foyer, profil et bébés du foyer',
+  (select (c->>'household_id')::uuid = ctx.ha and c->'profile'->>'id' = 'aaaaaaaa-0000-4000-8000-000000000001'
+          and jsonb_array_length(c->'babies') = (select count(*) from public.babies where household_id = ctx.ha)
+          and jsonb_array_length(c->'members') >= 1
+   from (select public.app_context() as c) x, ctx));
+select tests.login('cccccccc-0000-4000-8000-000000000003');
+select tests.expect('contexte : un autre foyer ne voit ni le foyer ni les bébés de A',
+  (select (c->>'household_id')::uuid = ctx.hc
+          and not exists (select 1 from jsonb_array_elements(c->'babies') b where (b->>'household_id')::uuid = ctx.ha)
+   from (select public.app_context() as c) x, ctx));
+reset role;
+set role anon;
+select tests.expect_error('contexte : refusé sans compte', 'select public.app_context()', array['42501']);
+reset role;
+set role authenticated;
+
+-- -----------------------------------------------------------------------------
 -- Mes soignants : partagés par le foyer (domaine santé), adresse e-mail vérifiée
 -- -----------------------------------------------------------------------------
 select tests.login('aaaaaaaa-0000-4000-8000-000000000001');

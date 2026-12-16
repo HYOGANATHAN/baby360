@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { FormState } from "./form-state";
 
 const email = z
   .string({ error: "Adresse e-mail requise." })
@@ -50,16 +51,7 @@ export const householdSchema = z.object({
   name: z.string().trim().min(1, { error: "Nom requis." }).max(80, { error: "80 caractères maximum." }),
 });
 
-export type FormState = {
-  status: "idle" | "error" | "success";
-  message?: string;
-  fieldErrors?: Record<string, string[] | undefined>;
-  values?: Record<string, string>;
-  /** Numéro d'envoi (côté client) : sert de clé pour remonter le formulaire. */
-  nonce?: number;
-};
-
-export const initialFormState: FormState = { status: "idle" };
+export { type FormState, initialFormState } from "./form-state";
 
 /** Transforme une erreur Zod en état de formulaire affichable. */
 export function toFieldErrors(error: z.ZodError): FormState["fieldErrors"] {

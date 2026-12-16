@@ -8,7 +8,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { VoiceCapture } from "@/components/voice/voice-capture";
 import { shoppingLabel } from "@/lib/stock";
 import { cn } from "@/lib/utils";
-import { initialFormState } from "@/lib/validation/auth";
+import { initialFormState } from "@/lib/validation/form-state";
 import { STOCK_VOICE_EXAMPLES, type StockDraft, parseStockVoice } from "@/lib/voice/stock";
 import { AddItemForm } from "./shopping-list";
 import { PurchaseForm, RecountForm, type Stock } from "./stock-forms";

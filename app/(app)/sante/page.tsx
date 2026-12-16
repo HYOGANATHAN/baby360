@@ -5,7 +5,7 @@ import { AddRecordButton, RecordActions } from "@/components/health/health-forms
 import { HealthNotice } from "@/components/health/health-notice";
 import { HealthVoiceEntry } from "@/components/health/health-voice";
 import { HEALTH_TABS, SectionTabs } from "@/components/layout/section-tabs";
-import { ReportSendButton } from "@/components/email/report-send";
+import { ReportSendButton, preloadReportContacts } from "@/components/email/report-send";
 import { ReportForm } from "@/components/stats/report-form";
 import { getAccess, getBabies, getCurrentBaby, requireArea } from "@/lib/auth/dal";
 import { MEDICAL_KINDS, MEDICAL_STATUS, type MedicalKind } from "@/lib/health";
@@ -32,6 +32,7 @@ const EMPTY: Record<MedicalKind, string> = {
 export default async function HealthPage() {
   await requireArea("sante");
   const [babies, baby, { areas }] = await Promise.all([getBabies(), getCurrentBaby(), getAccess()]);
+  preloadReportContacts(areas);
   const header = (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div>

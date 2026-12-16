@@ -9,7 +9,7 @@ import { errorMessage, useActionForm } from "@/components/forms/use-action-form"
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { DOC_SECTIONS, DOC_TYPES, type DocSection, type DocType, MEDICAL_KINDS, MEDICAL_STATUS, type MedicalKind } from "@/lib/health";
-import type { FormState } from "@/lib/validation/auth";
+import type { FormState } from "@/lib/validation/form-state";
 import { deleteDocument, deleteMedicalRecord, saveMedicalRecord, uploadDocument } from "@/app/(app)/sante/actions";
 
 type Rec = { id: string; kind: string; title: string; details: string | null; occurred_on: string | null; status: string | null };
