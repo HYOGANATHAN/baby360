@@ -157,8 +157,21 @@ describe("prix en supermarché (AZ Labs)", () => {
     ]);
     expect(storeLogo("E.Leclerc")).toBe("/enseignes/leclerc.svg");
     expect(storeLogo("Carrefour Market")).toBe("/enseignes/carrefour.svg");
-    expect(storeLogo("Super U")).toBeNull();
+    expect(storeLogo("Super U")).toBe("/enseignes/super-u.svg");
+    expect(["Leader Price", "Grand Frais", "Supermarchés Match", "Picard", "Naturalia", "SPAR"].map(storeSlug)).toEqual([
+      "leader-price",
+      "grand-frais",
+      "match",
+      "picard",
+      "naturalia",
+      "spar",
+    ]);
+    expect(storeLogo("Biocoop")).toBeNull();
     for (const file of Object.values(STORE_LOGOS)) {
+      if (file!.endsWith(".png")) {
+        expect(readFileSync(path.join(process.cwd(), "public", file!)).subarray(1, 4).toString(), file).toBe("PNG");
+        continue;
+      }
       const svg = readFileSync(path.join(process.cwd(), "public", file!), "utf8");
       expect(svg, file).toContain("<svg");
       expect(svg, file).not.toMatch(/<script|\son[a-z]+\s*=|foreignObject|<!ENTITY|href\s*=\s*["'](https?:|\/\/|javascript:)/i);

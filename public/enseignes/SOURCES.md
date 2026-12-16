@@ -1,6 +1,6 @@
 # Logos des enseignes
 
-Fichiers SVG récupérés le 16 décembre 2026 sur Wikimedia Commons (domaine public pour le droit d'auteur, mais **marques déposées** : usage limité à l'identification de l'enseigne dans le comparateur de prix).
+Fichiers récupérés le 16 décembre 2026 sur Wikimedia Commons (domaine public ou licence libre pour le droit d'auteur) ou sur Wikipédia en français (fichiers locaux non libres, notés « marque déposée »). Tous sont des **marques déposées** : usage limité à l'identification de l'enseigne dans le comparateur de prix).
 
 | Fichier | Source |
 |---|---|
@@ -13,6 +13,14 @@ Fichiers SVG récupérés le 16 décembre 2026 sur Wikimedia Commons (domaine pu
 | leclerc.svg | https://commons.wikimedia.org/wiki/File:E.Leclerc_logo.svg |
 | lidl.svg | https://commons.wikimedia.org/wiki/File:Lidl-Logo.svg |
 | monoprix.svg | https://commons.wikimedia.org/wiki/File:Monoprix_logo.svg |
+| cora.svg | https://commons.wikimedia.org/wiki/File:Cora_logo.svg |
+| grand-frais.svg | https://fr.wikipedia.org/wiki/Fichier:Logo_Grand_Frais.svg (Wikipédia FR, marque déposée, non libre) |
+| leader-price.svg | https://fr.wikipedia.org/wiki/Fichier:Logo_Leader_Price_-_2017.svg (Wikipédia FR, marque déposée, non libre) |
+| match.svg | https://fr.wikipedia.org/wiki/Fichier:Logo_Supermarch%C3%A9_Match.svg (Wikipédia FR, marque déposée, non libre) |
+| naturalia.svg | https://commons.wikimedia.org/wiki/File:Logo_Naturalia.svg |
+| picard.png | https://commons.wikimedia.org/wiki/File:Picard_Surgel%C3%A9s_Logo26.png (CC0) |
+| spar.svg | https://commons.wikimedia.org/wiki/File:Spar-logo.svg |
+| super-u.svg | https://fr.wikipedia.org/wiki/Fichier:U_commer%C3%A7ants_logo_2018.svg (Wikipédia FR, marque déposée, non libre) |
 | netto.svg | https://commons.wikimedia.org/wiki/File:French_Netto_logo_2019.svg |
 
-Système U : pas de logo libre trouvé, les initiales s'affichent. Pour en ajouter un : déposer le fichier ici, l'ajouter à `STORE_LOGOS` dans `lib/catalog/store-logos.ts`, et vérifier qu'il ne contient ni script ni lien externe.
+Biocoop : pas de logo trouvé, les initiales s'affichent. Pour en ajouter un : déposer le fichier ici, l'ajouter à `STORE_LOGOS` dans `lib/catalog/store-logos.ts`, et vérifier qu'il ne contient ni script ni lien externe.

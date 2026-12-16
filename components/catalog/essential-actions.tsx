@@ -24,11 +24,12 @@ const initials = (store: string) =>
 function StoreBadge({ store }: { store: string }) {
   const logo = storeLogo(store);
   return (
-    <span aria-hidden className="grid h-11 w-[4.5rem] shrink-0 place-items-center overflow-hidden rounded-xl bg-white px-1.5 py-1 text-xs font-bold text-muted-foreground ring-1 ring-border">
+    <span aria-hidden className="flex h-11 w-[4.5rem] shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white px-1.5 py-1 text-xs font-bold text-muted-foreground ring-1 ring-border">
       {logo ? (
-        // SVG local et statique : next/image n'apporte rien ici.
+        // Fichier local et statique : next/image n'apporte rien ici. Boîte flexible de hauteur fixe :
+        // h-full / w-full s'y résolvent, et object-contain réduit les logos hauts (Aldi, Picard) sans les couper.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={logo} alt="" className="max-h-full max-w-full object-contain" loading="lazy" decoding="async" />
+        <img src={logo} alt="" className="h-full w-full object-contain" loading="lazy" decoding="async" />
       ) : (
         initials(store)
       )}
