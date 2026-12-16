@@ -100,29 +100,4 @@ test.describe("soignants, envoi par e-mail, lait, essentiels", () => {
     await expect(table.getByRole("row", { name: /Lait infantile/ })).toContainText("140 ml · moins de 0,1 boîte");
     await expect(table.getByRole("row", { name: /Lait infantile/ })).toContainText("4,2 L · 0,8 boîte");
   });
-
-  test("essentiels 0-2 ans : liste par âge, comparaison, liste de courses", async ({ page }) => {
-    await signUp(page);
-    await addBaby(page, "Lina");
-    await page.goto("/comparateur/essentiels");
-    await expect(page.getByRole("link", { name: "Essentiels 0-2 ans" })).toHaveAttribute("aria-current", "page");
-    const list = page.getByRole("list", { name: "Essentiels 0-6 mois" });
-    await expect(list.getByRole("article", { name: "Siège auto dos à la route" }).getByText(/règlement R129/)).toBeVisible();
-    await expect(list.getByRole("article", { name: "Couches" }).getByRole("link", { name: "Comparer", exact: true })).toHaveAttribute("href", "/comparateur");
-    const prices = list.getByRole("article", { name: "Gigoteuse (turbulette)" });
-    await expect(prices.getByRole("link", { name: "Comparer les prix sur idealo : Gigoteuse (turbulette) (nouvel onglet)" })).toHaveAttribute(
-      "href",
-      "https://www.idealo.fr/prechcat.html?q=gigoteuse%20b%C3%A9b%C3%A9",
-    );
-    await expect(prices.getByRole("link", { name: /leDénicheur/ })).toHaveAttribute("href", "https://ledenicheur.fr/search?search=gigoteuse%20b%C3%A9b%C3%A9");
-    await expect(prices.getByRole("link", { name: /Google Shopping/ })).toHaveAttribute("target", "_blank");
-    // Sans clé AZ Labs (AZLABS_API_KEY), pas de bouton de prix en supermarché
-    await expect(page.getByRole("button", { name: /^Prix en supermarché/ })).toHaveCount(0);
-    await list.getByRole("button", { name: "Ajouter à la liste de courses : Gigoteuse (turbulette)" }).click();
-    await expect(page.getByText("Ajouté à la liste de courses.")).toBeVisible();
-    await page.getByRole("link", { name: "12-24 mois" }).click();
-    await expect(page.getByRole("article", { name: "Lait de croissance" })).toBeVisible();
-    await page.goto("/stocks/courses");
-    await expect(page.getByText("Gigoteuse (turbulette)")).toBeVisible();
-  });
 });

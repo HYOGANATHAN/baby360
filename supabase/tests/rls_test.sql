@@ -683,6 +683,37 @@ select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
 select tests.expect('soignants : un autre foyer ne peut pas le supprimer', (select count(*) from public.care_contacts) = 1);
 delete from public.care_contacts;
 
+-- -----------------------------------------------------------------------------
+-- Marques préférées du comparateur : partagées par le foyer, auteur imposé
+-- -----------------------------------------------------------------------------
+select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
+set role authenticated;
+insert into public.brand_preferences (household_id, item, brand, updated_by)
+  select ha, 'couches', 'Pampers', 'cccccccc-0000-4000-8000-000000000003' from ctx;
+select tests.expect('marques : enregistrée pour le foyer, auteur imposé par la base',
+  (select updated_by from public.brand_preferences where item = 'couches') = 'aaaaaaaa-0000-4000-8000-000000000001');
+select tests.expect_error('marques : produit inconnu refusé',
+  $q$insert into public.brand_preferences (household_id, item, brand) select ha, 'poussette', 'X' from ctx$q$, array['23514']);
+select tests.expect_error('marques : une seule marque par produit',
+  $q$insert into public.brand_preferences (household_id, item, brand) select ha, 'couches', 'Huggies' from ctx$q$, array['23505']);
+select tests.expect_error('marques : dans un autre foyer refusé',
+  $q$insert into public.brand_preferences (household_id, item, brand) select hc, 'lait', 'Guigoz' from ctx$q$, array['42501']);
+select tests.login('bbbbbbbb-0000-4000-8000-000000000002');
+update public.brand_preferences set brand = 'Lotus Baby' where item = 'couches';
+select tests.expect('marques : l''autre parent la voit et la change',
+  (select brand from public.brand_preferences where item = 'couches') = 'Lotus Baby');
+select tests.login('cccccccc-0000-4000-8000-000000000003');
+select tests.expect('marques : invisibles pour un autre foyer', (select count(*) from public.brand_preferences) = 0);
+delete from public.brand_preferences;
+select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
+select tests.expect('marques : un autre foyer ne peut pas les supprimer', (select count(*) from public.brand_preferences) = 1);
+delete from public.brand_preferences;
+reset role;
+set role anon;
+select tests.expect_error('marques : refusées sans compte', 'select * from public.brand_preferences', array['42501']);
+reset role;
+set role authenticated;
+
 -- Lait infantile déduit à chaque biberon (fraction de boîte, corrigée si le biberon change)
 insert into public.inventories (household_id, name, category, unit, deduct_on_bottle, ml_per_unit)
   select ha, 'Lait test', 'formula', 'boîtes', true, 5600 from ctx;

@@ -15,7 +15,7 @@ Application web gratuite, en français, qui réunit le suivi quotidien de bébé
 | Suivi : 10 types d'activités saisies à la main (biberon en plusieurs prises), historique modifiable | Rappels par e-mail (les notifications push, elles, sont en place) |
 | Tableau de bord du jour, statistiques 1 / 7 / 30 jours, courbes de croissance | Envoi de l'invitation par e-mail (le lien est à transmettre soi-même) |
 | Mise à jour en temps réel entre les deux parents | Courbes de référence OMS |
-| Comparateur de couches (prix par couche, livré, par taille), d'équipements (sécurité d'abord), favoris ; essentiels 0-2 ans par âge (vers le catalogue, les prix réels d'idealo, leDénicheur et Google Shopping, les prix en supermarché AZ Labs, et la liste de courses) | |
+| Comparateur unique : couches, lingettes, lait infantile, biberons, sérum physiologique ; marque préférée par produit, partagée par le foyer ; taille de couches d'après le poids du bébé ; prix en supermarché AZ Labs classés au prix unitaire, liens idealo, leDénicheur et Google Shopping, liste de courses | |
 | Promotions en cours (filtres, tri, expiration automatique) ; administration du catalogue | |
 | Stocks : déduction automatique à chaque change et, pour le lait infantile, à chaque biberon ; autonomie en jours, alertes, recomptage ; consommation moyenne de couches et de lait par jour, 7 jours, mois | |
 | Liste de courses partagée en temps réel, alimentée depuis les alertes ; budget mensuel et dépenses | |
@@ -102,15 +102,17 @@ La page **Santé → Trouver un soin** lit l'annuaire public (pédiatres, PMI, u
 
 Votre propre pédiatre (ou médecin, pharmacie) s'ajoute en haut de la même page avec **Ajouter un pédiatre** ; son e-mail sert ensuite à envoyer le rapport.
 
-## Prix en supermarché des essentiels (AZ Labs)
+## Comparateur et prix en supermarché (AZ Labs)
 
-Dans **Achats → Essentiels 0-2 ans**, le bouton **Prix en supermarché** compare les couches, les lingettes, les laits infantiles et le sérum physiologique chez Leclerc, Auchan, Carrefour… Il est fourni par l'API d'AZ Labs et n'apparaît que si la clé est définie.
+**Achats → Comparateur** : on choisit un produit (couches, lingettes, lait infantile, biberons, sérum physiologique) et les prix de toutes les enseignes s'affichent (Leclerc, Auchan, Carrefour…), le meilleur en tête. Chaque produit a sa **marque préférée**, enregistrée pour toute la famille (table `brand_preferences`, migration 0030) : elle est ajoutée à la recherche, et si aucune offre de cette marque n'est trouvée, les autres marques s'affichent avec un message. Couches : taille conseillée d'après le poids du bébé, modifiable (T1 à T6). Lait : 1er âge, 2e âge ou croissance, conseillé selon l'âge. Les prix viennent de l'API d'AZ Labs ; sans clé, la page garde les liens vers idealo, leDénicheur et Google Shopping. Les anciennes adresses `/comparateur/essentiels` et `/comparateur/equipements` redirigent vers `/comparateur`.
+
+0. Supabase, éditeur SQL : exécuter la migration `supabase/migrations/20270101000100_brand_preferences.sql` (sans elle, la page marche mais les marques ne s'enregistrent pas).
 
 1. Sur https://azlabs.ai/account → **API Keys** : créer une clé (offre gratuite : 50 requêtes par jour, 250 par mois).
 2. Vercel → projet → **Settings → Environment Variables** : ajouter `AZLABS_API_KEY` avec la clé (Production), puis **Deployments → Redeploy**. En local, l'ajouter vous-même dans `.env.local`, puis relancer `npm run dev`.
-Les offres sont classées au prix unitaire (par couche, pour 100 lingettes, par dose, au kilo ; le lait liquide au litre, à part), la moins chère marquée « Le moins cher », avec le logo de l'enseigne (`public/enseignes/`, sources dans `SOURCES.md` ; initiales pour une enseigne sans logo). Pour les couches, seule la taille du bébé est cherchée : d'après sa dernière pesée de moins de 30 jours, sinon le poids médian OMS à son âge ; les offres dont la plage de poids ne convient pas sont écartées.
+Les offres sont classées au prix unitaire (par couche, pour 100 lingettes, par dose, au kilo ; le lait liquide au litre, à part), la moins chère en tête « Meilleur prix », les autres avec leur écart en %, avec le logo de l'enseigne (`public/enseignes/`, sources dans `SOURCES.md` ; initiales pour une enseigne sans logo). Pour les couches, la taille conseillée est celle du bébé : d'après sa dernière pesée de moins de 30 jours, sinon le poids médian OMS à son âge ; les offres dont la plage de poids ne convient pas sont écartées.
 
-3. La clé reste sur le serveur : seul le nom générique du produit est envoyé (avec la taille pour les couches, jamais le poids). Les réponses sont gardées 6 heures, et chaque compte est limité à 15 recherches par jour, pour ménager le quota.
+3. La clé reste sur le serveur : seul le nom générique du produit est envoyé (avec la taille pour les couches, jamais le poids). Une recherche part quand on choisit un produit, une marque, une taille ou une formule (jamais à l'affichage de la page seule) ; les réponses sont gardées 6 heures, et chaque compte est limité à 40 recherches par jour, pour ménager le quota (50 par jour sur l'offre gratuite).
 
 ## Notifications (rappels repas, change, médicament)
 

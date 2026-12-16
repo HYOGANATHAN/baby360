@@ -13,7 +13,7 @@ export const RATE_LIMITS = {
   account_delete: { limit: 5, windowSeconds: 3600 },
   push_test: { limit: 10, windowSeconds: 3600 },
   share: { limit: 20, windowSeconds: 3600 },
-  prices: { limit: 15, windowSeconds: 86_400 },
+  prices: { limit: 40, windowSeconds: 86_400 },
 } as const;
 
 export type RateLimitedAction = keyof typeof RATE_LIMITS;

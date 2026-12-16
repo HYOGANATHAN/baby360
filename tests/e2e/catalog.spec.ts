@@ -1,51 +1,65 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { addBaby, signIn, signUp } from "./helpers";
 
-/** Prix par couche affichés dans l'ordre de la liste (« 0,248 € » → 0.248). */
-async function unitPrices(page: Page) {
-  const texts = await page.getByRole("list", { name: "Produits" }).locator("article .text-2xl").allInnerTexts();
-  return texts.map((t) => Number(t.replace(/[^\d,]/g, "").replace(",", ".")));
-}
-
 test.describe("achats : comparateur et promotions (catalogue fictif)", () => {
-  test("comparateur de couches : taille, tri, moins cher, favoris", async ({ page }) => {
+  test("comparateur : produits, marque préférée du foyer, taille, liste de courses", async ({ page }) => {
     await signUp(page);
     await addBaby(page, "Sacha");
     await page.goto("/comparateur");
-    await expect(page.getByRole("heading", { level: 1, name: "Comparateur de couches" })).toBeVisible();
-    await expect(page.getByText("fictifs de démonstration")).toBeVisible();
-    // Bébé de 3,2 kg : au moins une taille conseillée, signalée sur les filtres
-    await expect(page.getByText(/Pour Sacha \(3,2 kg\), taille/)).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Comparateur" })).toBeVisible();
+    // Plus d'onglets ni de filtre par âge
+    await expect(page.getByRole("link", { name: "Équipements" })).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "Âge" })).toHaveCount(0);
+    const products = page.getByRole("navigation", { name: "Produits" });
+    await expect(products.getByRole("button", { name: "Couches" })).toHaveAttribute("aria-pressed", "true");
+    // Sans clé AZ Labs (AZLABS_API_KEY) : pas de prix en supermarché, les comparateurs publics restent
+    await expect(page.getByText("Les prix en supermarché ne sont pas activés sur ce site.")).toBeVisible();
 
-    await page.getByRole("navigation", { name: "Taille" }).getByRole("link", { name: "T3", exact: true }).click();
-    await expect(page).toHaveURL(/taille=T3/);
-    await expect(page.getByRole("heading", { name: /^3 produits en T3/ })).toBeVisible();
-    const prices = await unitPrices(page);
-    expect(prices).toEqual([...prices].sort((a, b) => a - b));
-    await expect(page.getByRole("list", { name: "Produits" }).getByRole("listitem").first().getByText("Le moins cher par couche")).toBeVisible();
+    // Taille : conseillée d'après le poids du bébé (pesée de plus de 30 jours : poids moyen à son âge)
+    await expect(page.getByText(/^Taille \d conseillée pour Sacha, d'après le poids moyen à son âge/)).toBeVisible();
+    const sizes = page.getByRole("group", { name: "Taille" });
+    await expect(sizes.getByRole("button", { pressed: true })).toContainText("conseillée");
+    await sizes.getByRole("button", { name: /^T3/ }).click();
+    await expect(sizes.getByRole("button", { name: /^T3/ })).toHaveAttribute("aria-pressed", "true");
 
-    await page.getByRole("link", { name: "Prix livré par couche" }).click();
-    await expect(page).toHaveURL(/tri=livre/);
-    await expect(page.getByText(", livraison comprise").first()).toBeVisible();
+    // Marque préférée : enregistrée pour le foyer, reprise dans la recherche
+    await page.getByLabel("Marque préférée").selectOption("Pampers");
+    await expect(page.getByText("Pampers : marque préférée du foyer pour couches.")).toBeVisible();
+    await expect(page.getByRole("link", { name: /^Comparer sur idealo : couches bébé pampers taille 3/ })).toHaveAttribute(
+      "href",
+      "https://www.idealo.fr/prechcat.html?q=couches%20b%C3%A9b%C3%A9%20pampers%20taille%203",
+    );
+    await page.getByRole("button", { name: "Liste de courses" }).click();
+    await expect(page.getByText("« Couches Pampers T3 » ajouté à la liste de courses.")).toBeVisible();
 
-    const first = page.getByRole("list", { name: "Produits" }).getByRole("listitem").first();
-    await first.getByRole("button", { name: /^Ajouter aux favoris/ }).click();
-    await expect(first.getByRole("button", { name: /^Retirer des favoris/ })).toBeVisible();
-    await page.getByRole("link", { name: "Mes favoris" }).click();
-    await expect(page.getByRole("heading", { name: /^1 produit en T3/ })).toBeVisible();
+    // Lait infantile : sa propre marque, formule conseillée selon l'âge
+    await products.getByRole("button", { name: "Lait infantile" }).click();
+    await expect(page).toHaveURL(/produit=lait/);
+    await expect(page.getByLabel("Marque préférée")).toHaveValue("");
+    await expect(page.getByRole("group", { name: "Formule" }).getByRole("button", { name: /^1er âge/ })).toContainText("conseillée");
+    await page.getByLabel("Marque préférée").selectOption("Guigoz");
+    await expect(page.getByText("Guigoz : marque préférée du foyer pour lait infantile.")).toBeVisible();
 
-    await first.getByText(/^Comparer les \d offres$/).click();
-    await expect(first.getByRole("table")).toBeVisible();
+    // Les préférences restent après rechargement
+    await page.reload();
+    await expect(products.getByRole("button", { name: "Lait infantile" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByLabel("Marque préférée")).toHaveValue("Guigoz");
+    await products.getByRole("button", { name: "Couches" }).click();
+    await expect(page.getByLabel("Marque préférée")).toHaveValue("Pampers");
+    await page.getByLabel("Marque préférée").selectOption("");
+    await expect(page.getByText("Toutes les marques.")).toBeVisible();
+
+    await page.goto("/stocks/courses");
+    await expect(page.getByText("Couches Pampers T3")).toBeVisible();
   });
 
-  test("équipements : sécurité avant le prix", async ({ page }) => {
+  test("anciens onglets du comparateur : redirigés", async ({ page }) => {
     await signUp(page);
-    await page.goto("/comparateur/equipements?categorie=sieges-auto");
-    await expect(page.getByText("Équipement de sécurité : classé par ordre alphabétique, pas par prix.")).toBeVisible();
-    const table = page.getByRole("table", { name: "Comparaison : Sièges auto" });
-    await expect(table.getByRole("rowheader", { name: "Norme" })).toBeVisible();
-    await expect(table.getByText("R129 (i-Size)").first()).toBeVisible();
-    await expect(table.getByRole("columnheader")).toHaveCount(4);
+    for (const old of ["/comparateur/equipements?categorie=sieges-auto", "/comparateur/essentiels"]) {
+      await page.goto(old);
+      await expect(page).toHaveURL(/\/comparateur$/);
+      await expect(page.getByRole("heading", { level: 1, name: "Comparateur" })).toBeVisible();
+    }
   });
 
   test("promotions : en cours seulement, filtres, tri, favoris", async ({ page }) => {
@@ -116,10 +130,6 @@ test.describe("achats : comparateur et promotions (catalogue fictif)", () => {
     await offer.getByLabel("Livraison (€)").fill("0");
     await offer.getByRole("button", { name: "Ajouter l'offre" }).click();
     await expect(page.getByText("Offre ajoutée.")).toBeVisible();
-
-    await page.goto("/comparateur?taille=T6");
-    const card = page.getByRole("article", { name: new RegExp(`Couches test ${tag}`) });
-    await expect(card.getByText("0,40 €", { exact: true })).toBeVisible();
 
     await page.goto("/admin/promotions/nouveau");
     await page.getByLabel("Titre").fill(`Promo E2E ${tag}`);
