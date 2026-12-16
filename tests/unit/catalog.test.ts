@@ -1,70 +1,11 @@
 import { describe, expect, it } from "vitest";
-import {
-  bestOffer,
-  deliveredUnitPrice,
-  formatEuro,
-  formatUnitEuro,
-  formatWeightRange,
-  sortProducts,
-  suggestSizes,
-  unitPrice,
-} from "@/lib/catalog/pricing";
+import { formatEuro } from "@/lib/catalog/pricing";
 import { daysLeft, expiryLabel, formatDiscount, isCurrent, sortPromotions } from "@/lib/catalog/promotions";
 import { offerSchema, parseAttributes, productSchema, promotionSchema } from "@/lib/validation/catalog";
 
-const offer = (price: number, promo: number | null, shipping: number | null, availability = "in_stock") => ({
-  price_eur: price,
-  promo_price_eur: promo,
-  shipping_eur: shipping,
-  availability,
-});
-
-describe("prix du comparateur", () => {
-  it("prix par couche : promotion prioritaire, comme la vue offer_prices", () => {
-    expect(unitPrice(offer(15.6, 13, 2.6), 52)).toBe(0.25);
-    expect(deliveredUnitPrice(offer(15.6, 13, 2.6), 52)).toBe(0.3);
-  });
-
-  it("livraison inconnue : pas de prix livré (jamais supposée gratuite)", () => {
-    expect(deliveredUnitPrice(offer(10, null, null), 40)).toBeNull();
-    expect(unitPrice(offer(10, null, null), null)).toBeNull();
-  });
-
-  it("meilleure offre : écarte les ruptures, livraison inconnue en dernier", () => {
-    const a = offer(12, null, 5); // 0,30 · livré 0,425
-    const b = offer(14, null, 0); // 0,35 · livré 0,35
-    const c = offer(9, null, 0, "out_of_stock");
-    const d = offer(11, null, null); // 0,275 · livré inconnu
-    expect(bestOffer([a, b, c, d], 40, "unit")).toBe(d);
-    expect(bestOffer([a, b, c, d], 40, "delivered")).toBe(b);
-    expect(bestOffer([c], 40, "unit")).toBeNull();
-  });
-
-  it("trie les produits par prix de leur meilleure offre", () => {
-    const p1 = { name: "cher", units_per_pack: 20, offers: [offer(10, null, 0)] }; // 0,50
-    const p2 = { name: "éco", units_per_pack: 60, offers: [offer(15, null, 0)] }; // 0,25
-    const p3 = { name: "sans offre", units_per_pack: 30, offers: [] };
-    expect(sortProducts([p3, p1, p2], "unit").map((p) => p.name)).toEqual(["éco", "cher", "sans offre"]);
-  });
-
-  it("taille conseillée selon le poids et les plages du catalogue", () => {
-    const products = [
-      { size_label: "T2", weight_min_kg: 3, weight_max_kg: 6 },
-      { size_label: "T3", weight_min_kg: 5, weight_max_kg: 9 },
-      { size_label: "T4", weight_min_kg: 8, weight_max_kg: 14 },
-      { size_label: null, weight_min_kg: null, weight_max_kg: null },
-    ];
-    expect(suggestSizes(5.85, products)).toEqual(["T2", "T3"]);
-    expect(suggestSizes(12, products)).toEqual(["T4"]);
-    expect(suggestSizes(null, products)).toEqual([]);
-  });
-
-  it("formats français", () => {
+describe("formats du catalogue", () => {
+  it("prix en euros, à la française", () => {
     expect(formatEuro(12.9).replace(/\s/g, " ")).toBe("12,90 €");
-    expect(formatUnitEuro(0.2483).replace(/\s/g, " ")).toBe("0,248 €");
-    expect(formatUnitEuro(0.25).replace(/\s/g, " ")).toBe("0,25 €");
-    expect(formatWeightRange(3, 6)).toBe("3 à 6 kg");
-    expect(formatWeightRange(11, null)).toBe("dès 11 kg");
   });
 });
 

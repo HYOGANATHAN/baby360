@@ -7,8 +7,17 @@ import { type CompareResult, addCompareItemToList, compareOffers, setBrandPrefer
 import { StoreBadge, euro, offerLabel, unitEuro } from "@/components/catalog/offer-parts";
 import { Button } from "@/components/ui/button";
 import type { ExternalOffer } from "@/lib/catalog/azlabs";
-import { COMPARE_ITEMS, type CompareItemId, DIAPER_SIZE_CHOICES, MILK_TYPES, type MilkType, compareItem, compareQuery, knownBrand } from "@/lib/catalog/compare-items";
-import { PRICE_SITES } from "@/lib/catalog/essentials";
+import {
+  COMPARE_ITEMS,
+  type CompareItemId,
+  DIAPER_SIZE_CHOICES,
+  MILK_TYPES,
+  type MilkType,
+  PRICE_SITES,
+  compareItem,
+  compareQuery,
+  knownBrand,
+} from "@/lib/catalog/compare-items";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<CompareItemId, LucideIcon> = {

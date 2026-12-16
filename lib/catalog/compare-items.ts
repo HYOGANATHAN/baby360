@@ -114,6 +114,16 @@ export const milkTypeForAge = (ageDays: number): MilkType => (ageDays < 183 ? "1
 export const DIAPER_SIZE_CHOICES = [1, 2, 3, 4, 5, 6] as const;
 export const isDiaperSizeChoice = (v: unknown): v is number => typeof v === "number" && (DIAPER_SIZE_CHOICES as readonly number[]).includes(v);
 
+/**
+ * Comparateurs de prix publics : recherche avec les seuls mots génériques du
+ * produit (« couches bébé pampers taille 2 »), rien sur le bébé.
+ */
+export const PRICE_SITES = [
+  { name: "idealo", search: (q: string) => `https://www.idealo.fr/prechcat.html?q=${encodeURIComponent(q)}` },
+  { name: "leDénicheur", search: (q: string) => `https://ledenicheur.fr/search?search=${encodeURIComponent(q)}` },
+  { name: "Google Shopping", search: (q: string) => `https://www.google.com/search?udm=28&q=${encodeURIComponent(q)}` },
+] as const;
+
 /** La marque préférée, si elle fait partie de la liste du produit. */
 export const knownBrand = (item: CompareItemId, label: string | null | undefined): Brand | null =>
   (label && compareItem(item).brands.find((b) => b.label === label)) || null;
