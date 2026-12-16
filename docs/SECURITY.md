@@ -90,7 +90,7 @@ Les informations de santé d'un enfant sont des données sensibles au sens du RG
 - Les rapports envoyés sont rangés dans l'espace privé du foyer (`envois/`) et effacés après 7 jours lors d'un envoi suivant. Essai sans compte : envoi indisponible.
 - Adresse lue sur un QR code : photo décodée sur l'appareil (lecteur du navigateur ou jsQR), rien n'est envoyé.
 - Liens « Prix réels » des essentiels : simples liens sortants (nouvel onglet, noopener, noreferrer) avec les mots génériques du produit ; aucune donnée de l'utilisateur ni du bébé dans l'adresse.
-- Prix en supermarché (AZ Labs) : appel serveur seulement, clé dans `AZLABS_API_KEY` (jamais exposée au navigateur) ; seuls les mots génériques du produit sont envoyés, sans cookie ni consentement d'analyse ; réponse vérifiée (euros, liens https seulement) ; 15 recherches par jour et par compte, cache 6 h.
+- Prix en supermarché (AZ Labs) : appel serveur seulement, clé dans `AZLABS_API_KEY` (jamais exposée au navigateur) ; seuls les mots génériques du produit sont envoyés (« couches bébé taille 2 » : la taille, jamais le poids du bébé), sans cookie ni consentement d'analyse ; réponse vérifiée (euros, liens https seulement) ; 15 recherches par jour et par compte, cache 6 h.
 
 ## Notifications
 

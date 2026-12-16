@@ -108,7 +108,9 @@ Dans **Achats → Essentiels 0-2 ans**, le bouton **Prix en supermarché** compa
 
 1. Sur https://azlabs.ai/account → **API Keys** : créer une clé (offre gratuite : 50 requêtes par jour, 250 par mois).
 2. Vercel → projet → **Settings → Environment Variables** : ajouter `AZLABS_API_KEY` avec la clé (Production), puis **Deployments → Redeploy**. En local, l'ajouter vous-même dans `.env.local`, puis relancer `npm run dev`.
-3. La clé reste sur le serveur : seul le nom générique du produit est envoyé. Les réponses sont gardées 6 heures, et chaque compte est limité à 15 recherches par jour, pour ménager le quota.
+Les offres sont classées au prix unitaire (par couche, pour 100 lingettes, par dose, au kilo ; le lait liquide au litre, à part), la moins chère marquée « Le moins cher ». Pour les couches, seule la taille du bébé est cherchée : d'après sa dernière pesée de moins de 30 jours, sinon le poids médian OMS à son âge ; les offres dont la plage de poids ne convient pas sont écartées.
+
+3. La clé reste sur le serveur : seul le nom générique du produit est envoyé (avec la taille pour les couches, jamais le poids). Les réponses sont gardées 6 heures, et chaque compte est limité à 15 recherches par jour, pour ménager le quota.
 
 ## Notifications (rappels repas, change, médicament)
 

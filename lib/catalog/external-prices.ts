@@ -1,5 +1,5 @@
 import "server-only";
-import { AZLABS_BASE_URL, type ExternalOffer, parseGrocerySearch } from "@/lib/catalog/azlabs";
+import { AZLABS_BASE_URL, type ExternalOffer, type GroceryUnit, parseGrocerySearch } from "@/lib/catalog/azlabs";
 
 /**
  * Prix en supermarché par AZ Labs, activés quand AZLABS_API_KEY est définie
@@ -13,7 +13,7 @@ export type ExternalPrices = { ok: true; offers: ExternalOffer[] } | { ok: false
 
 export const externalPricesEnabled = () => Boolean(process.env.AZLABS_API_KEY);
 
-export async function searchExternalPrices(query: string): Promise<ExternalPrices> {
+export async function searchExternalPrices(query: string, unit?: GroceryUnit): Promise<ExternalPrices> {
   const key = process.env.AZLABS_API_KEY;
   const base = process.env.AZLABS_API_URL || AZLABS_BASE_URL;
   if (!key || !base.startsWith("https://")) return { ok: false, reason: "unavailable" };
@@ -36,7 +36,7 @@ export async function searchExternalPrices(query: string): Promise<ExternalPrice
     });
     if (res.status === 429) return { ok: false, reason: "quota" };
     if (!res.ok) return { ok: false, reason: "unavailable" };
-    const offers = parseGrocerySearch(await res.json());
+    const offers = parseGrocerySearch(await res.json(), { unit });
     return offers === null ? { ok: false, reason: "unavailable" } : { ok: true, offers };
   } catch {
     return { ok: false, reason: "unavailable" };
