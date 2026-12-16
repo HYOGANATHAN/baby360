@@ -8,6 +8,7 @@
 export const STORE_LOGOS: Partial<Record<string, string>> = {
   aldi: "/enseignes/aldi.svg",
   auchan: "/enseignes/auchan.svg",
+  carrefour: "/enseignes/carrefour.svg",
   casino: "/enseignes/casino.svg",
   franprix: "/enseignes/franprix.svg",
   intermarche: "/enseignes/intermarche.svg",

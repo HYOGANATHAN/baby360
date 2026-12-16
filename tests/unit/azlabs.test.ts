@@ -156,7 +156,8 @@ describe("prix en supermarché (AZ Labs)", () => {
       null,
     ]);
     expect(storeLogo("E.Leclerc")).toBe("/enseignes/leclerc.svg");
-    expect(storeLogo("Carrefour")).toBeNull();
+    expect(storeLogo("Carrefour Market")).toBe("/enseignes/carrefour.svg");
+    expect(storeLogo("Super U")).toBeNull();
     for (const file of Object.values(STORE_LOGOS)) {
       const svg = readFileSync(path.join(process.cwd(), "public", file!), "utf8");
       expect(svg, file).toContain("<svg");
