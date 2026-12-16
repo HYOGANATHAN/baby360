@@ -1,0 +1,50 @@
+/**
+ * Logos des enseignes (marques déposées, pour identifier l'enseigne d'un prix),
+ * rangés dans public/enseignes/ ; leur source est dans public/enseignes/SOURCES.md.
+ * Une enseigne sans logo ici garde ses initiales. Ajouter un logo : déposer le
+ * fichier, puis ajouter sa ligne ci-dessous (le test vérifie que le fichier
+ * existe et ne contient pas de script).
+ */
+export const STORE_LOGOS: Partial<Record<string, string>> = {
+  aldi: "/enseignes/aldi.svg",
+  auchan: "/enseignes/auchan.svg",
+  casino: "/enseignes/casino.svg",
+  franprix: "/enseignes/franprix.svg",
+  intermarche: "/enseignes/intermarche.svg",
+  leclerc: "/enseignes/leclerc.svg",
+  lidl: "/enseignes/lidl.svg",
+  monoprix: "/enseignes/monoprix.svg",
+  netto: "/enseignes/netto.svg",
+};
+
+/** Enseignes reconnues, dans l'ordre des noms renvoyés par AZ Labs (« E.Leclerc », « Carrefour Market »…). */
+const STORES: [slug: string, pattern: RegExp][] = [
+  ["leclerc", /leclerc/],
+  ["intermarche", /intermarche/],
+  ["carrefour", /carrefour/],
+  ["auchan", /auchan/],
+  ["lidl", /lidl/],
+  ["aldi", /aldi/],
+  ["monoprix", /monoprix/],
+  ["franprix", /franprix/],
+  ["casino", /casino/],
+  ["super-u", /(^|\s)(super|hyper|u express|systeme)\s*u\b|^u$/],
+  ["cora", /^cora\b/],
+  ["netto", /netto/],
+];
+
+/** Identifiant de fichier d'une enseigne : « E.Leclerc » → « leclerc », « Intermarché » → « intermarche ». */
+export function storeSlug(store: string): string | null {
+  const name = store
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .trim();
+  return STORES.find(([, pattern]) => pattern.test(name))?.[0] ?? null;
+}
+
+/** Chemin du logo de l'enseigne, s'il a été fourni. */
+export function storeLogo(store: string): string | null {
+  const slug = storeSlug(store);
+  return (slug && STORE_LOGOS[slug]) || null;
+}

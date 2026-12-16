@@ -4,6 +4,7 @@ import { ExternalLinkIcon, ListPlusIcon, StoreIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { storeLogo } from "@/lib/catalog/store-logos";
 import { cn } from "@/lib/utils";
 import type { ExternalOffer } from "@/lib/catalog/azlabs";
 import { addEssentialToList, externalOffersFor } from "@/app/(app)/comparateur/essentiels/actions";
@@ -19,6 +20,21 @@ const initials = (store: string) =>
     .slice(0, 2)
     .map((w) => w[0].toUpperCase())
     .join("");
+/** Logo de l'enseigne s'il est fourni (public/enseignes), sinon ses initiales. */
+function StoreBadge({ store }: { store: string }) {
+  const logo = storeLogo(store);
+  return (
+    <span aria-hidden className="grid h-11 w-[4.5rem] shrink-0 place-items-center overflow-hidden rounded-xl bg-white px-1.5 py-1 text-xs font-bold text-muted-foreground ring-1 ring-border">
+      {logo ? (
+        // SVG local et statique : next/image n'apporte rien ici.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={logo} alt="" className="max-h-full max-w-full object-contain" loading="lazy" decoding="async" />
+      ) : (
+        initials(store)
+      )}
+    </span>
+  );
+}
 /** Prix unitaire : 3 décimales sous 1 € (« 0,329 € la couche »), sinon 2. */
 const unitEuro = (n: number) =>
   n.toLocaleString("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: n < 1 ? 3 : 2 });
@@ -80,9 +96,7 @@ export function EssentialActions({ id, name, canList, grocery }: { id: string; n
                     cheapest ? "bg-primary/5 ring-primary/40" : "ring-border",
                   )}
                 >
-                  <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-muted text-xs font-bold text-muted-foreground">
-                    {initials(o.store)}
-                  </span>
+                  <StoreBadge store={o.store} />
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">
                       {o.store}

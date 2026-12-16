@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { diaperFits, diaperSizeForWeight, diaperSizeOf, diaperWeightRange, packCount, packKg, parseGrocerySearch } from "@/lib/catalog/azlabs";
 import { diaperTarget } from "@/lib/catalog/diaper-target";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { STORE_LOGOS, storeLogo, storeSlug } from "@/lib/catalog/store-logos";
 
 const product = (over: Record<string, unknown>) => ({
   store: "fr_leclerc",
@@ -140,5 +143,24 @@ describe("prix en supermarché (AZ Labs)", () => {
     expect(estimated).toMatchObject({ source: "estimated", size: 3 });
     expect(estimated!.kg).toBeGreaterThan(6);
     expect(diaperTarget({ weight: null, ageDays: 9999, sex: null, todayKey })).toBeNull();
+  });
+
+  it("logos des enseignes : noms reconnus, fichiers présents et sans script", () => {
+    expect(["E.Leclerc", "Intermarché Super", "Carrefour Market", "Hyper U", "Auchan", "Cora", "Inconnu"].map(storeSlug)).toEqual([
+      "leclerc",
+      "intermarche",
+      "carrefour",
+      "super-u",
+      "auchan",
+      "cora",
+      null,
+    ]);
+    expect(storeLogo("E.Leclerc")).toBe("/enseignes/leclerc.svg");
+    expect(storeLogo("Carrefour")).toBeNull();
+    for (const file of Object.values(STORE_LOGOS)) {
+      const svg = readFileSync(path.join(process.cwd(), "public", file!), "utf8");
+      expect(svg, file).toContain("<svg");
+      expect(svg, file).not.toMatch(/<script|\son[a-z]+\s*=|foreignObject|<!ENTITY|href\s*=\s*["'](https?:|\/\/|javascript:)/i);
+    }
   });
 });
