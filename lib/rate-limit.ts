@@ -14,6 +14,7 @@ export const RATE_LIMITS = {
   push_test: { limit: 10, windowSeconds: 3600 },
   share: { limit: 20, windowSeconds: 3600 },
   prices: { limit: 40, windowSeconds: 86_400 },
+  voice: { limit: 150, windowSeconds: 86_400 },
 } as const;
 
 export type RateLimitedAction = keyof typeof RATE_LIMITS;

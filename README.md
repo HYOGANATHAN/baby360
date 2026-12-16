@@ -25,6 +25,7 @@ Application web gratuite, en français, qui réunit le suivi quotidien de bébé
 | Calendrier partagé, rappels dans l'application ; foyer jusqu'à 8 membres (papa, maman, proches) avec droits on/off par domaine, invitation par lien, retrait ; tâches partagées | |
 | Trouver un soin : pédiatres, PMI, urgences pédiatriques, à 5–30 km (données FINESS et Annuaire Santé, `npm run data:soins`) ; « Mes soignants » (pédiatre, médecin, pharmacie saisis à la main) | Horaires des urgences (non publiés en données ouvertes) |
 | Dictée : écoute jusqu'à une courte pause (30 s au plus), texte d'Android sans répétitions, phrases « 14:30 », « 38°5 », « couche sale », « dodo à 20 h » comprises | |
+| Dictée transcrite par Mistral AI (Voxtral) quand `MISTRAL_API_KEY` est définie : même qualité sur iPhone, Android et ordinateur (voir « Dictée par Mistral AI ») | |
 | Rapport de suivi PDF ouvert dans un aperçu de l'application, page par page sur tous les appareils (boutons Quitter, Enregistrer, Partager ; retour du téléphone et Échap ferment l'aperçu) | |
 | Envoi par e-mail du rapport PDF (courbes de croissance OMS comprises), de la carte mutuelle ou d'une ordonnance : depuis sa messagerie, lien valable 7 jours ; adresse lue sur un QR code ou collée | Envoi d'e-mail par le site lui-même |
 | Schéma complet (31 tables) avec RLS testée, jeu de démonstration local | |
@@ -115,6 +116,16 @@ Votre propre pédiatre (ou médecin, pharmacie) s'ajoute en haut de la même pag
 Les offres sont classées au prix unitaire (par couche, pour 100 lingettes, par dose, au kilo ; le lait liquide au litre, à part), la moins chère en tête « Meilleur prix », les autres avec leur écart en %, avec le logo de l'enseigne (`public/enseignes/`, sources dans `SOURCES.md` ; initiales pour une enseigne sans logo). Pour les couches, la taille conseillée est celle du bébé : d'après sa dernière pesée de moins de 30 jours, sinon le poids médian OMS à son âge ; les offres dont la plage de poids ne convient pas sont écartées.
 
 3. La clé reste sur le serveur : seul le nom générique du produit est envoyé (avec la taille pour les couches, jamais le poids). Une recherche part quand on choisit un produit, des marques (une par marque), une taille ou une formule, après une courte pause (jamais à l'affichage de la page seule) ; les réponses sont gardées 6 heures, et chaque compte est limité à 40 recherches par jour, pour ménager le quota (50 par jour sur l'offre gratuite).
+
+## Dictée par Mistral AI (Voxtral)
+
+Sans clé, la dictée utilise la reconnaissance vocale du navigateur, inégale selon les téléphones. Avec une clé Mistral, Baby 360 enregistre la phrase lui-même (jusqu'à un court silence, 30 s au plus), l'envoie à son serveur, qui la fait transcrire par Voxtral en français avec le vocabulaire du suivi (biberon, tétée, Doliprane…), puis interprète le texte comme avant.
+
+1. Sur https://console.mistral.ai → **API Keys** : créer une clé (service payant à la minute d'audio ; une phrase dure quelques secondes). Vous pouvez y fixer un plafond de dépenses.
+2. Vercel → projet → **Settings → Environment Variables** : ajouter `MISTRAL_API_KEY` avec la clé (Production), puis **Deployments → Redeploy**. En local, l'ajouter vous-même dans `.env.local`, puis relancer `npm run dev`.
+3. Facultatif : `MISTRAL_TRANSCRIBE_MODEL` pour un autre modèle que `voxtral-mini-latest`.
+
+La clé reste sur le serveur (route `/voix/transcription`, comptes connectés seulement, 150 phrases par jour et par compte). Seul l'audio de la phrase part vers Mistral (serveurs en Europe), sans nom ni identifiant ; Baby 360 ne garde ni l'audio ni le texte. Si le service ne répond pas, la dictée du navigateur reprend au prochain appui sur le micro.
 
 ## Notifications (rappels repas, change, médicament)
 

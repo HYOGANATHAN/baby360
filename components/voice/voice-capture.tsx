@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { randomId } from "@/lib/random-id";
+import { RecorderFailure, type Recording, canRecord, startRecording } from "@/lib/voice/recorder";
 import { mergeTranscript } from "@/lib/voice/transcript";
 import { cn } from "@/lib/utils";
 
@@ -70,6 +71,23 @@ const ERRORS: Record<string, string> = {
 const SILENCE_MS = 1_800;
 /** Écoute la plus longue (plusieurs activités d'une traite). */
 const MAX_LISTEN_MS = 30_000;
+/** Rien dit après l'appui : l'enregistrement s'arrête. */
+const NO_SPEECH_MS = 8_000;
+
+const CLOUD_FAILED = "La transcription a échoué. Appuyez à nouveau sur le micro, ou tapez la phrase.";
+
+/** Transcription par Mistral active sur le serveur ? (demandé une fois par page) */
+let cloudCheck: Promise<boolean> | null = null;
+function cloudTranscription(): Promise<boolean> {
+  cloudCheck ??= fetch("/voix/transcription", { cache: "no-store" })
+    .then((res) => (res.ok ? res.json() : { enabled: false }))
+    .then((data: { enabled?: unknown }) => data.enabled === true)
+    .catch(() => {
+      cloudCheck = null; // réseau absent : on redemandera
+      return false;
+    });
+  return cloudCheck;
+}
 
 /**
  * Saisie vocale commune (suivi, santé) : la phrase est dictée (reconnaissance vocale
@@ -85,7 +103,25 @@ export function VoiceCapture<D>({ buttonLabel, description, examples, listLabel,
   const [canDictate, setCanDictate] = useState(true);
   const [items, setItems] = useState<Item<D>[] | null>(null);
   const [saving, startSaving] = useTransition();
+  /** Transcription par Mistral (enregistrement de la voix) ; sinon reconnaissance du navigateur. */
+  const [cloud, setCloud] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [level, setLevel] = useState(0);
   const recognition = useRef<Recognition | null>(null);
+  const recording = useRef<Recording | null>(null);
+  const request = useRef<AbortController | null>(null);
+  /** Numéro de l'écoute en cours : une écoute annulée n'interprète rien. */
+  const session = useRef(0);
+
+  useEffect(() => {
+    let live = true;
+    void cloudTranscription().then((enabled) => live && setCloud(enabled && canRecord()));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const cloudReady = () => cloud && canRecord();
   const textId = useId();
 
   function interpret(phrase: string) {
@@ -129,6 +165,10 @@ export function VoiceCapture<D>({ buttonLabel, description, examples, listLabel,
   // un court silence, sur « Arrêter », ou au bout de 30 s. Le texte est reconstruit à chaque résultat
   // (Android renvoie des morceaux répétés ou cumulés), puis interprété.
   function listen() {
+    if (cloudReady()) {
+      void record();
+      return;
+    }
     const Ctor = recognitionCtor();
     if (!Ctor) {
       setCanDictate(false);
@@ -181,8 +221,80 @@ export function VoiceCapture<D>({ buttonLabel, description, examples, listLabel,
     }
   }
 
+  // Dictée par Mistral : la voix est enregistrée jusqu'à un court silence (ou « Arrêter », ou 30 s),
+  // puis envoyée au serveur, qui la fait transcrire et renvoie le texte, interprété ici.
+  async function record() {
+    cancelListening();
+    const id = session.current;
+    setText("");
+    setMessage(null);
+    setListening(true);
+    let rec: Recording;
+    try {
+      rec = await startRecording({ silenceMs: SILENCE_MS, maxMs: MAX_LISTEN_MS, noSpeechMs: NO_SPEECH_MS, onLevel: setLevel });
+    } catch (error) {
+      if (id !== session.current) return;
+      setListening(false);
+      const code = error instanceof RecorderFailure ? error.code : "unsupported";
+      if (code === "unsupported") {
+        setCloud(false); // enregistrement impossible ici : dictée du navigateur au prochain appui
+        setMessage("Le micro n'a pas démarré. Appuyez à nouveau sur le micro, ou tapez la phrase.");
+      } else setMessage(ERRORS[code]);
+      return;
+    }
+    if (id !== session.current) {
+      rec.cancel(); // fenêtre fermée pendant la demande d'accès au micro
+      return;
+    }
+    recording.current = rec;
+    const result = await rec.done;
+    if (recording.current === rec) recording.current = null;
+    if (id !== session.current) return;
+    setListening(false);
+    setLevel(0);
+    if (!result.ok) {
+      if (result.reason === "no-speech") setMessage(ERRORS["no-speech"]);
+      return;
+    }
+
+    const controller = new AbortController();
+    request.current = controller;
+    setTranscribing(true);
+    try {
+      const res = await fetch("/voix/transcription", {
+        method: "POST",
+        headers: { "Content-Type": "audio/wav" },
+        body: result.wav,
+        signal: controller.signal,
+      });
+      const data = (await res.json().catch(() => ({}))) as { text?: unknown; error?: unknown };
+      if (id !== session.current) return;
+      if (!res.ok) {
+        if (res.status === 503) setCloud(false); // service coupé : dictée du navigateur au prochain appui
+        setMessage(res.status === 429 && typeof data.error === "string" ? data.error : CLOUD_FAILED);
+        return;
+      }
+      const heard = typeof data.text === "string" ? data.text.trim() : "";
+      if (!heard) {
+        setMessage(ERRORS["no-speech"]);
+        return;
+      }
+      setText(heard);
+      interpret(heard);
+    } catch {
+      if (controller.signal.aborted) return;
+      setMessage("Transcription impossible sans réseau. Tapez la phrase.");
+    } finally {
+      if (request.current === controller) {
+        request.current = null;
+        setTranscribing(false);
+      }
+    }
+  }
+
   /** Coupe l'écoute sans interpréter ce qui a été entendu (fermeture, phrase tapée puis « Interpréter »). */
   function cancelListening() {
+    session.current++;
     const rec = recognition.current;
     recognition.current = null;
     if (rec) {
@@ -191,30 +303,40 @@ export function VoiceCapture<D>({ buttonLabel, description, examples, listLabel,
       rec.onend = null;
       rec.abort();
     }
+    recording.current?.cancel();
+    recording.current = null;
+    request.current?.abort();
+    request.current = null;
     setListening(false);
+    setTranscribing(false);
+    setLevel(0);
   }
 
   // Écoute coupée si le composant disparaît (changement de page).
   useEffect(
     () => () => {
+      session.current++;
       const rec = recognition.current;
       if (rec) {
         rec.onend = null;
         rec.abort();
       }
+      recording.current?.cancel();
+      request.current?.abort();
     },
     [],
   );
 
   function stop() {
-    recognition.current?.stop();
+    if (recording.current) recording.current.stop();
+    else recognition.current?.stop();
   }
 
   function openDialog() {
     setText("");
     setMessage(null);
     setItems(null);
-    const available = recognitionCtor() !== null;
+    const available = cloudReady() || recognitionCtor() !== null;
     setCanDictate(available);
     setOpen(true);
     if (available) listen(); // un seul appui : on parle tout de suite
@@ -291,17 +413,21 @@ export function VoiceCapture<D>({ buttonLabel, description, examples, listLabel,
               <button
                 type="button"
                 onClick={listening ? stop : listen}
+                disabled={transcribing}
                 aria-pressed={listening}
                 className={cn(
-                  "grid size-20 place-items-center rounded-full text-white shadow-lg outline-none transition focus-visible:ring-4 focus-visible:ring-ring/50",
-                  listening ? "animate-pulse bg-destructive" : "bg-sage-strong hover:bg-sage-strong/90",
+                  "grid size-20 place-items-center rounded-full text-white shadow-lg outline-none transition focus-visible:ring-4 focus-visible:ring-ring/50 disabled:opacity-60",
+                  listening ? "bg-destructive" : "bg-sage-strong hover:bg-sage-strong/90",
+                  listening && !level && "animate-pulse",
                 )}
+                // Le halo suit la voix (enregistrement par Baby 360)
+                style={level ? { boxShadow: `0 0 0 ${Math.round(Math.min(18, 4 + level * 260))}px color-mix(in oklab, var(--destructive) 22%, transparent)` } : undefined}
               >
                 {listening ? <SquareIcon className="size-7" aria-hidden /> : <MicIcon className="size-8" aria-hidden />}
                 <span className="sr-only">{listening ? "Arrêter l'écoute" : "Parler"}</span>
               </button>
               <p className="text-sm font-medium text-muted-foreground" role="status">
-                {listening ? "J'écoute…" : "Appuyez pour parler"}
+                {transcribing ? "Transcription…" : listening ? "J'écoute… (je m'arrête quand vous vous taisez)" : "Appuyez pour parler"}
               </p>
             </div>
           ) : (
@@ -352,8 +478,10 @@ export function VoiceCapture<D>({ buttonLabel, description, examples, listLabel,
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
-            La transcription est faite par votre navigateur (parfois par son fournisseur, Google pour Chrome). Baby 360 interprète
-            ensuite la phrase lui-même : rien n&apos;est enregistré avant votre confirmation.
+            {cloud
+              ? "La voix est transcrite par Mistral AI (serveurs en Europe), sans votre nom ; Baby 360 ne garde ni l'audio ni le texte."
+              : "La transcription est faite par votre navigateur (parfois par son fournisseur, Google pour Chrome)."}{" "}
+            Baby 360 interprète ensuite la phrase lui-même : rien n&apos;est enregistré avant votre confirmation.
           </p>
         </form>
         )}
