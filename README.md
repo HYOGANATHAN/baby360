@@ -24,6 +24,7 @@ Application web gratuite, en français, qui réunit le suivi quotidien de bébé
 | Export JSON des données, suppression du compte, politique de confidentialité | |
 | Calendrier partagé, rappels dans l'application ; foyer jusqu'à 8 membres (papa, maman, proches) avec droits on/off par domaine, invitation par lien, retrait ; tâches partagées | |
 | Trouver un soin : pédiatres, PMI, urgences pédiatriques, à 5–30 km (données FINESS et Annuaire Santé, `npm run data:soins`) ; « Mes soignants » (pédiatre, médecin, pharmacie saisis à la main) | Horaires des urgences (non publiés en données ouvertes) |
+| Rapport de suivi PDF ouvert dans un aperçu de l'application (boutons Quitter, Enregistrer, Partager ; retour du téléphone et Échap ferment l'aperçu) | |
 | Envoi par e-mail du rapport PDF (courbes de croissance OMS comprises), de la carte mutuelle ou d'une ordonnance : depuis sa messagerie, lien valable 7 jours ; adresse lue sur un QR code ou collée | Envoi d'e-mail par le site lui-même |
 | Schéma complet (31 tables) avec RLS testée, jeu de démonstration local | |
 

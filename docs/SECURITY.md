@@ -80,7 +80,7 @@ Les informations de santé d'un enfant sont des données sensibles au sens du RG
 
 ## En-têtes et limites (phase 6)
 
-- CSP : `default-src 'self'`, seule origine tierce le projet Supabase (API, temps réel, images signées), `frame-ancestors 'none'`, `object-src 'none'`, `form-action 'self'`. Les scripts en ligne de Next.js sont permis par `'unsafe-inline'` : une CSP à nonce rendrait toutes les pages dynamiques. Aucune violation relevée sur les 22 pages auditées.
+- CSP : `default-src 'self'`, seule origine tierce le projet Supabase (API, temps réel, images signées), `frame-ancestors 'none'`, `object-src 'none'`, `form-action 'self'`. `frame-src 'self' blob:` : seul cadre permis, l'aperçu des PDF produits par l'application (rapport de suivi), chargés en mémoire avec la session de l'utilisateur ; aucun site tiers dans un cadre. Les scripts en ligne de Next.js sont permis par `'unsafe-inline'` : une CSP à nonce rendrait toutes les pages dynamiques. Aucune violation relevée sur les 22 pages auditées.
 - HSTS (production), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` (caméra, micro, paiement coupés ; géolocalisation permise au site seul, pour « Autour de moi »), en-tête `X-Powered-By` retiré.
 - Limitation de débit par utilisateur, comptée en base (commune à toutes les instances) : invitations 10/h, documents 30/h, photos 20/h, export 5/h, suppression 5/h.
 

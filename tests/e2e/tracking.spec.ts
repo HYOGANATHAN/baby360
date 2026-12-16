@@ -343,7 +343,14 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     // Rapport de suivi en PDF (14 jours)
     const report = page.getByRole("form", { name: "Rapport de suivi en PDF" });
     await report.getByLabel("Rapport PDF").selectOption("14");
-    const [download] = await Promise.all([page.waitForEvent("download"), report.getByRole("button", { name: "Télécharger" }).click()]);
+    // Aperçu dans l'application (jamais une page PDF sans retour), puis « Enregistrer »
+    await report.getByRole("button", { name: "Télécharger" }).click();
+    const preview = page.getByRole("dialog", { name: "Aperçu : Rapport de suivi : 14 derniers jours" });
+    // Sans lecteur PDF (téléphones Android), un message remplace l'aperçu
+    await expect(
+      preview.getByTitle("Aperçu : Rapport de suivi : 14 derniers jours").or(preview.getByText("L'aperçu n'est pas disponible sur cet appareil.")),
+    ).toBeVisible();
+    const [download] = await Promise.all([page.waitForEvent("download"), preview.getByRole("button", { name: "Enregistrer" }).click()]);
     expect(download.suggestedFilename()).toMatch(/^rapport-suivi-noe-\d{4}-\d{2}-\d{2}\.pdf$/);
     const pdf = (await readFile(await download.path())).toString("latin1");
     expect(pdf.startsWith("%PDF-1.4")).toBe(true);
@@ -351,14 +358,27 @@ test.describe("suivi de bébé (pile Supabase locale)", () => {
     expect(pdf).toContain("14 jours");
     expect(pdf).toContain("(4,35 kg) Tj");
     if (process.env.REPORT_E2E_SAMPLE) await download.saveAs(process.env.REPORT_E2E_SAMPLE);
+    // « Quitter » ramène à la page, sans la quitter ; le retour du téléphone aussi
+    await preview.getByRole("button", { name: "Quitter" }).click();
+    await expect(preview).toHaveCount(0);
+    await expect(page).toHaveURL(/\/statistiques/);
+    await report.getByRole("button", { name: "Télécharger" }).click();
+    await expect(preview).toBeVisible();
+    await page.goBack();
+    await expect(preview).toHaveCount(0);
+    await expect(page).toHaveURL(/\/statistiques/);
 
     // Même rapport depuis la page Santé (7 jours par défaut)
     await page.goto("/sante");
     const healthReport = page.getByRole("form", { name: "Rapport de suivi en PDF" });
     await expect(healthReport.getByLabel("Rapport PDF")).toHaveValue("7");
-    const [fromHealth] = await Promise.all([page.waitForEvent("download"), healthReport.getByRole("button", { name: "Télécharger" }).click()]);
+    await healthReport.getByRole("button", { name: "Télécharger" }).click();
+    const healthPreview = page.getByRole("dialog", { name: "Aperçu : Rapport de suivi : 7 derniers jours" });
+    const [fromHealth] = await Promise.all([page.waitForEvent("download"), healthPreview.getByRole("button", { name: "Enregistrer" }).click()]);
     expect(fromHealth.suggestedFilename()).toMatch(/^rapport-suivi-noe-/);
     expect((await readFile(await fromHealth.path())).toString("latin1")).toContain("7 jours");
+    await page.keyboard.press("Escape");
+    await expect(healthPreview).toHaveCount(0);
     await page.goto("/statistiques");
     await page.getByRole("link", { name: "30 jours" }).click();
     await expect(page.getByText("Repas / jour")).toBeVisible();

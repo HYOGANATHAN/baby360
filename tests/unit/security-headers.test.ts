@@ -10,6 +10,8 @@ describe("en-têtes de sécurité", () => {
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
+    // Cadres : la page elle-même et les fichiers chargés en mémoire (aperçu des PDF), aucune origine tierce
+    expect(csp).toContain("frame-src 'self' blob:");
     expect(csp).toContain("connect-src 'self' https://abc.supabase.co wss://abc.supabase.co");
     expect(csp).toContain("img-src 'self' data: blob: https://abc.supabase.co");
     expect(csp).toContain("upgrade-insecure-requests");
