@@ -5,6 +5,7 @@ import { getSupabaseEnv } from "@/lib/supabase/env";
 import type { Database } from "@/types/database";
 import { type VapidKeys, encryptPayload, vapidAuthorization } from "./crypto";
 import { isAllowedPushEndpoint } from "./endpoints";
+import { type StockAlertRow, stockAlerts } from "./stock-alerts";
 import { type DueReminder, type ReminderKind, type TickBaby, type TickEvent, type TickTreatment, dueReminders } from "./reminders";
 
 export type PushMessage = DueReminder["message"];
@@ -64,21 +65,33 @@ export async function runPushTick(secret: string, now = new Date()): Promise<{ d
   const tick = data as unknown as TickData;
   const due = dueReminders({ babies: tick.babies, events: tick.events, treatments: tick.treatments, now });
 
-  const targetsOf = (userId: string, kind: ReminderKind) => tick.subscriptions.filter((s) => s.user_id === userId && s[kind]);
-  const wanted = due.flatMap((r) => r.userIds.filter((u) => targetsOf(u, r.kind).length > 0).map((u) => ({ user_id: u, key: r.key })));
-  if (wanted.length === 0) return { due: due.length, sent: 0, failed: 0, gone: 0 };
+  const reminderTargets = (userId: string, kind: ReminderKind) => tick.subscriptions.filter((s) => s.user_id === userId && s[kind]);
+
+  // Stocks sous leur seuil (abonnements « stock ») ; fonction absente (base pas à jour) : rappels seuls.
+  const stock = await supabase.rpc("push_stock_alerts", { p_secret: secret });
+  if (stock.error) console.error("Alertes de stock indisponibles :", stock.error.code);
+  const stockData = (stock.data ?? { alerts: [], subscriptions: [] }) as unknown as { alerts: StockAlertRow[]; subscriptions: TickData["subscriptions"] };
+  const stockDue = stockAlerts(stockData.alerts ?? []);
+  const stockTargets = (userId: string) => (stockData.subscriptions ?? []).filter((s) => s.user_id === userId);
+
+  const all = [
+    ...due.map((r) => ({ key: r.key, userIds: r.userIds, message: r.message, targetsOf: (u: string) => reminderTargets(u, r.kind) })),
+    ...stockDue.map((r) => ({ ...r, targetsOf: stockTargets })),
+  ];
+  const wanted = all.flatMap((r) => r.userIds.filter((u) => r.targetsOf(u).length > 0).map((u) => ({ user_id: u, key: r.key })));
+  if (wanted.length === 0) return { due: all.length, sent: 0, failed: 0, gone: 0 };
 
   const { data: claimed, error: claimError } = await supabase.rpc("push_claim", { p_secret: secret, p_items: wanted });
   if (claimError) throw new Error(`Réservation des rappels impossible : ${claimError.message}`);
   const toSend = new Set((claimed as { user_id: string; key: string }[]).map((c) => `${c.user_id}|${c.key}`));
 
-  const jobs = due.flatMap((r) =>
-    r.userIds.filter((u) => toSend.has(`${u}|${r.key}`)).flatMap((u) => targetsOf(u, r.kind).map((s) => ({ s, message: r.message }))),
+  const jobs = all.flatMap((r) =>
+    r.userIds.filter((u) => toSend.has(`${u}|${r.key}`)).flatMap((u) => r.targetsOf(u).map((s) => ({ s, message: r.message }))),
   );
   const results = await Promise.all(jobs.map(async ({ s, message }) => ({ id: s.id, status: await sendPush(s, message, keys) })));
   const ok = [...new Set(results.filter((r) => r.status === "ok").map((r) => r.id))];
   const gone = [...new Set(results.filter((r) => r.status === "gone").map((r) => r.id))];
   if (ok.length) await supabase.rpc("push_mark_sent", { p_secret: secret, p_ids: ok });
   if (gone.length) await supabase.rpc("push_claim", { p_secret: secret, p_items: [], p_gone: gone });
-  return { due: due.length, sent: results.filter((r) => r.status === "ok").length, failed: results.filter((r) => r.status === "error").length, gone: gone.length };
+  return { due: all.length, sent: results.filter((r) => r.status === "ok").length, failed: results.filter((r) => r.status === "error").length, gone: gone.length };
 }

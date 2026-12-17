@@ -80,6 +80,49 @@ test.describe("stocks, liste de courses et budget (pile Supabase locale)", () =>
     await expect(toBuy.getByRole("listitem")).toHaveCount(1);
   });
 
+  test("code-barres : stock créé au premier scan, reconnu au suivant ; seuil d'alerte à 10 % ou choisi", async ({ page }) => {
+    await signUp(page, "Camille");
+    await addBaby(page, "Nino");
+    await page.goto("/stocks");
+    const scan = async () => {
+      await page.getByRole("button", { name: "Scanner un produit" }).click();
+      await dialog(page).getByLabel("Ou tapez les chiffres du code-barres").fill("3 017620 422003");
+      await dialog(page).getByRole("button", { name: "Rechercher" }).click();
+    };
+
+    // Premier scan : code inconnu (recherche coupée pendant les tests), stock créé avec la contenance du paquet
+    await scan();
+    await expect(dialog(page).getByText("Produit introuvable dans les bases ouvertes")).toBeVisible();
+    await dialog(page).getByLabel("Nom").fill("Couches scannées");
+    await dialog(page).getByLabel("Quantité actuelle").fill("50");
+    await dialog(page).getByLabel("Quantité par paquet").fill("50");
+    await dialog(page).getByRole("button", { name: "Créer le stock" }).click();
+    await expect(page.getByText("Stock créé.")).toBeVisible();
+    const card = stockCard(page, "Couches scannées");
+    await expect(card.getByText("50 couches")).toBeVisible();
+    await expect(card.getByText("Alerte à 5 couches (10 % du dernier achat)")).toBeVisible();
+
+    // Second scan : produit reconnu, 2 paquets ajoutés ; le seuil suit le dernier achat
+    await scan();
+    await expect(dialog(page).getByText("Produit reconnu : Couches scannées")).toBeVisible();
+    await dialog(page).getByLabel("Paquets achetés").fill("2");
+    await dialog(page).getByRole("button", { name: "Ajouter au stock" }).click();
+    await expect(page.getByText("+100 couches dans « Couches scannées ».")).toBeVisible();
+    await expect(card.getByText("150 couches")).toBeVisible();
+    await expect(card.getByText("Alerte à 15 couches (10 % du dernier achat)")).toBeVisible();
+
+    // Seuil choisi par les parents, utilisation notée à la main
+    await card.getByRole("button", { name: "Modifier : Couches scannées" }).click();
+    await dialog(page).getByLabel("Seuil d'alerte (facultatif)").fill("149");
+    await dialog(page).getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(page.getByText("Stock modifié.")).toBeVisible();
+    await card.getByRole("button", { name: "Utilisé : Couches scannées" }).click();
+    await dialog(page).getByRole("button", { name: "Retirer du stock" }).click();
+    await expect(card.getByText("149 couches", { exact: true })).toBeVisible();
+    await expect(card.getByText("Seuil atteint · Alerte à 149 couches (seuil choisi)")).toBeVisible();
+    await expect(card.getByText("Stock bas")).toBeVisible();
+  });
+
   test("saisie vocale : achat et liste de courses en une phrase, recomptage pré-rempli", async ({ page }) => {
     // Reconnaissance vocale simulée (pas de micro dans le navigateur de test) : on tape la phrase.
     await page.addInitScript(() => {

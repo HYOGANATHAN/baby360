@@ -15,6 +15,7 @@ export const RATE_LIMITS = {
   share: { limit: 20, windowSeconds: 3600 },
   prices: { limit: 40, windowSeconds: 86_400 },
   voice: { limit: 150, windowSeconds: 86_400 },
+  barcode: { limit: 80, windowSeconds: 86_400 },
 } as const;
 
 export type RateLimitedAction = keyof typeof RATE_LIMITS;

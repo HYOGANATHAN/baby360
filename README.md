@@ -18,6 +18,7 @@ Application web gratuite, en français, qui réunit le suivi quotidien de bébé
 | Comparateur unique : couches, lingettes, lait infantile, biberons, sérum physiologique ; marques préférées par produit (3 au plus), partagées par le foyer ; taille de couches d'après le poids du bébé ; prix en supermarché AZ Labs classés au prix unitaire, liens idealo, leDénicheur et Google Shopping, liste de courses | |
 | Promotions en cours (filtres, tri, expiration automatique) ; administration du catalogue | |
 | Stocks : déduction automatique à chaque change et, pour le lait infantile, à chaque biberon ; autonomie en jours, alertes, recomptage ; consommation moyenne de couches et de lait par jour, 7 jours, mois | |
+| Stocks : scan du code-barres en photo (fiche du produit, stock créé ou paquets ajoutés d'un geste), lingettes déduites à chaque change, utilisation notée à la main, alerte à 10 % du stock après le dernier achat ou au seuil choisi, notification « Stock bas » (voir « Stocks : code-barres et alertes ») | |
 | Liste de courses partagée en temps réel, alimentée depuis les alertes ; budget mensuel et dépenses | |
 | Dossier de santé (vaccins, traitements, allergies, notes) et documents privés (PDF, images, 10 Mo) | Mentions légales : champs à compléter par l'éditeur |
 | Stock de lait maternel (réfrigérateur, congélateur, repères de conservation indicatifs) | |
@@ -127,6 +128,14 @@ Sans clé, la dictée utilise la reconnaissance vocale du navigateur, inégale s
 
 La clé reste sur le serveur (route `/voix/transcription`, comptes connectés seulement, 150 phrases par jour et par compte). Seul l'audio de la phrase part vers Mistral (serveurs en Europe), sans nom ni identifiant ; Baby 360 ne garde ni l'audio ni le texte. Si le service ne répond pas, la dictée du navigateur reprend au prochain appui sur le micro.
 
+## Stocks : code-barres et alertes
+
+0. Supabase, éditeur SQL : exécuter `supabase/migrations/20270103000100_stock_barcodes_alerts.sql` (migration 0032). Sans elle, la page Stocks marche comme avant, mais le scan, le seuil et les lingettes par change ne s'enregistrent pas.
+
+- **Scanner un produit** (page Stocks) : photo du code-barres avec l'appareil photo du téléphone, ou chiffres tapés. La photo est lue sur le téléphone (lecteur intégré d'Android, sinon ZXing chargé à la demande) et n'est pas envoyée. Code inconnu du foyer : le serveur cherche la fiche dans Open Food Facts (laits), Open Beauty Facts (lingettes, soins) et Open Products Facts (couches), bases ouvertes sans clé (seuls les chiffres du code partent, cache 7 jours, 80 recherches par jour et par compte) ; le stock est créé pré-rempli (nom, catégorie, taille de couches, unités par paquet, ml de biberon par boîte de lait) ou le code est associé à un stock existant. Code déjà associé : le stock s'affiche, on ajoute les paquets achetés.
+- **Consommation** : une couche à chaque change, les lingettes choisies à chaque change (2 par exemple), le lait à chaque biberon ; bouton **Utilisé** pour le reste (sérum, crème…).
+- **Alerte** : par défaut quand le stock passe à 10 % de ce qu'il était après le dernier achat (88 couches → alerte à 9) ; les parents peuvent fixer leur propre seuil (Modifier le stock). « Stock bas » sur la carte, le tableau de bord et la liste de courses, et notification sur les appareils abonnés (réglage « Stock bas » dans Paramètres → Notifications), une fois par achat tant que le stock reste bas.
+
 ## Notifications (rappels repas, change, médicament)
 
 Rappels envoyés même application fermée : repas et change : relance 10 min après l'heure prévue (celle de « Prochain repas » et « Prochain change ») si rien n'est noté ; médicament 20 min avant chaque prise d'un traitement. Chaque appareil les active dans **Paramètres → Notifications** (sur iPhone : application installée, iOS 16.4 ou plus).
@@ -148,7 +157,7 @@ Arrêter : `select cron.unschedule('baby360-rappels');`.
 | Commande | Contenu | Prérequis |
 | --- | --- | --- |
 | `npm test` | Tests unitaires (Vitest) : redirections, validation, navigation, fuseau de Paris, âge, saisie, statistiques | aucun |
-| `npm run test:db` | Applique les migrations dans un PostgreSQL Supabase jetable et lance 68 tests de sécurité (RLS, isolation des foyers, invitations, stocks, effacement du compte, limites de débit…) | Docker |
+| `npm run test:db` | Applique les migrations dans un PostgreSQL Supabase jetable et lance les tests de sécurité (RLS, isolation des foyers, invitations, stocks, effacement du compte, limites de débit…) | Docker |
 | `npm run test:e2e` | Compile l'application pour la pile locale puis lance les parcours navigateur (Playwright, ordinateur et mobile) : authentification, profil bébé, saisie, modification, suppression, chronomètre, statistiques, croissance, temps réel entre deux sessions, isolation des foyers, comparateurs, promotions, favoris, administration du catalogue, stocks, liste de courses, budget, santé, envoi et ouverture de documents, calendrier, invitation entre deux navigateurs, tâches, lait maternel, photo, export, suppression du compte, en-têtes de sécurité, audit d'accessibilité axe-core (WCAG 2.1 AA) sur 22 pages | `npm run supabase:start`, Microsoft Edge |
 | `npm run lint` / `npm run typecheck` | ESLint, TypeScript | aucun |
 

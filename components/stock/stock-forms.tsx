@@ -1,6 +1,6 @@
 "use client";
 
-import { ListPlusIcon, PackagePlusIcon, PencilIcon, RulerIcon, Trash2Icon } from "lucide-react";
+import { ListPlusIcon, MinusCircleIcon, PackagePlusIcon, PencilIcon, RulerIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { CheckboxField, SelectField } from "@/components/forms/choice-fields";
@@ -9,13 +9,14 @@ import { errorMessage, useActionForm } from "@/components/forms/use-action-form"
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { DIAPER_SIZES } from "@/lib/catalog/pricing";
-import { STOCK_CATEGORIES, formatQuantity } from "@/lib/stock";
+import { STOCK_CATEGORIES, alertThreshold, formatQuantity, unitFor } from "@/lib/stock";
 import { OPENED_FORMULA_DAYS } from "@/lib/reminders";
 import type { FormState } from "@/lib/validation/form-state";
 import {
   addStockToShoppingList,
   archiveInventory,
   recordPurchase,
+  recordUse,
   recountInventory,
   saveInventory,
 } from "@/app/(app)/stocks/actions";
@@ -32,7 +33,28 @@ export type Stock = {
   opened_on?: string | null;
   deduct_on_bottle?: boolean;
   ml_per_unit?: number | null;
+  alert_threshold?: number | null;
+  per_diaper_change?: number | null;
+  restock_level?: number | null;
 };
+
+/** Valeurs proposées à la création (code-barres photographié). */
+export type InventoryPrefill = {
+  name?: string;
+  category?: string | null;
+  size_label?: string | null;
+  initial_quantity?: number | null;
+  ml_per_unit?: number | null;
+  deduct_on_bottle?: boolean;
+  deduct_on_diaper_change?: boolean;
+  per_diaper_change?: number | null;
+  barcode?: string;
+  pack_quantity?: number | null;
+  product_name?: string | null;
+  brand?: string | null;
+};
+
+const decimal = (n?: number | null) => (n == null ? null : String(n).replace(".", ","));
 
 const CATEGORY_OPTIONS = Object.entries(STOCK_CATEGORIES).map(([value, c]) => ({ value, label: c.label }));
 const SIZE_OPTIONS = DIAPER_SIZES.map((s) => ({ value: s, label: s }));
@@ -55,23 +77,48 @@ function Footer({ pending, label, state }: { pending: boolean; label: string; st
   );
 }
 
-export function InventoryForm({ stock, onDone, idPrefix = "stock" }: { stock?: Stock; onDone?: () => void; idPrefix?: string }) {
+export function InventoryForm({
+  stock,
+  prefill,
+  onDone,
+  idPrefix = "stock",
+}: {
+  stock?: Stock;
+  prefill?: InventoryPrefill;
+  onDone?: () => void;
+  idPrefix?: string;
+}) {
   const f = useActionForm(saveInventory);
   useCloseOnSuccess(f.state, onDone);
   const id = (k: string) => `${idPrefix}-${k}`;
+  const auto = stock ? alertThreshold({ ...stock, alert_threshold: null }) : null;
   return (
     <form key={f.key} action={f.formAction} className="grid gap-4" noValidate>
       {stock && <input type="hidden" name="id" value={stock.inventory_id} />}
-      <FormField id={id("nom")} name="name" label="Nom" placeholder="Couches taille 3" defaultValue={f.pick("name", stock?.name)} errors={f.e.name} required />
+      {prefill?.barcode && (
+        <>
+          <input type="hidden" name="barcode" value={prefill.barcode} />
+          {prefill.product_name && <input type="hidden" name="product_name" value={prefill.product_name} />}
+          {prefill.brand && <input type="hidden" name="brand" value={prefill.brand} />}
+        </>
+      )}
+      <FormField id={id("nom")} name="name" label="Nom" placeholder="Couches taille 3" defaultValue={f.pick("name", stock?.name ?? prefill?.name)} errors={f.e.name} required />
       <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField id={id("categorie")} name="category" label="Catégorie" options={CATEGORY_OPTIONS} defaultValue={f.pick("category", stock?.category ?? "diapers")} errors={f.e.category} />
+        <SelectField
+          id={id("categorie")}
+          name="category"
+          label="Catégorie"
+          options={CATEGORY_OPTIONS}
+          defaultValue={f.pick("category", stock?.category ?? prefill?.category ?? "diapers")}
+          errors={f.e.category}
+        />
         <SelectField
           id={id("taille")}
           name="size_label"
           label="Taille (couches)"
           placeholder="—"
           options={SIZE_OPTIONS}
-          defaultValue={f.pick("size_label", stock?.size_label)}
+          defaultValue={f.pick("size_label", stock?.size_label ?? prefill?.size_label)}
           errors={f.e.size_label}
         />
         <FormField
@@ -89,10 +136,34 @@ export function InventoryForm({ stock, onDone, idPrefix = "stock" }: { stock?: S
             label="Quantité actuelle"
             inputMode="decimal"
             hint="Ce que vous avez aujourd'hui."
-            defaultValue={f.pick("initial_quantity", null)}
+            defaultValue={f.pick("initial_quantity", decimal(prefill?.initial_quantity))}
             errors={f.e.initial_quantity}
           />
         )}
+        {prefill?.barcode && (
+          <FormField
+            id={id("paquet")}
+            name="pack_quantity"
+            label="Quantité par paquet"
+            inputMode="decimal"
+            hint="Ajoutée au stock à chaque scan de ce code-barres."
+            defaultValue={f.pick("pack_quantity", decimal(prefill.pack_quantity))}
+            errors={f.e.pack_quantity}
+          />
+        )}
+        <FormField
+          id={id("seuil")}
+          name="alert_threshold"
+          label="Seuil d'alerte (facultatif)"
+          inputMode="decimal"
+          hint={
+            auto
+              ? `Vide : 10 % du stock après le dernier achat (aujourd'hui ${formatQuantity(auto.value)} ${unitFor(auto.value, stock?.unit ?? "")}).`
+              : "Vide : alerte à 10 % du stock après le dernier achat."
+          }
+          defaultValue={f.pick("alert_threshold", decimal(stock?.alert_threshold))}
+          errors={f.e.alert_threshold}
+        />
       </div>
       <fieldset className="grid gap-3 rounded-2xl border p-3">
         <legend className="px-1 text-sm font-medium">Lait infantile : déduit à chaque biberon</legend>
@@ -102,14 +173,14 @@ export function InventoryForm({ stock, onDone, idPrefix = "stock" }: { stock?: S
           label="Ml de biberon par boîte"
           inputMode="decimal"
           hint="Inscrit sur la boîte (« permet de préparer … ml »), ou d'après la mesurette : environ 5 600 ml pour 800 g."
-          defaultValue={f.pick("ml_per_unit", stock?.ml_per_unit == null ? null : String(stock.ml_per_unit))}
+          defaultValue={f.pick("ml_per_unit", decimal(stock?.ml_per_unit ?? prefill?.ml_per_unit))}
           errors={f.e.ml_per_unit}
         />
         <div>
           <CheckboxField
             name="deduct_on_bottle"
             label="Retirer chaque biberon de lait infantile noté"
-            defaultChecked={f.checked("deduct_on_bottle", stock?.deduct_on_bottle ?? false)}
+            defaultChecked={f.checked("deduct_on_bottle", stock?.deduct_on_bottle ?? prefill?.deduct_on_bottle ?? false)}
           />
           <p className={f.e.deduct_on_bottle ? "text-xs text-low" : "text-xs text-muted-foreground"}>
             {f.e.deduct_on_bottle?.[0] ?? "Un seul stock de lait à la fois : cocher ici décoche l'autre. Le reste s'affiche en boîtes et en ml."}
@@ -139,11 +210,20 @@ export function InventoryForm({ stock, onDone, idPrefix = "stock" }: { stock?: S
           />
         </div>
       </fieldset>
+      <FormField
+        id={id("lingettes-change")}
+        name="per_diaper_change"
+        label="Lingettes : retirées à chaque change (facultatif)"
+        inputMode="decimal"
+        hint="Pour un stock de lingettes : 2 par exemple. Un seul stock de lingettes à la fois."
+        defaultValue={f.pick("per_diaper_change", decimal(stock?.per_diaper_change ?? prefill?.per_diaper_change))}
+        errors={f.e.per_diaper_change}
+      />
       <div>
         <CheckboxField
           name="deduct_on_diaper_change"
           label="Déduire une couche à chaque change enregistré"
-          defaultChecked={f.checked("deduct_on_diaper_change", stock?.deduct_on_diaper_change ?? false)}
+          defaultChecked={f.checked("deduct_on_diaper_change", stock?.deduct_on_diaper_change ?? prefill?.deduct_on_diaper_change ?? false)}
         />
         <p className={f.e.deduct_on_diaper_change ? "text-xs text-low" : "text-xs text-muted-foreground"}>
           {f.e.deduct_on_diaper_change?.[0] ?? "Un seul stock de couches à la fois : cocher ici décoche l'autre."}
@@ -217,7 +297,28 @@ export function RecountForm({ stock, counted, onDone }: { stock: Stock; counted?
   );
 }
 
-type Panel = "achat" | "recompte" | "modifier" | null;
+/** Utilisation notée à la main (sérum, crème, coton…). */
+export function UseForm({ stock, onDone }: { stock: Stock; onDone: () => void }) {
+  const f = useActionForm(recordUse);
+  useCloseOnSuccess(f.state, onDone);
+  return (
+    <form key={f.key} action={f.formAction} className="grid gap-4" noValidate>
+      <input type="hidden" name="inventory_id" value={stock.inventory_id} />
+      <FormField
+        id={`utilisation-${stock.inventory_id}`}
+        name="quantity"
+        label={`Quantité utilisée (${stock.unit})`}
+        inputMode="decimal"
+        defaultValue={f.pick("quantity", "1")}
+        errors={f.e.quantity}
+        required
+      />
+      <Footer pending={f.pending} label="Retirer du stock" state={f.state} />
+    </form>
+  );
+}
+
+type Panel = "achat" | "recompte" | "modifier" | "utilisation" | null;
 
 /** Actions d'une carte de stock : achat, recomptage, modification, retrait. */
 export function StockActions({ stock, today }: { stock: Stock; today: string }) {
@@ -237,6 +338,9 @@ export function StockActions({ stock, today }: { stock: Stock; today: string }) 
       <Button onClick={() => setPanel("achat")} aria-label={`Ajouter un achat : ${stock.name}`}>
         <PackagePlusIcon aria-hidden /> Achat
       </Button>
+      <Button variant="outline" onClick={() => setPanel("utilisation")} aria-label={`Utilisé : ${stock.name}`}>
+        <MinusCircleIcon aria-hidden /> Utilisé
+      </Button>
       <Button variant="outline" onClick={() => setPanel("recompte")} aria-label={`Recompter : ${stock.name}`}>
         <RulerIcon aria-hidden /> Recompter
       </Button>
@@ -249,6 +353,9 @@ export function StockActions({ stock, today }: { stock: Stock; today: string }) 
 
       <Dialog open={panel === "achat"} onOpenChange={(o) => !o && close()} title="Ajouter un achat" description={stock.name}>
         <PurchaseForm stock={stock} today={today} onDone={close} />
+      </Dialog>
+      <Dialog open={panel === "utilisation"} onOpenChange={(o) => !o && close()} title="Noter une utilisation" description={stock.name}>
+        <UseForm stock={stock} onDone={close} />
       </Dialog>
       <Dialog open={panel === "recompte"} onOpenChange={(o) => !o && close()} title="Recompter le stock" description={stock.name}>
         <RecountForm stock={stock} onDone={close} />

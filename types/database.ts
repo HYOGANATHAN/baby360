@@ -1035,6 +1035,7 @@ export type Database = {
       }
       inventories: {
         Row: {
+          alert_threshold: number | null
           category: string
           created_at: string
           created_by: string | null
@@ -1047,6 +1048,7 @@ export type Database = {
           ml_per_unit: number | null
           name: string
           opened_on: string | null
+          per_diaper_change: number | null
           product_id: string | null
           size_label: string | null
           unit: string
@@ -1054,6 +1056,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          alert_threshold?: number | null
           category: string
           created_at?: string
           created_by?: string | null
@@ -1066,12 +1069,14 @@ export type Database = {
           ml_per_unit?: number | null
           name: string
           opened_on?: string | null
+          per_diaper_change?: number | null
           product_id?: string | null
           size_label?: string | null
           unit: string
           updated_at?: string
         }
         Update: {
+          alert_threshold?: number | null
           category?: string
           created_at?: string
           created_by?: string | null
@@ -1084,6 +1089,7 @@ export type Database = {
           ml_per_unit?: number | null
           name?: string
           opened_on?: string | null
+          per_diaper_change?: number | null
           product_id?: string | null
           size_label?: string | null
           unit?: string
@@ -1107,6 +1113,65 @@ export type Database = {
             columns: ["product_id"]
             referencedRelation: "products"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_barcodes: {
+        Row: {
+          barcode: string
+          brand: string | null
+          created_at: string
+          created_by: string | null
+          household_id: string
+          inventory_id: string
+          pack_quantity: number | null
+          product_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          barcode: string
+          brand?: string | null
+          created_at?: string
+          created_by?: string | null
+          household_id: string
+          inventory_id: string
+          pack_quantity?: number | null
+          product_name?: string | null
+        }
+        Update: {
+          barcode?: string
+          brand?: string | null
+          created_at?: string
+          created_by?: string | null
+          household_id?: string
+          inventory_id?: string
+          pack_quantity?: number | null
+          product_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_barcodes_created_by_fkey"
+            columns: ["created_by"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_barcodes_household_id_fkey"
+            columns: ["household_id"]
+            referencedRelation: "households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_barcodes_inventory_fk"
+            columns: ["inventory_id", "household_id"]
+            referencedRelation: "inventories"
+            referencedColumns: ["id", "household_id"]
+          },
+          {
+            foreignKeyName: "inventory_barcodes_inventory_fk"
+            columns: ["inventory_id", "household_id"]
+            referencedRelation: "inventory_levels"
+            referencedColumns: ["inventory_id", "household_id"]
           },
         ]
       }
@@ -1651,6 +1716,7 @@ export type Database = {
           last_sent_at: string | null
           medication: boolean
           p256dh: string
+          stock: boolean
           user_id: string
         }
         ComputedFields: never
@@ -1664,6 +1730,7 @@ export type Database = {
           last_sent_at?: string | null
           medication?: boolean
           p256dh: string
+          stock?: boolean
           user_id?: string
         }
         Update: {
@@ -1676,6 +1743,7 @@ export type Database = {
           last_sent_at?: string | null
           medication?: boolean
           p256dh?: string
+          stock?: boolean
           user_id?: string
         }
         Relationships: []
@@ -1927,6 +1995,7 @@ export type Database = {
       }
       inventory_levels: {
         Row: {
+          alert_threshold: number | null
           category: string | null
           consumed_14d: number | null
           deduct_on_bottle: boolean | null
@@ -1938,8 +2007,11 @@ export type Database = {
           ml_per_unit: number | null
           name: string | null
           opened_on: string | null
+          per_diaper_change: number | null
           product_id: string | null
           remaining: number | null
+          restock_id: string | null
+          restock_level: number | null
           size_label: string | null
           unit: string | null
         }
@@ -2129,6 +2201,7 @@ export type Database = {
         Args: { p_ids: string[]; p_secret: string }
         Returns: undefined
       }
+      push_stock_alerts: { Args: { p_secret: string }; Returns: Json }
       push_tick_data: { Args: { p_secret: string }; Returns: Json }
       remove_household_member: {
         Args: { p_user_id: string }

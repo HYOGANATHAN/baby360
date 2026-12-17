@@ -12,7 +12,16 @@ export const STOCK_CATEGORIES = {
 } as const;
 export type StockCategory = keyof typeof STOCK_CATEGORIES;
 
-export type StockLevel = { remaining: number; consumed_14d: number; first_movement_at: string | null };
+export type StockLevel = {
+  remaining: number;
+  consumed_14d: number;
+  first_movement_at: string | null;
+  /** Seuil fixé par les parents (unités du stock). */
+  alert_threshold?: number | null;
+  /** Stock juste après le dernier achat (ou la quantité de départ). */
+  restock_level?: number | null;
+  category?: string;
+};
 export type StockStatus = "ok" | "warn" | "low" | "empty" | "unknown";
 
 const DAY = 86_400_000;
@@ -40,8 +49,40 @@ export function autonomyDays(level: StockLevel, now: Date): number | null {
   return perDay === null ? null : Math.floor(level.remaining / perDay);
 }
 
+/** Alerte par défaut : 10 % du stock après le dernier achat. */
+export const DEFAULT_ALERT_RATIO = 0.1;
+
+export type AlertThreshold = { value: number; custom: boolean };
+
+/**
+ * Seuil d'alerte : celui des parents, sinon 10 % du stock après le dernier achat
+ * (arrondi à l'unité supérieure pour ce qui se compte : 88 couches → 9).
+ * null : aucun achat ni quantité de départ enregistrés.
+ */
+export function alertThreshold(level: Pick<StockLevel, "alert_threshold" | "restock_level" | "category">): AlertThreshold | null {
+  if (level.alert_threshold != null) return { value: level.alert_threshold, custom: true };
+  if (!level.restock_level || level.restock_level <= 0) return null;
+  const raw = level.restock_level * DEFAULT_ALERT_RATIO;
+  const value = level.category === "formula" ? Math.round(raw * 10) / 10 : Math.ceil(raw - 1e-9);
+  return { value, custom: false };
+}
+
+/** Seuil atteint (stock égal ou inférieur au seuil). */
+export function thresholdReached(level: Pick<StockLevel, "remaining" | "alert_threshold" | "restock_level" | "category">): boolean {
+  const t = alertThreshold(level);
+  return t !== null && level.remaining <= t.value;
+}
+
+/** « Alerte à 9 couches (10 % du dernier achat) », « Alerte à 20 couches (seuil choisi) ». */
+export function thresholdLabel(level: Pick<StockLevel, "alert_threshold" | "restock_level" | "category"> & { unit: string }): string | null {
+  const t = alertThreshold(level);
+  if (!t) return null;
+  return `Alerte à ${formatQuantity(t.value)} ${unitFor(t.value, level.unit)} (${t.custom ? "seuil choisi" : "10 % du dernier achat"})`;
+}
+
 export function stockStatus(level: StockLevel, now: Date): StockStatus {
   if (level.remaining <= 0) return "empty";
+  if (thresholdReached(level)) return "low";
   const days = autonomyDays(level, now);
   if (days === null) return "unknown";
   if (days < LOW_DAYS) return "low";

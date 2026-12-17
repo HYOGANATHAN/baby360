@@ -20,33 +20,46 @@ export type StockRow = {
   opened_on: string | null;
   deduct_on_bottle: boolean;
   ml_per_unit: number | null;
+  /** Seuil choisi par les parents ; sinon 10 % de restock_level (lib/stock.ts). */
+  alert_threshold: number | null;
+  /** Lingettes retirées à chaque change. */
+  per_diaper_change: number | null;
+  restock_level: number | null;
 };
+
+const num = (v: unknown) => (v == null ? null : Number(v));
 
 export async function getStockLevels(householdId: string): Promise<StockRow[]> {
   const supabase = await createClient();
   const base = "inventory_id, name, category, unit, size_label, remaining, consumed_14d, first_movement_at, deduct_on_diaper_change";
-  let { data, error } = await supabase.from("inventory_levels").select(`${base}, expires_on, opened_on, deduct_on_bottle, ml_per_unit`).eq("household_id", householdId).order("name");
-  if (error) {
-    // Dates de boîte absentes (migration 0024 pas encore appliquée) : stocks sans dates plutôt qu'une page en erreur.
-    const retry = await supabase.from("inventory_levels").select(base).eq("household_id", householdId).order("name");
-    if (retry.error) throw new Error("Impossible de charger les stocks.");
-    data = retry.data.map((r) => ({ ...r, expires_on: null, opened_on: null, deduct_on_bottle: false, ml_per_unit: null }));
-    error = null;
+  const v28 = `${base}, expires_on, opened_on, deduct_on_bottle, ml_per_unit`;
+  // Colonnes des migrations récentes absentes (base pas encore à jour) : stocks sans ces options plutôt qu'une page en erreur.
+  let rows: Record<string, unknown>[] | null = null;
+  for (const columns of [`${v28}, alert_threshold, per_diaper_change, restock_level`, v28, base]) {
+    const { data, error } = await supabase.from("inventory_levels").select(columns).eq("household_id", householdId).order("name");
+    if (!error) {
+      rows = (data ?? []) as unknown as Record<string, unknown>[];
+      break;
+    }
   }
-  return (data ?? []).map((r) => ({
-    inventory_id: r.inventory_id!,
-    name: r.name ?? "",
-    category: r.category ?? "diapers",
-    unit: r.unit ?? "",
-    size_label: r.size_label,
+  if (!rows) throw new Error("Impossible de charger les stocks.");
+  return rows.map((r) => ({
+    inventory_id: String(r.inventory_id),
+    name: String(r.name ?? ""),
+    category: String(r.category ?? "diapers"),
+    unit: String(r.unit ?? ""),
+    size_label: (r.size_label as string | null) ?? null,
     remaining: Number(r.remaining ?? 0),
     consumed_14d: Number(r.consumed_14d ?? 0),
-    first_movement_at: r.first_movement_at,
+    first_movement_at: (r.first_movement_at as string | null) ?? null,
     deduct_on_diaper_change: Boolean(r.deduct_on_diaper_change),
-    expires_on: r.expires_on ?? null,
-    opened_on: r.opened_on ?? null,
+    expires_on: (r.expires_on as string | null) ?? null,
+    opened_on: (r.opened_on as string | null) ?? null,
     deduct_on_bottle: Boolean(r.deduct_on_bottle),
-    ml_per_unit: r.ml_per_unit == null ? null : Number(r.ml_per_unit),
+    ml_per_unit: num(r.ml_per_unit),
+    alert_threshold: num(r.alert_threshold),
+    per_diaper_change: num(r.per_diaper_change),
+    restock_level: num(r.restock_level),
   }));
 }
 
@@ -54,7 +67,7 @@ export async function getRecentMovements(householdId: string, limit = 12) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("inventory_movements")
-    .select("id, kind, quantity, occurred_at, note, baby_event_id, inventory:inventories!inner(name, unit, is_active)")
+    .select("id, kind, quantity, occurred_at, note, baby_event_id, inventory:inventories!inner(name, unit, category, is_active)")
     .eq("household_id", householdId)
     .eq("inventory.is_active", true)
     .order("occurred_at", { ascending: false })

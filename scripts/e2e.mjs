@@ -10,6 +10,8 @@ const env = {
   NEXT_PUBLIC_SITE_URL: "http://localhost:3100",
   // Notifications : clés de test publiques et envoi vers un serveur local du test
   ...localPushEnv(),
+  // Codes-barres : pas de recherche dans les bases ouvertes pendant les tests
+  PRODUCT_LOOKUP: "off",
 };
 
 try {

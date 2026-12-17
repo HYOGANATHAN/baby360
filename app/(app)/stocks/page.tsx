@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PackageIcon, RefreshCwIcon } from "lucide-react";
 import { SectionTabs, STOCK_TABS } from "@/components/layout/section-tabs";
+import { ScanBarcodeButton } from "@/components/stock/barcode-scanner";
 import { AddToListButton, NewStockButton, StockActions } from "@/components/stock/stock-forms";
 import { StockStatusBadge } from "@/components/stock/stock-status";
 import { StockVoiceEntry } from "@/components/stock/stock-voice";
@@ -9,7 +10,7 @@ import { getAppContext, requireArea } from "@/lib/auth/dal";
 import { ConsumptionCard } from "@/components/stock/consumption-card";
 import { getConsumptionEvents, getRecentMovements, getStockLevels } from "@/lib/household/queries";
 import { consumption } from "@/lib/stock-consumption";
-import { STOCK_CATEGORIES, autonomyLabel, dailyUse, formatQuantity, unitFor, needsAlert, stockStatus, type StockCategory } from "@/lib/stock";
+import { STOCK_CATEGORIES, autonomyLabel, dailyUse, formatQuantity, unitFor, needsAlert, stockStatus, thresholdLabel, thresholdReached, type StockCategory } from "@/lib/stock";
 import { formatTime, parisDayKey, formatDate } from "@/lib/time";
 import { stockDateReminders } from "@/lib/reminders";
 
@@ -46,7 +47,10 @@ export default async function StocksPage() {
           <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">Stocks</h1>
           <p className="text-sm text-muted-foreground">Couches, lingettes, hygiène et lait : ce qu&apos;il reste et pour combien de temps.</p>
         </div>
-        <NewStockButton />
+        <div className="flex flex-wrap gap-2">
+          <ScanBarcodeButton stocks={stocks} />
+          <NewStockButton />
+        </div>
       </div>
       <SectionTabs label="Stocks et courses" current="/stocks" tabs={STOCK_TABS} />
       <div className="mb-4">
@@ -118,7 +122,21 @@ export default async function StocksPage() {
                       </span>
                     </>
                   )}
+                  {s.per_diaper_change != null && (
+                    <>
+                      {" "}
+                      <span className="inline-flex items-center gap-1 font-medium text-sage-strong">
+                        <RefreshCwIcon className="size-3" aria-hidden /> {formatQuantity(s.per_diaper_change)} par change
+                      </span>
+                    </>
+                  )}
                 </p>
+                {thresholdLabel(s) && (
+                  <p className={`text-xs ${thresholdReached(s) ? "font-semibold text-low" : "text-muted-foreground"}`}>
+                    {thresholdReached(s) ? "Seuil atteint · " : ""}
+                    {thresholdLabel(s)}
+                  </p>
+                )}
                 {(s.expires_on || s.opened_on) && (
                   <div className="grid gap-1">
                     <p className="text-xs text-muted-foreground">
@@ -169,7 +187,15 @@ export default async function StocksPage() {
                         {formatDate(parisDayKey(at))} · {formatTime(at)}
                       </td>
                       <td className="p-3">{m.inventory.name}</td>
-                      <td className="p-3">{m.baby_event_id ? "Change de couche" : (m.note ?? MOVEMENT_LABEL[m.kind] ?? m.kind)}</td>
+                      <td className="p-3">
+                        {m.baby_event_id
+                          ? m.inventory.category === "formula"
+                            ? "Biberon"
+                            : m.inventory.category === "wipes"
+                              ? "Lingettes d'un change"
+                              : "Change de couche"
+                          : (m.note ?? MOVEMENT_LABEL[m.kind] ?? m.kind)}
+                      </td>
                       <td className={`p-3 text-right font-semibold tabular-nums ${m.quantity < 0 ? "text-low" : "text-ok"}`}>
                         {m.quantity > 0 ? "+" : m.quantity < 0 ? "−" : ""}
                         {formatQuantity(Math.abs(m.quantity))}

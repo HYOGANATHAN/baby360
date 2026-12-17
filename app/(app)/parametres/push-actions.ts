@@ -7,11 +7,12 @@ import { getVapidKeys, sendPush } from "@/lib/push/send";
 import { RATE_LIMIT_MESSAGE, consumeRateLimit } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 
-export type PushPrefs = { feed: boolean; diaper: boolean; medication: boolean };
+export type PushPrefs = { feed: boolean; diaper: boolean; medication: boolean; stock: boolean };
 type Result = { ok: boolean; message: string };
 
 const endpoint = z.string().max(1000).refine((v) => isAllowedPushEndpoint(v), "Service de notification inconnu.");
-const prefs = z.object({ feed: z.boolean(), diaper: z.boolean(), medication: z.boolean() });
+// stock : facultatif (anciennes versions de la page) ; vrai par défaut, comme en base
+const prefs = z.object({ feed: z.boolean(), diaper: z.boolean(), medication: z.boolean(), stock: z.boolean().default(true) });
 const subscription = z.object({
   endpoint,
   p256dh: z.string().regex(/^[A-Za-z0-9_-]{86,88}$/),
@@ -37,6 +38,7 @@ export async function savePushSubscription(input: unknown, wanted: unknown): Pro
     console.error("Abonnement aux notifications :", error.code, error.message);
     return { ok: false, message: "Les notifications n'ont pas pu être activées." };
   }
+  if (!p.data.stock) await supabase.from("push_subscriptions").update({ stock: false }).eq("endpoint", sub.data.endpoint);
   return { ok: true, message: "Notifications activées sur cet appareil." };
 }
 
@@ -46,8 +48,11 @@ export async function getPushPrefs(device: unknown): Promise<PushPrefs | null> {
   const e = endpoint.safeParse(device);
   if (!e.success) return null;
   const supabase = await createClient();
-  const { data } = await supabase.from("push_subscriptions").select("feed, diaper, medication").eq("endpoint", e.data).maybeSingle();
-  return data;
+  const { data, error } = await supabase.from("push_subscriptions").select("feed, diaper, medication, stock").eq("endpoint", e.data).maybeSingle();
+  if (!error) return data;
+  // Colonne « stock » absente (base pas encore à jour)
+  const old = await supabase.from("push_subscriptions").select("feed, diaper, medication").eq("endpoint", e.data).maybeSingle();
+  return old.data && { ...old.data, stock: true };
 }
 
 export async function updatePushPrefs(device: unknown, wanted: unknown): Promise<Result> {

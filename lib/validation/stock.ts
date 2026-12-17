@@ -3,6 +3,7 @@ import { DIAPER_SIZES } from "@/lib/catalog/pricing";
 import { EXPENSE_CATEGORIES } from "@/lib/budget";
 import { STOCK_CATEGORIES } from "@/lib/stock";
 import { isDayKey } from "@/lib/time";
+import { normalizeBarcode } from "@/lib/barcode/gtin";
 import { normalizeDecimal, optionalNumber } from "./number";
 
 /** Formulaires stocks, courses et budget — mêmes bornes que les tables. */
@@ -41,6 +42,12 @@ const euros = (label: string) =>
 const optionalEuros = (label: string) =>
   optionalNumber(0, 99_999, label).transform((v) => (v === null ? null : Math.round(v * 100) / 100));
 
+const optionalBarcode = z
+  .preprocess(emptyToNull, z.string().nullable().optional())
+  .transform((v) => v ?? null)
+  .refine((v) => v === null || normalizeBarcode(v) !== null, { error: "Code-barres invalide." })
+  .transform((v) => (v === null ? null : normalizeBarcode(v)));
+
 export const inventorySchema = z
   .object({
     id: editId,
@@ -58,6 +65,15 @@ export const inventorySchema = z
     // Lait en poudre (ou autre produit daté) : péremption et ouverture de la boîte en cours
     expires_on: optionalDay("Date de péremption"),
     opened_on: optionalDay("Date d'ouverture"),
+    // Seuil d'alerte choisi (vide : 10 % du stock après le dernier achat)
+    alert_threshold: optionalNumber(0, 100_000, "Seuil d'alerte"),
+    // Lingettes : retirées à chaque change
+    per_diaper_change: optionalNumber(0.5, 20, "Lingettes par change"),
+    // Création depuis un code-barres photographié
+    barcode: optionalBarcode,
+    pack_quantity: optionalNumber(0.01, 100_000, "Quantité par paquet"),
+    product_name: optionalText(160),
+    brand: optionalText(80),
   })
   .refine((v) => !v.deduct_on_diaper_change || v.category === "diapers", {
     path: ["deduct_on_diaper_change"],
@@ -68,6 +84,10 @@ export const inventorySchema = z
     error: "La déduction à chaque biberon ne concerne que le lait infantile.",
   })
   .refine((v) => !v.deduct_on_bottle || v.ml_per_unit !== null, { path: ["ml_per_unit"], error: "Indiquez les ml de biberon par boîte (inscrit sur la boîte)." })
+  .refine((v) => v.per_diaper_change === null || v.category === "wipes", {
+    path: ["per_diaper_change"],
+    error: "Seulement pour un stock de lingettes.",
+  })
   .refine((v) => v.size_label === null || v.category === "diapers", { path: ["size_label"], error: "La taille ne concerne que les couches." })
   .refine((v) => !v.opened_on || !v.expires_on || v.opened_on <= v.expires_on, { path: ["opened_on"], error: "Ouverte après la date de péremption ?" })
   // Unité laissée vide : celle de la catégorie (« couches », « lingettes »…).
@@ -111,4 +131,24 @@ export const expenseSchema = z
 export const budgetSchema = z.object({
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, { error: "Mois invalide." }),
   amount_eur: euros("Budget"),
+});
+
+/** Code-barres photographié : associé à un stock, avec des paquets achetés (0 : association seule). */
+export const scanPurchaseSchema = z.object({
+  barcode: z.string().transform((v, ctx) => {
+    const code = normalizeBarcode(v);
+    if (!code) ctx.addIssue({ code: "custom", message: "Code-barres invalide." });
+    return code ?? "";
+  }),
+  inventory_id: z.uuid({ error: "Choisissez un stock." }),
+  pack_quantity: quantity("Quantité par paquet", 0.01, 100_000),
+  packs: quantity("Nombre de paquets", 0, 100).refine(Number.isInteger, { error: "Nombre de paquets : entier." }),
+  product_name: optionalText(160),
+  brand: optionalText(80),
+});
+
+/** Utilisation notée à la main (produits sans déduction automatique : sérum, crème…). */
+export const useSchema = z.object({
+  inventory_id: z.uuid({ error: "Stock introuvable." }),
+  quantity: quantity("Quantité utilisée", 0.01, 10_000),
 });

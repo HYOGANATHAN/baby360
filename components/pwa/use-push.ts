@@ -16,7 +16,7 @@ export type PushStatus =
   | "off"
   | "on";
 
-export const ALL_PREFS: PushPrefs = { feed: true, diaper: true, medication: true };
+export const ALL_PREFS: PushPrefs = { feed: true, diaper: true, medication: true, stock: true };
 
 const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
 const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;

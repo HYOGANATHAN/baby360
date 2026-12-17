@@ -12,6 +12,7 @@ const CHOICES: { key: keyof PushPrefs; label: string; hint: string }[] = [
   { key: "feed", label: "Repas", hint: "Relance 10 min après l'heure prévue si rien n'est noté" },
   { key: "diaper", label: "Change", hint: "Relance 10 min après l'heure prévue si rien n'est noté" },
   { key: "medication", label: "Médicament", hint: "20 min avant chaque prise d'un traitement" },
+  { key: "stock", label: "Stock bas", hint: "Quand un stock passe sous son seuil (10 % du dernier achat, ou le vôtre)" },
 ];
 
 const notice = (text: string) => <p className="rounded-2xl bg-muted px-3 py-2.5 text-sm">{text}</p>;

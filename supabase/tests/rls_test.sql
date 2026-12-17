@@ -720,6 +720,50 @@ reset role;
 set role anon;
 select tests.expect_error('marques : refusées sans compte', 'select * from public.brand_preferences', array['42501']);
 reset role;
+
+-- -----------------------------------------------------------------------------
+-- Stocks (0032) : lingettes déduites à chaque change, seuil, codes-barres du foyer
+-- -----------------------------------------------------------------------------
+select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
+set role authenticated;
+insert into public.inventories (id, household_id, name, category, unit, per_diaper_change)
+  select 'f0000000-0000-4000-8000-0000000000a2', ha, 'Lingettes test', 'wipes', 'lingettes', 2 from ctx;
+insert into public.inventory_movements (household_id, inventory_id, kind, quantity)
+  select ha, 'f0000000-0000-4000-8000-0000000000a2', 'initial', 64 from ctx;
+select tests.expect('stock : niveau après le dernier achat (base du seuil de 10 %)',
+  (select restock_level from public.inventory_levels where inventory_id = 'f0000000-0000-4000-8000-0000000000a2') = 64);
+insert into public.baby_events (id, household_id, baby_id, type, started_at, data)
+  select 'e0000000-0000-4000-8000-0000000000d9', ha, 'b0000000-0000-4000-8000-0000000000b1', 'diaper', now() - interval '1 minute', '{"kind":"wet"}' from ctx;
+select tests.expect('change : une couche et 2 lingettes déduites',
+  (select remaining from public.inventory_levels where inventory_id = 'f0000000-0000-4000-8000-0000000000a2') = 62
+  and (select count(*) from public.inventory_movements where baby_event_id = 'e0000000-0000-4000-8000-0000000000d9') = 2);
+delete from public.baby_events where id = 'e0000000-0000-4000-8000-0000000000d9';
+select tests.expect('change supprimé : lingettes rendues',
+  (select remaining from public.inventory_levels where inventory_id = 'f0000000-0000-4000-8000-0000000000a2') = 64);
+select tests.expect_error('lingettes par change : réservé aux lingettes',
+  format($q$update public.inventories set per_diaper_change = 1 where id = 'f0000000-0000-4000-8000-000000000001'$q$), array['23514']);
+select tests.expect_error('un seul stock de lingettes déduit par foyer',
+  $q$insert into public.inventories (household_id, name, category, unit, per_diaper_change) select ha, 'Autres lingettes', 'wipes', 'lingettes', 3 from ctx$q$, array['23505']);
+select tests.expect_error('seuil négatif refusé',
+  $q$update public.inventories set alert_threshold = -1 where id = 'f0000000-0000-4000-8000-0000000000a2'$q$, array['23514']);
+insert into public.inventory_barcodes (household_id, barcode, inventory_id, pack_quantity, product_name)
+  select ha, '3700000000001', 'f0000000-0000-4000-8000-0000000000a2', 64, 'Lingettes x64' from ctx;
+select tests.expect('code-barres : associé au stock, auteur noté',
+  (select created_by from public.inventory_barcodes where barcode = '3700000000001') = 'aaaaaaaa-0000-4000-8000-000000000001');
+select tests.expect_error('code-barres : chiffres seulement',
+  $q$insert into public.inventory_barcodes (household_id, barcode, inventory_id) select ha, '37000abc', 'f0000000-0000-4000-8000-0000000000a2' from ctx$q$, array['23514']);
+select tests.expect_error('code-barres : déjà associé dans le foyer',
+  $q$insert into public.inventory_barcodes (household_id, barcode, inventory_id) select ha, '3700000000001', 'f0000000-0000-4000-8000-000000000001' from ctx$q$, array['23505']);
+select tests.expect_error('code-barres : dans un autre foyer refusé',
+  $q$insert into public.inventory_barcodes (household_id, barcode, inventory_id) select hc, '3700000000002', 'f0000000-0000-4000-8000-0000000000a2' from ctx$q$, array['42501', '23503']);
+select tests.login('cccccccc-0000-4000-8000-000000000003');
+select tests.expect('code-barres : invisible pour un autre foyer', (select count(*) from public.inventory_barcodes) = 0);
+reset role;
+set role anon;
+select tests.expect_error('code-barres : refusé sans compte', 'select * from public.inventory_barcodes', array['42501']);
+select tests.expect_error('alertes de stock : secret requis', $q$select public.push_stock_alerts('x')$q$, array['42501']);
+reset role;
+select tests.login('aaaaaaaa-0000-4000-8000-000000000001');
 set role authenticated;
 
 -- Lait infantile déduit à chaque biberon (fraction de boîte, corrigée si le biberon change)
