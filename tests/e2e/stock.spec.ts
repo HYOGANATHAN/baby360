@@ -85,7 +85,7 @@ test.describe("stocks, liste de courses et budget (pile Supabase locale)", () =>
     await addBaby(page, "Nino");
     await page.goto("/stocks");
     const scan = async () => {
-      await page.getByRole("button", { name: "Scanner un produit" }).click();
+      await page.getByRole("button", { name: "Scanner un produit" }).first().click();
       await dialog(page).getByLabel("Ou tapez les chiffres du code-barres").fill("3 017620 422003");
       await dialog(page).getByRole("button", { name: "Rechercher" }).click();
     };

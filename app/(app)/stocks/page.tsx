@@ -49,7 +49,7 @@ export default async function StocksPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <ScanBarcodeButton stocks={stocks} />
-          <NewStockButton />
+          <NewStockButton variant="outline" />
         </div>
       </div>
       <SectionTabs label="Stocks et courses" current="/stocks" tabs={STOCK_TABS} />
@@ -73,10 +73,14 @@ export default async function StocksPage() {
           </span>
           <h2 className="text-lg font-bold">Aucun stock suivi</h2>
           <p className="max-w-prose text-sm text-muted-foreground">
-            Créez un stock de couches avec la quantité que vous avez : chaque change enregistré dans le suivi en retire une, et l&apos;application estime
-            combien de jours il vous reste.
+            Photographiez le code-barres d&apos;un paquet de couches, de lingettes ou d&apos;une boîte de lait : le produit s&apos;affiche et le stock se
+            crée tout seul. Chaque change et chaque biberon notés le font baisser, et une alerte prévient à 10 % du dernier achat (ou au seuil que vous
+            choisissez).
           </p>
-          <NewStockButton />
+          <div className="flex flex-wrap justify-center gap-2">
+            <ScanBarcodeButton stocks={stocks} />
+            <NewStockButton variant="outline" />
+          </div>
         </div>
       ) : (
         <ul aria-label="Stocks" className="grid gap-3 md:grid-cols-2">

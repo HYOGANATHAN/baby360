@@ -25,7 +25,7 @@ const decimal = (n?: number | null) => (n == null ? "" : String(n).replace(".", 
  * Code nouveau : fiche du produit (bases ouvertes), puis création du stock pré-remplie
  * ou association à un stock existant.
  */
-export function ScanBarcodeButton({ stocks }: { stocks: Stock[] }) {
+export function ScanBarcodeButton({ stocks, variant = "default" }: { stocks: Stock[]; variant?: "default" | "outline" }) {
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState<Phase>({ step: "capture" });
   const [error, setError] = useState<string | null>(null);
@@ -93,7 +93,7 @@ export function ScanBarcodeButton({ stocks }: { stocks: Stock[] }) {
   return (
     <>
       <Button
-        variant="outline"
+        variant={variant}
         onClick={() => {
           reset();
           setOpen(true);

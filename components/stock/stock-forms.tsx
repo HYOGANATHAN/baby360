@@ -389,12 +389,12 @@ export function AddToListButton({ inventoryId, name }: { inventoryId: string; na
 }
 
 /** Création d'un stock dans une fenêtre. */
-export function NewStockButton() {
+export function NewStockButton({ variant = "default" }: { variant?: "default" | "outline" }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   return (
     <>
-      <Button onClick={() => setOpen(true)}>
+      <Button variant={variant} onClick={() => setOpen(true)}>
         <PackagePlusIcon aria-hidden /> Nouveau stock
       </Button>
       <Dialog open={open} onOpenChange={setOpen} title="Nouveau stock">
