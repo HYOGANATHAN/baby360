@@ -122,3 +122,43 @@ export function BottomNav({ availablePhase, allowed }: { availablePhase: number;
     </nav>
   );
 }
+
+/**
+ * Mobile : la barre du bas regroupe plusieurs pages sous une rubrique (Achats =
+ * comparateur, promotions, stocks, budget). Cette rangée, en haut de la page,
+ * donne accès aux autres pages de la rubrique courante (absente sur ordinateur,
+ * où le menu latéral les liste toutes).
+ */
+export function MobileSectionNav({ availablePhase, allowed }: { availablePhase: number; allowed: readonly Area[] }) {
+  const pathname = usePathname();
+  const section = findMobileSection(pathname);
+  if (!section) return null;
+  const items = section.routes
+    .filter((route) => isAllowed(route, allowed))
+    .map((route) => NAV_ITEMS.find((item) => item.href === route))
+    .filter((item): item is (typeof NAV_ITEMS)[number] => Boolean(item && isAvailable(item.phase, availablePhase)));
+  if (items.length < 2) return null;
+  const active = findNavItem(pathname)?.href;
+  return (
+    <nav aria-label={`Pages de la rubrique ${section.label}`} className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:hidden">
+      {items.map((item) => {
+        const Icon = item.icon;
+        const current = active === item.href;
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={current ? "page" : undefined}
+            className={cn(
+              "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold whitespace-nowrap ring-1 transition-colors",
+              current ? "bg-ink text-white ring-ink" : "bg-white/75 text-ink ring-white hover:bg-white",
+            )}
+          >
+            <Icon className="size-4" aria-hidden />
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

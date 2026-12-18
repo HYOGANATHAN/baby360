@@ -5,7 +5,7 @@ import { signOut } from "@/app/(auth)/actions";
 import { TrialBanner } from "@/components/auth/trial-banner";
 import { InstallAppButton } from "@/components/pwa/install-app-button";
 import { Logo } from "@/components/brand/logo";
-import { BottomNav, SideNav } from "@/components/layout/app-nav";
+import { BottomNav, MobileSectionNav, SideNav } from "@/components/layout/app-nav";
 import { Button } from "@/components/ui/button";
 import { getAccess, getAppContext } from "@/lib/auth/dal";
 
@@ -46,6 +46,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <Suspense>
             <TrialBanner />
           </Suspense>
+          <Suspense>
+            <SectionNav />
+          </Suspense>
           {children}
         </main>
       </div>
@@ -60,6 +63,11 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 async function MobileNav() {
   const { areas } = await getAccess();
   return <BottomNav availablePhase={AVAILABLE_PHASE} allowed={[...areas]} />;
+}
+
+async function SectionNav() {
+  const { areas } = await getAccess();
+  return <MobileSectionNav availablePhase={AVAILABLE_PHASE} allowed={[...areas]} />;
 }
 
 async function SidebarContent() {
