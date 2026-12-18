@@ -131,6 +131,7 @@ export default async function SettingsPage() {
           </CardContent>
         </Card>
       </div>
+      <p className="text-center text-xs text-muted-foreground">Version de l&apos;application : {process.env.NEXT_PUBLIC_BUILD_ID ?? "local"}</p>
     </>
   );
 }

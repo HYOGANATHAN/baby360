@@ -3,6 +3,9 @@ import { securityHeaders } from "./lib/security-headers";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Version déployée (commit Vercel), inscrite dans le client et le serveur : l'application
+  // installée compare les deux et se recharge après une mise en ligne.
+  env: { NEXT_PUBLIC_BUILD_ID: (process.env.VERCEL_GIT_COMMIT_SHA ?? "local").slice(0, 7) },
   // Mode réseau (npm run dev:reseau) : autorise l'adresse Wi-Fi du PC en développement.
   allowedDevOrigins: process.env.BABY360_DEV_HOST ? [process.env.BABY360_DEV_HOST] : [],
   async headers() {

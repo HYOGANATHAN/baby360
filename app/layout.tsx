@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { ServiceWorker } from "@/components/pwa/service-worker";
+import { UpdateCheck } from "@/components/pwa/update-check";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <Toaster position="top-center" />
         <ServiceWorker />
+        <UpdateCheck />
       </body>
     </html>
   );
